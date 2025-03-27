@@ -31,29 +31,37 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   useEffect(() => {
     const checkAuth = async () => {
       try {
+        console.log("AuthContext: Checking authentication status");
         const response = await fetch('/api/auth/check', {
           credentials: 'include'
         });
         
+        console.log("AuthContext: Auth check response", response.status, response.statusText);
+        
         if (response.ok) {
           const userData = await response.json();
+          console.log("AuthContext: User is authenticated", userData);
           setUser(userData);
           setIsAuthenticated(true);
+        } else {
+          console.log("AuthContext: User is not authenticated");
         }
       } catch (error) {
-        // Not authenticated, that's okay
+        console.error("AuthContext: Auth check error", error);
       }
     };
     
+    console.log("AuthContext: Initial auth check");
     checkAuth();
   }, []);
 
   const login = async (accessCode: string): Promise<void> => {
     console.log("AuthContext: Login function called with access code");
     try {
-      // The server is running on port 5000, not 3000 (default Vite client port)
       console.log("AuthContext: Sending fetch request to /api/auth/login");
-      const response = await fetch('/api/auth/login', {
+      
+      // Create a copy of the response we can use multiple times
+      const responsePromise = fetch('/api/auth/login', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -61,24 +69,45 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         body: JSON.stringify({ accessCode }),
         credentials: 'include',
       });
-
+      
+      // Wait for the response
+      const response = await responsePromise;
+      
       console.log("AuthContext: Received response", response.status, response.statusText);
+      
+      // Clone it so we can use it twice if needed
+      const responseClone = response.clone();
       
       if (!response.ok) {
         try {
-          const errorData = await response.json();
-          console.error("AuthContext: Response not OK", errorData);
-          throw new Error(errorData.message || 'Authentication failed');
-        } catch (jsonError) {
-          console.error("AuthContext: Could not parse error response", jsonError);
+          const errorText = await response.text();
+          console.error("AuthContext: Response not OK", errorText);
+          
+          try {
+            const errorData = JSON.parse(errorText);
+            throw new Error(errorData.message || 'Authentication failed');
+          } catch (jsonError) {
+            throw new Error(`Authentication failed with status ${response.status}`);
+          }
+        } catch (textError) {
+          console.error("AuthContext: Error reading response", textError);
           throw new Error(`Authentication failed with status ${response.status}`);
         }
       }
-
+      
       try {
-        const userData = await response.json();
-        console.log("AuthContext: Received user data", userData);
+        // Use text first to see what we got
+        const userText = await responseClone.text();
+        console.log("AuthContext: Raw response", userText);
         
+        if (!userText) {
+          throw new Error("Empty response from server");
+        }
+        
+        const userData = JSON.parse(userText);
+        console.log("AuthContext: Parsed user data", userData);
+        
+        // Update state
         setUser(userData);
         setIsAuthenticated(true);
         
@@ -89,9 +118,9 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
           description: `Welcome, ${userData.username}`,
           variant: "default",
         });
-      } catch (jsonError) {
-        console.error("AuthContext: Could not parse user data", jsonError);
-        throw new Error("Authentication failed: Could not parse user data");
+      } catch (parseError) {
+        console.error("AuthContext: Failed to parse user data", parseError);
+        throw new Error("Authentication failed: Invalid response format");
       }
     } catch (error) {
       console.error("AuthContext: Login error", error);

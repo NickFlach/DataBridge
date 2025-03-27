@@ -18,12 +18,22 @@ const AuthScreen = () => {
     setError("");
 
     try {
-      console.log("Attempting to login with access code:", accessCode);
+      console.log("AuthScreen: Attempting to login with access code:", accessCode);
+      
+      // Try a direct fetch to verify connection
+      console.log("AuthScreen: Testing direct API connection...");
+      try {
+        const testResponse = await fetch('/api/auth/check');
+        console.log("AuthScreen: Direct API test response:", testResponse.status, testResponse.statusText);
+      } catch (fetchError) {
+        console.error("AuthScreen: Direct API test error:", fetchError);
+      }
+      
+      // Try the actual login
       await login(accessCode);
-      console.log("Login successful");
-      // If login doesn't throw, it was successful
+      console.log("AuthScreen: Login function returned successfully");
     } catch (error) {
-      console.error("Login error:", error);
+      console.error("AuthScreen: Login error:", error);
       const errorMessage = error instanceof Error ? error.message : "Authentication failed";
       setError(errorMessage);
     } finally {
