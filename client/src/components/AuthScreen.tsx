@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { motion } from "framer-motion";
 
 const AuthScreen = () => {
-  const { login } = useAuth();
+  const auth = useAuth();
+  const { login } = auth;
   const [accessCode, setAccessCode] = useState("");
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [error, setError] = useState("");
@@ -20,18 +21,57 @@ const AuthScreen = () => {
     try {
       console.log("AuthScreen: Attempting to login with access code:", accessCode);
       
-      // Try a direct fetch to verify connection
-      console.log("AuthScreen: Testing direct API connection...");
+      // Try a direct POST to login
+      console.log("AuthScreen: Attempting direct API login...");
       try {
-        const testResponse = await fetch('/api/auth/check');
-        console.log("AuthScreen: Direct API test response:", testResponse.status, testResponse.statusText);
-      } catch (fetchError) {
-        console.error("AuthScreen: Direct API test error:", fetchError);
+        const directResponse = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ accessCode }),
+          credentials: 'include',
+        });
+        
+        console.log("AuthScreen: Direct login response:", directResponse.status, directResponse.statusText);
+        
+        if (directResponse.ok) {
+          try {
+            const userData = await directResponse.json();
+            console.log("AuthScreen: Direct login success, user data:", userData);
+            
+            // Manually update auth context
+            console.log("AuthScreen: Current auth state:", { isAuthenticated: auth.isAuthenticated, user: auth.user });
+            
+            // Set the user data directly in the auth context
+            auth.setUser && auth.setUser(userData);
+            auth.setIsAuthenticated && auth.setIsAuthenticated(true);
+            
+            console.log("AuthScreen: Manual auth update completed");
+          } catch (parseError) {
+            console.error("AuthScreen: Error parsing direct login response:", parseError);
+            
+            // Fall back to context login
+            await login(accessCode);
+          }
+        } else {
+          const errorText = await directResponse.text();
+          console.error("AuthScreen: Direct login failed:", errorText);
+          
+          setError("Invalid access code");
+        }
+      } catch (directError) {
+        console.error("AuthScreen: Direct login error:", directError);
+        
+        // Fall back to regular login
+        try {
+          await login(accessCode);
+          console.log("AuthScreen: Regular login succeeded after direct login failed");
+        } catch (loginError) {
+          console.error("AuthScreen: Regular login also failed:", loginError);
+          setError("Login failed. Please try again.");
+        }
       }
-      
-      // Try the actual login
-      await login(accessCode);
-      console.log("AuthScreen: Login function returned successfully");
     } catch (error) {
       console.error("AuthScreen: Login error:", error);
       const errorMessage = error instanceof Error ? error.message : "Authentication failed";
@@ -117,6 +157,28 @@ const AuthScreen = () => {
           >
             {isAuthenticating ? 'AUTHENTICATING...' : 'AUTHENTICATE'}
           </button>
+          {true && (
+            <button 
+              onClick={() => {
+                fetch('/api/auth/login', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ accessCode: accessCode || '1234' }),
+                  credentials: 'include',
+                })
+                .then(r => r.json())
+                .then(userData => {
+                  console.log("Direct auth test succeeded:", userData);
+                  auth.setUser?.(userData);
+                  auth.setIsAuthenticated?.(true);
+                })
+                .catch(err => console.error("Direct auth test failed:", err));
+              }}
+              className="mt-2 text-xs text-amber underline"
+            >
+              Direct Auth Test
+            </button>
+          )}
         </motion.div>
         
         <motion.div 

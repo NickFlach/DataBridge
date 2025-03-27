@@ -7,6 +7,8 @@ interface AuthContextType {
   user: User | null;
   login: (accessCode: string) => Promise<void>;
   logout: () => void;
+  setUser?: (user: User | null) => void;
+  setIsAuthenticated?: (isAuthenticated: boolean) => void;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -149,7 +151,14 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   };
 
   return (
-    <AuthContext.Provider value={{ isAuthenticated, user, login, logout }}>
+    <AuthContext.Provider value={{ 
+      isAuthenticated, 
+      user, 
+      login, 
+      logout,
+      setUser,
+      setIsAuthenticated 
+    }}>
       {children}
     </AuthContext.Provider>
   );
