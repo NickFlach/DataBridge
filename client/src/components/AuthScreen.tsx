@@ -1,6 +1,7 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, ReactNode } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { motion } from "framer-motion";
+import MainInterface from "./MainInterface";
 
 const AuthScreen = () => {
   const auth = useAuth();
@@ -8,6 +9,7 @@ const AuthScreen = () => {
   const [accessCode, setAccessCode] = useState("");
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [error, setError] = useState("");
+  const [content, setContent] = useState<ReactNode | null>(null);
 
   const handleAuthenticate = async () => {
     if (!accessCode.trim()) {
@@ -49,22 +51,18 @@ const AuthScreen = () => {
             
             console.log("AuthScreen: Manual auth update completed");
             
-            // Force reload to ensure the app reflects the authenticated state
-            console.log("Forcing app to refresh state...");
-            setTimeout(() => {
-              window.location.href = "/";
-            }, 500);
+            // Render MainInterface directly
+            console.log("Auth successful, rendering MainInterface");
+            setContent(<MainInterface />);
           } catch (parseError) {
             console.error("AuthScreen: Error parsing direct login response:", parseError);
             
             // Fall back to context login
             await login(accessCode);
             
-            // Force reload to ensure the app reflects the authenticated state
-            console.log("Forcing app to refresh state after context login...");
-            setTimeout(() => {
-              window.location.href = "/";
-            }, 500);
+            // Render MainInterface directly
+            console.log("Auth successful after context login, rendering MainInterface");
+            setContent(<MainInterface />);
           }
         } else {
           const errorText = await directResponse.text();
@@ -80,11 +78,9 @@ const AuthScreen = () => {
           await login(accessCode);
           console.log("AuthScreen: Regular login succeeded after direct login failed");
           
-          // Force reload to ensure the app reflects the authenticated state
-          console.log("Forcing app to refresh state after fallback login...");
-          setTimeout(() => {
-            window.location.href = "/";
-          }, 500);
+          // Render MainInterface directly
+          console.log("Auth successful after fallback login, rendering MainInterface");
+          setContent(<MainInterface />);
         } catch (loginError) {
           console.error("AuthScreen: Regular login also failed:", loginError);
           setError("Login failed. Please try again.");
@@ -105,6 +101,12 @@ const AuthScreen = () => {
     }
   };
 
+  // If we have content (the user is authenticated), show that
+  if (content) {
+    return <>{content}</>;
+  }
+  
+  // Otherwise show the login screen
   return (
     <motion.div 
       className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian"
@@ -195,11 +197,9 @@ const AuthScreen = () => {
                   auth.setUser?.(userData);
                   auth.setIsAuthenticated?.(true);
                   
-                  // Force reload to ensure the app reflects the authenticated state
-                  console.log("Forcing app to refresh state...");
-                  setTimeout(() => {
-                    window.location.href = "/";
-                  }, 500);
+                  // Instead of reloading, show the main interface directly
+                  console.log("Direct auth successful, rendering MainInterface");
+                  setContent(<MainInterface />);
                 })
                 .catch(err => console.error("Direct auth test failed:", err));
               }}
