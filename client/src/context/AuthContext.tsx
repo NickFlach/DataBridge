@@ -51,6 +51,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   const login = async (accessCode: string): Promise<void> => {
     console.log("AuthContext: Login function called with access code");
     try {
+      // The server is running on port 5000, not 3000 (default Vite client port)
       console.log("AuthContext: Sending fetch request to /api/auth/login");
       const response = await fetch('/api/auth/login', {
         method: 'POST',
@@ -64,24 +65,34 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       console.log("AuthContext: Received response", response.status, response.statusText);
       
       if (!response.ok) {
-        const errorData = await response.json();
-        console.error("AuthContext: Response not OK", errorData);
-        throw new Error(errorData.message || 'Authentication failed');
+        try {
+          const errorData = await response.json();
+          console.error("AuthContext: Response not OK", errorData);
+          throw new Error(errorData.message || 'Authentication failed');
+        } catch (jsonError) {
+          console.error("AuthContext: Could not parse error response", jsonError);
+          throw new Error(`Authentication failed with status ${response.status}`);
+        }
       }
 
-      const userData = await response.json();
-      console.log("AuthContext: Received user data", userData);
-      
-      setUser(userData);
-      setIsAuthenticated(true);
-      
-      console.log("AuthContext: User authenticated successfully");
-      
-      toast({
-        title: "Authentication successful",
-        description: `Welcome, ${userData.username}`,
-        variant: "default",
-      });
+      try {
+        const userData = await response.json();
+        console.log("AuthContext: Received user data", userData);
+        
+        setUser(userData);
+        setIsAuthenticated(true);
+        
+        console.log("AuthContext: User authenticated successfully");
+        
+        toast({
+          title: "Authentication successful",
+          description: `Welcome, ${userData.username}`,
+          variant: "default",
+        });
+      } catch (jsonError) {
+        console.error("AuthContext: Could not parse user data", jsonError);
+        throw new Error("Authentication failed: Could not parse user data");
+      }
     } catch (error) {
       console.error("AuthContext: Login error", error);
       const errorMessage = error instanceof Error ? error.message : 'Authentication failed';
