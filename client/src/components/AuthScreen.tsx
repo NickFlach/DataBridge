@@ -48,11 +48,23 @@ const AuthScreen = () => {
             auth.setIsAuthenticated && auth.setIsAuthenticated(true);
             
             console.log("AuthScreen: Manual auth update completed");
+            
+            // Force reload to ensure the app reflects the authenticated state
+            console.log("Forcing app to refresh state...");
+            setTimeout(() => {
+              window.location.href = "/";
+            }, 500);
           } catch (parseError) {
             console.error("AuthScreen: Error parsing direct login response:", parseError);
             
             // Fall back to context login
             await login(accessCode);
+            
+            // Force reload to ensure the app reflects the authenticated state
+            console.log("Forcing app to refresh state after context login...");
+            setTimeout(() => {
+              window.location.href = "/";
+            }, 500);
           }
         } else {
           const errorText = await directResponse.text();
@@ -67,6 +79,12 @@ const AuthScreen = () => {
         try {
           await login(accessCode);
           console.log("AuthScreen: Regular login succeeded after direct login failed");
+          
+          // Force reload to ensure the app reflects the authenticated state
+          console.log("Forcing app to refresh state after fallback login...");
+          setTimeout(() => {
+            window.location.href = "/";
+          }, 500);
         } catch (loginError) {
           console.error("AuthScreen: Regular login also failed:", loginError);
           setError("Login failed. Please try again.");
@@ -169,8 +187,16 @@ const AuthScreen = () => {
                 .then(r => r.json())
                 .then(userData => {
                   console.log("Direct auth test succeeded:", userData);
+                  
+                  // Update auth context
                   auth.setUser?.(userData);
                   auth.setIsAuthenticated?.(true);
+                  
+                  // Force reload to ensure the app reflects the authenticated state
+                  console.log("Forcing app to refresh state...");
+                  setTimeout(() => {
+                    window.location.href = "/";
+                  }, 500);
                 })
                 .catch(err => console.error("Direct auth test failed:", err));
               }}

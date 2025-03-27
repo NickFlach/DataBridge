@@ -8,12 +8,15 @@ import { useAuth } from "./context/AuthContext";
 import AuthScreen from "./components/AuthScreen";
 
 function Router() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  console.log("App: Authentication state:", { isAuthenticated, user });
 
   if (!isAuthenticated) {
+    console.log("App: User is not authenticated, showing AuthScreen");
     return <AuthScreen />;
   }
 
+  console.log("App: User is authenticated, showing Dashboard");
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
