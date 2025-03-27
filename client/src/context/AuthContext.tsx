@@ -33,7 +33,24 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   useEffect(() => {
     const checkAuth = async () => {
       try {
-        console.log("AuthContext: Checking authentication status");
+        // First check sessionStorage
+        const sessionUser = sessionStorage.getItem('auth_user');
+        if (sessionUser) {
+          try {
+            console.log("AuthContext: Found user data in sessionStorage");
+            const userData = JSON.parse(sessionUser);
+            setUser(userData);
+            setIsAuthenticated(true);
+            console.log("AuthContext: User authenticated from sessionStorage", userData);
+            return; // Skip server check if we have valid data in sessionStorage
+          } catch (e) {
+            console.error("AuthContext: Failed to parse user data from sessionStorage", e);
+            // Continue with server check if sessionStorage parsing fails
+          }
+        }
+        
+        // If not in sessionStorage, check with server
+        console.log("AuthContext: Checking authentication status with server");
         const response = await fetch('/api/auth/check', {
           credentials: 'include'
         });
@@ -43,10 +60,16 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         if (response.ok) {
           const userData = await response.json();
           console.log("AuthContext: User is authenticated", userData);
+          
+          // Save to sessionStorage
+          sessionStorage.setItem('auth_user', JSON.stringify(userData));
+          
           setUser(userData);
           setIsAuthenticated(true);
         } else {
           console.log("AuthContext: User is not authenticated");
+          // Clear any stale data in sessionStorage
+          sessionStorage.removeItem('auth_user');
         }
       } catch (error) {
         console.error("AuthContext: Auth check error", error);
@@ -109,6 +132,9 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         const userData = JSON.parse(userText);
         console.log("AuthContext: Parsed user data", userData);
         
+        // Save to sessionStorage for persistence across refreshes
+        sessionStorage.setItem('auth_user', JSON.stringify(userData));
+        
         // Update state
         setUser(userData);
         setIsAuthenticated(true);
@@ -145,8 +171,15 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
     } catch (error) {
       console.error('Logout error:', error);
     } finally {
+      // Clear user data from sessionStorage
+      sessionStorage.removeItem('auth_user');
+      
+      // Update state
       setUser(null);
       setIsAuthenticated(false);
+      
+      // Force reload to reset all app state
+      window.location.href = "/";
     }
   };
 

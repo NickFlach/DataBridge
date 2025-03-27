@@ -188,6 +188,9 @@ const AuthScreen = () => {
                 .then(userData => {
                   console.log("Direct auth test succeeded:", userData);
                   
+                  // Save to sessionStorage for persistence across refreshes
+                  sessionStorage.setItem('auth_user', JSON.stringify(userData));
+                  
                   // Update auth context
                   auth.setUser?.(userData);
                   auth.setIsAuthenticated?.(true);
