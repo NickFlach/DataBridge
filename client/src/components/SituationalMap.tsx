@@ -1,282 +1,141 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { useWebSocket } from '@/lib/websocket';
-import { MapNode, SituationalMapData } from '@/types';
-import * as d3 from 'd3';
+import { useState } from "react";
+import { motion } from "framer-motion";
+import VoynichGlyph from "./VoynichGlyph";
+import { Plus, Minus, Maximize2 } from "lucide-react";
 
-const SituationalMap: React.FC = () => {
-  const svgRef = useRef<SVGSVGElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [mapData, setMapData] = useState<SituationalMapData>({
-    nodes: [],
-    connections: []
-  });
-  const [zoom, setZoom] = useState(1);
-  
-  const { socket } = useWebSocket();
-  
-  // Fetch map data
-  const { data } = useQuery<SituationalMapData>({
-    queryKey: ['/api/situational-map'],
-  });
-  
-  useEffect(() => {
-    if (data) {
-      setMapData(data);
-    }
-  }, [data]);
-  
-  // Listen for map updates
-  useEffect(() => {
-    if (!socket) return;
-    
-    const handleMessage = (event: MessageEvent) => {
-      const data = JSON.parse(event.data);
-      if (data.type === 'MAP_UPDATE') {
-        setMapData(data.mapData);
-      }
-    };
-    
-    socket.addEventListener('message', handleMessage);
-    return () => {
-      socket.removeEventListener('message', handleMessage);
-    };
-  }, [socket]);
-  
-  // Render the map using D3
-  useEffect(() => {
-    if (!svgRef.current || !mapData.nodes.length) return;
-    
-    const width = containerRef.current?.clientWidth || 800;
-    const height = containerRef.current?.clientHeight || 500;
-    
-    // Clear existing SVG
-    d3.select(svgRef.current).selectAll('*').remove();
-    
-    const svg = d3.select(svgRef.current)
-      .attr('width', width)
-      .attr('height', height);
-    
-    // Create grid lines
-    const gridSize = 50;
-    const numHorizontalLines = Math.ceil(height / gridSize);
-    const numVerticalLines = Math.ceil(width / gridSize);
-    
-    const gridGroup = svg.append('g').attr('class', 'grid');
-    
-    // Horizontal grid lines
-    for (let i = 0; i <= numHorizontalLines; i++) {
-      gridGroup.append('line')
-        .attr('x1', 0)
-        .attr('y1', i * gridSize)
-        .attr('x2', width)
-        .attr('y2', i * gridSize)
-        .attr('stroke', 'rgba(0, 255, 156, 0.05)')
-        .attr('stroke-width', 1);
-    }
-    
-    // Vertical grid lines
-    for (let i = 0; i <= numVerticalLines; i++) {
-      gridGroup.append('line')
-        .attr('x1', i * gridSize)
-        .attr('y1', 0)
-        .attr('x2', i * gridSize)
-        .attr('y2', height)
-        .attr('stroke', 'rgba(0, 255, 156, 0.05)')
-        .attr('stroke-width', 1);
-    }
-    
-    // Create radar circles
-    const centerX = width / 2;
-    const centerY = height / 2;
-    const radarGroup = svg.append('g').attr('class', 'radar');
-    
-    const radarRadii = [width * 0.4, width * 0.3, width * 0.2, width * 0.1];
-    radarRadii.forEach((radius, i) => {
-      radarGroup.append('circle')
-        .attr('cx', centerX)
-        .attr('cy', centerY)
-        .attr('r', radius)
-        .attr('fill', 'none')
-        .attr('stroke', `rgba(0, 255, 156, ${0.1 + i * 0.05})`)
-        .attr('stroke-width', 1);
-    });
-    
-    // Radar sweep line
-    const sweepGroup = radarGroup.append('g')
-      .attr('transform', `translate(${centerX}, ${centerY})`)
-      .style('transform-origin', 'center');
-    
-    sweepGroup.append('line')
-      .attr('x1', 0)
-      .attr('y1', 0)
-      .attr('x2', 0)
-      .attr('y2', -width * 0.4)
-      .attr('stroke', 'rgba(0, 255, 156, 0.5)')
-      .attr('stroke-width', 1)
-      .style('transform-origin', 'center')
-      .attr('class', 'glyph-rotate');
-    
-    // Draw connections
-    const connectionsGroup = svg.append('g').attr('class', 'connections');
-    
-    mapData.connections.forEach(connection => {
-      const source = mapData.nodes.find(n => n.id === connection.sourceId);
-      const target = mapData.nodes.find(n => n.id === connection.targetId);
-      
-      if (source && target) {
-        const getColor = (type: string) => {
-          switch (type) {
-            case 'alert': return 'rgba(255, 59, 48, 0.2)';
-            case 'warning': return 'rgba(255, 183, 0, 0.2)';
-            default: return 'rgba(0, 255, 156, 0.2)';
-          }
-        };
-        
-        connectionsGroup.append('line')
-          .attr('x1', source.x * width)
-          .attr('y1', source.y * height)
-          .attr('x2', target.x * width)
-          .attr('y2', target.y * height)
-          .attr('stroke', getColor(connection.type))
-          .attr('stroke-width', 1)
-          .attr('stroke-dasharray', '5,5');
-      }
-    });
-    
-    // Draw nodes
-    const nodesGroup = svg.append('g').attr('class', 'nodes');
-    
-    mapData.nodes.forEach(node => {
-      const nodeGroup = nodesGroup.append('g')
-        .attr('transform', `translate(${node.x * width}, ${node.y * height})`);
-      
-      const getNodeColor = (type: string) => {
-        switch (type) {
-          case 'alert': return '#FF3B30';
-          case 'warning': return '#FFB700';
-          default: return '#00FF9C';
-        }
-      };
-      
-      const color = getNodeColor(node.type);
-      
-      // Outer circle
-      nodeGroup.append('circle')
-        .attr('r', node.size * 20)
-        .attr('fill', `rgba(${color.slice(1).match(/.{2}/g)!.map(hex => parseInt(hex, 16)).join(', ')}, 0.1)`)
-        .attr('stroke', `rgba(${color.slice(1).match(/.{2}/g)!.map(hex => parseInt(hex, 16)).join(', ')}, 0.3)`)
-        .attr('stroke-width', 1);
-      
-      // Inner pulse circle
-      const pulseCircle = nodeGroup.append('circle')
-        .attr('r', node.size * 10)
-        .attr('fill', `rgba(${color.slice(1).match(/.{2}/g)!.map(hex => parseInt(hex, 16)).join(', ')}, 0.3)`)
-        .attr('class', 'animate-pulse-slow');
-      
-      // Node label
-      nodeGroup.append('text')
-        .attr('y', -node.size * 25)
-        .attr('text-anchor', 'middle')
-        .attr('fill', color)
-        .attr('font-size', '10px')
-        .attr('font-family', '"JetBrains Mono", monospace')
-        .text(node.name);
-    });
-    
-    // Legend
-    const legendGroup = svg.append('g')
-      .attr('class', 'legend')
-      .attr('transform', `translate(${width - 120}, 20)`);
-    
-    legendGroup.append('rect')
-      .attr('width', 110)
-      .attr('height', 72)
-      .attr('fill', 'rgba(18, 18, 18, 0.8)')
-      .attr('rx', 4);
-    
-    const legendItems = [
-      { label: 'Active Node', color: '#00FF9C' },
-      { label: 'Warning Status', color: '#FFB700' },
-      { label: 'Critical Alert', color: '#FF3B30' }
-    ];
-    
-    legendItems.forEach((item, i) => {
-      const itemGroup = legendGroup.append('g')
-        .attr('transform', `translate(10, ${15 + i * 20})`);
-      
-      itemGroup.append('circle')
-        .attr('r', 4)
-        .attr('fill', item.color);
-      
-      itemGroup.append('text')
-        .attr('x', 10)
-        .attr('y', 4)
-        .attr('font-size', '10px')
-        .attr('fill', 'rgba(240, 240, 240, 0.8)')
-        .text(item.label);
-    });
-    
-  }, [mapData, zoom]);
-  
+// Map view options
+const VIEW_OPTIONS = ["OPERATIONAL", "DEPLOYMENT", "CUSTOMER ACTIVITY"];
+
+const SituationalMap = () => {
+  const [currentView, setCurrentView] = useState<string>(VIEW_OPTIONS[0]);
+  const [zoomLevel, setZoomLevel] = useState<number>(1);
+
   const handleZoomIn = () => {
-    setZoom(prev => Math.min(prev + 0.2, 2));
+    if (zoomLevel < 2) setZoomLevel(zoomLevel + 0.25);
   };
-  
+
   const handleZoomOut = () => {
-    setZoom(prev => Math.max(prev - 0.2, 0.5));
+    if (zoomLevel > 0.5) setZoomLevel(zoomLevel - 0.25);
   };
-  
-  const handleReset = () => {
-    setZoom(1);
+
+  const handleResetZoom = () => {
+    setZoomLevel(1);
   };
-  
+
+  const handleViewChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    setCurrentView(e.target.value);
+  };
+
   return (
-    <div className="panel rounded-lg p-4 h-[calc(55vh-2rem)]">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="text-phosphor-500 font-mono text-sm uppercase tracking-wider">
-          <i className="fas fa-map mr-2"></i> Situational Map
-        </h2>
-        <div className="flex space-x-2">
-          <button className="text-xs text-static-100/60 hover:text-phosphor-500 transition-colors">
-            <i className="fas fa-expand-arrows-alt"></i>
-          </button>
-          <button className="text-xs text-static-100/60 hover:text-phosphor-500 transition-colors">
-            <i className="fas fa-filter"></i>
-          </button>
+    <motion.div 
+      className="col-span-12 lg:col-span-6 bg-obsidian-light rounded-sm border border-obsidian-light overflow-hidden flex flex-col"
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5, delay: 0.5 }}
+    >
+      <div className="p-3 border-b border-obsidian flex items-center justify-between">
+        <div className="flex items-center space-x-2">
+          <VoynichGlyph symbol="⊞" color="amber" />
+          <h2 className="text-amber font-alien text-sm">SITUATIONAL MAP</h2>
+        </div>
+        <div className="flex items-center space-x-2">
+          <div className="text-xs font-mono text-static-dark">VIEW: <span className="text-amber">{currentView}</span></div>
+          <select 
+            className="ml-2 bg-obsidian text-amber border border-obsidian-light text-xs font-mono p-1 focus:outline-none focus:border-amber"
+            value={currentView}
+            onChange={handleViewChange}
+          >
+            {VIEW_OPTIONS.map(option => (
+              <option key={option} value={option}>{option}</option>
+            ))}
+          </select>
         </div>
       </div>
       
-      <div 
-        ref={containerRef}
-        className="h-[calc(100%-2rem)] bg-obsidian-800/50 rounded-lg relative overflow-hidden border border-obsidian-700"
-        style={{ transform: `scale(${zoom})`, transformOrigin: 'center' }}
-      >
-        <svg ref={svgRef} className="w-full h-full"></svg>
+      <div className="flex-grow relative p-4" style={{ minHeight: "300px" }}>
+        <div className="absolute inset-0 overflow-hidden">
+          {/* Stylized map background */}
+          <div 
+            className="absolute inset-0 opacity-20 bg-obsidian" 
+            style={{ 
+              backgroundImage: "radial-gradient(circle, rgba(0,255,156,0.1) 1px, transparent 1px)", 
+              backgroundSize: `${20 * zoomLevel}px ${20 * zoomLevel}px`,
+              transformOrigin: "center",
+              transition: "all 0.3s ease"
+            }}
+          ></div>
+          
+          {/* Map visualization - grid layout of a factory floor plan */}
+          <div className="absolute inset-6" style={{ transform: `scale(${zoomLevel})`, transformOrigin: "center", transition: "all 0.3s ease" }}>
+            {/* Section borders */}
+            <div className="absolute left-0 top-0 bottom-0 border-l border-static-dark opacity-30"></div>
+            <div className="absolute right-0 top-0 bottom-0 border-r border-static-dark opacity-30"></div>
+            <div className="absolute top-0 left-0 right-0 border-t border-static-dark opacity-30"></div>
+            <div className="absolute bottom-0 left-0 right-0 border-b border-static-dark opacity-30"></div>
+            <div className="absolute top-1/2 left-0 right-0 border-t border-static-dark opacity-30"></div>
+            <div className="absolute left-1/2 top-0 bottom-0 border-l border-static-dark opacity-30"></div>
+            
+            {/* Section labels */}
+            <div className="absolute top-1 left-1 text-static-dark text-xs font-mono">SECTOR A</div>
+            <div className="absolute top-1 right-1 text-static-dark text-xs font-mono text-right">SECTOR B</div>
+            <div className="absolute bottom-1 left-1 text-static-dark text-xs font-mono">SECTOR C</div>
+            <div className="absolute bottom-1 right-1 text-static-dark text-xs font-mono text-right">SECTOR D</div>
+            
+            {/* Active nodes (production units) */}
+            <div className="absolute top-[20%] left-[30%] w-3 h-3 bg-phosphor rounded-full animate-glow">
+              <div className="absolute -top-6 left-1/2 transform -translate-x-1/2 text-phosphor text-xs font-mono">A-1</div>
+            </div>
+            
+            <div className="absolute top-[25%] left-[70%] w-3 h-3 bg-phosphor rounded-full animate-glow">
+              <div className="absolute -top-6 left-1/2 transform -translate-x-1/2 text-phosphor text-xs font-mono">B-2</div>
+            </div>
+            
+            {/* Anomaly indicator */}
+            <div className="absolute top-[70%] left-[20%] w-3 h-3 bg-danger rounded-full animate-pulse">
+              <div className="absolute -top-6 left-1/2 transform -translate-x-1/2 text-danger text-xs font-mono">C-7</div>
+            </div>
+            
+            {/* Operator positions */}
+            <div className="absolute top-[15%] left-[35%] w-4 h-4 border border-amber rounded-full flex items-center justify-center animate-glow">
+              <span className="text-amber text-[8px] font-mono">O1</span>
+            </div>
+            
+            <div className="absolute top-[20%] left-[75%] w-4 h-4 border border-amber rounded-full flex items-center justify-center animate-glow">
+              <span className="text-amber text-[8px] font-mono">O2</span>
+            </div>
+            
+            <div className="absolute top-[65%] left-[22%] w-4 h-4 border border-amber rounded-full flex items-center justify-center animate-glow">
+              <span className="text-amber text-[8px] font-mono">O3</span>
+            </div>
+          </div>
+          
+          {/* Scan line effect */}
+          <div className="scan-line"></div>
+        </div>
         
         {/* Map controls */}
         <div className="absolute bottom-4 right-4 flex space-x-2">
           <button 
             onClick={handleZoomIn}
-            className="bg-obsidian-900/80 text-static-100/60 hover:text-phosphor-500 p-2 rounded"
+            className="w-6 h-6 bg-obsidian border border-static-dark flex items-center justify-center text-static-dark hover:text-static transition"
           >
-            <i className="fas fa-plus"></i>
+            <Plus className="h-3 w-3" />
           </button>
           <button 
             onClick={handleZoomOut}
-            className="bg-obsidian-900/80 text-static-100/60 hover:text-phosphor-500 p-2 rounded"
+            className="w-6 h-6 bg-obsidian border border-static-dark flex items-center justify-center text-static-dark hover:text-static transition"
           >
-            <i className="fas fa-minus"></i>
+            <Minus className="h-3 w-3" />
           </button>
           <button 
-            onClick={handleReset}
-            className="bg-obsidian-900/80 text-static-100/60 hover:text-phosphor-500 p-2 rounded"
+            onClick={handleResetZoom}
+            className="w-6 h-6 bg-obsidian border border-static-dark flex items-center justify-center text-static-dark hover:text-static transition"
           >
-            <i className="fas fa-arrows-alt"></i>
+            <Maximize2 className="h-3 w-3" />
           </button>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 };
 

@@ -1,201 +1,274 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
-import { storage, type IStorage } from "./storage";
-import { WebSocketServer } from "ws";
-import { WebSocket } from "ws";
+import { storage } from "./storage";
+import { WebSocketServer, WebSocket } from "ws";
+import { getSystemMetrics } from "./metrics";
+import { z } from "zod";
+import { User } from "@shared/schema";
+
+// Extend Express Request type to include session and user
+declare global {
+  namespace Express {
+    interface Request {
+      session?: {
+        userId?: number;
+        destroy: (callback: (err?: any) => void) => void;
+      };
+      user?: User;
+    }
+  }
+}
+
+// Connected WebSocket clients
+const clients = new Set<WebSocket>();
+
+// Broadcast to all connected clients
+function broadcast(data: any) {
+  const message = JSON.stringify(data);
+  clients.forEach(client => {
+    if (client.readyState === WebSocket.OPEN) {
+      client.send(message);
+    }
+  });
+}
+
+// Periodically send metrics updates
+function startMetricsUpdates() {
+  setInterval(async () => {
+    const metrics = await getSystemMetrics();
+    broadcast({
+      type: "metrics",
+      data: metrics
+    });
+  }, 10000); // Every 10 seconds
+}
+
+// Simple authentication middleware
+const authenticate = async (req: Request, res: Response, next: NextFunction) => {
+  // Check if user is authenticated
+  if (!req.session || !req.session.userId) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+  
+  // Attach user to request
+  const user = await storage.getUser(req.session.userId);
+  if (!user) {
+    return res.status(401).json({ message: "User not found" });
+  }
+  
+  req.user = user;
+  next();
+};
 
 export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
   
-  // Create WebSocket server
+  // WebSocket server
   const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
   
-  // Store connected clients
-  const clients = new Set<WebSocket>();
-  
-  // WebSocket connection handler
   wss.on('connection', (ws) => {
     clients.add(ws);
     
-    // Send initial system metrics
-    const initialMetrics = {
-      type: 'METRICS_UPDATE',
-      metrics: {
-        cpu: 72,
-        memory: 54,
-        apiResponse: 157,
-        network: 99.98
-      }
-    };
-    ws.send(JSON.stringify(initialMetrics));
-    
-    // Handle incoming messages
-    ws.on('message', async (message) => {
+    ws.on('message', (message) => {
       try {
         const data = JSON.parse(message.toString());
-        
-        switch (data.type) {
-          case 'COMMAND':
-            // Process command and broadcast response to feed
-            const commandResponse = await storage.processCommand(data.command);
-            const feedItem = {
-              type: 'FEED_UPDATE',
-              item: commandResponse
-            };
-            broadcast(JSON.stringify(feedItem));
-            break;
-            
-          case 'ACTION':
-            // Process action on a feed item
-            const actionResult = await storage.processAction(data.actionId, data.feedItemId);
-            if (actionResult) {
-              broadcast(JSON.stringify({
-                type: 'FEED_UPDATE',
-                item: actionResult
-              }));
-            }
-            break;
-            
-          default:
-            console.log('Unknown message type:', data.type);
+        // Handle different message types
+        if (data.type === 'message') {
+          // Re-broadcast message to all clients
+          broadcast(data);
         }
-      } catch (e) {
-        console.error('Error processing WebSocket message:', e);
+      } catch (error) {
+        console.error("Invalid WebSocket message:", error);
       }
     });
     
-    // Handle disconnection
     ws.on('close', () => {
       clients.delete(ws);
     });
-    
-    // Simulate periodic system metric updates
-    const metricsInterval = setInterval(() => {
-      if (ws.readyState === WebSocket.OPEN) {
-        const metrics = {
-          type: 'METRICS_UPDATE',
-          metrics: {
-            cpu: Math.floor(60 + Math.random() * 30), // 60-90%
-            memory: Math.floor(40 + Math.random() * 40), // 40-80%
-            apiResponse: Math.floor(100 + Math.random() * 100), // 100-200ms
-            network: (99.8 + Math.random() * 0.2).toFixed(2) // 99.8-100%
-          }
-        };
-        ws.send(JSON.stringify(metrics));
-      } else {
-        clearInterval(metricsInterval);
+  });
+  
+  // Start the metrics update interval
+  startMetricsUpdates();
+  
+  // Authentication routes
+  app.post('/api/auth/login', async (req, res) => {
+    try {
+      const schema = z.object({
+        accessCode: z.string().min(1)
+      });
+      
+      const { accessCode } = schema.parse(req.body);
+      
+      // Check if access code is valid
+      const user = await storage.getUserByAccessCode(accessCode);
+      
+      if (!user) {
+        return res.status(401).json({ message: "Invalid access code" });
       }
-    }, 10000); // Every 10 seconds
-    
-    // Simulate periodic feed updates
-    const feedInterval = setInterval(() => {
-      if (ws.readyState === WebSocket.OPEN) {
-        const newFeedItem = storage.generateRandomFeedItem();
-        const message = {
-          type: 'FEED_UPDATE',
-          item: newFeedItem
-        };
-        ws.send(JSON.stringify(message));
-      } else {
-        clearInterval(feedInterval);
+      
+      // Set user session
+      if (!req.session) {
+        return res.status(500).json({ message: "Session not available" });
       }
-    }, 45000); // Every 45 seconds
-    
-    // Cleanup intervals on disconnect
-    ws.on('close', () => {
-      clearInterval(metricsInterval);
-      clearInterval(feedInterval);
-    });
-  });
-  
-  // Broadcast to all connected clients
-  function broadcast(message: string) {
-    clients.forEach(client => {
-      if (client.readyState === WebSocket.OPEN) {
-        client.send(message);
+      
+      req.session.userId = user.id;
+      
+      // Return user info (excluding sensitive data)
+      res.json({
+        id: user.id,
+        username: user.username,
+        role: user.role
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: error.errors[0].message });
       }
-    });
-  }
-  
-  // API Routes
-  
-  // Operations Feed
-  app.get('/api/ops/feed', async (req, res) => {
-    const feedItems = await storage.getFeedItems();
-    res.json(feedItems);
-  });
-  
-  // System Metrics
-  app.get('/api/system/metrics', (req, res) => {
-    const metrics = {
-      cpu: 72,
-      memory: 54,
-      apiResponse: 157,
-      network: 99.98
-    };
-    res.json(metrics);
-  });
-  
-  // Team Status
-  app.get('/api/team/status', async (req, res) => {
-    const teamMembers = await storage.getTeamMembers();
-    res.json(teamMembers);
-  });
-  
-  // Mission Objectives
-  app.get('/api/mission/objectives', async (req, res) => {
-    const objectives = await storage.getMissionObjectives();
-    res.json(objectives);
-  });
-  
-  app.post('/api/mission/objectives', async (req, res) => {
-    const newObjective = await storage.createMissionObjective(req.body);
-    
-    // Broadcast update to all clients
-    broadcast(JSON.stringify({
-      type: 'OBJECTIVE_UPDATE',
-      objective: newObjective
-    }));
-    
-    res.status(201).json(newObjective);
-  });
-  
-  // Situational Map
-  app.get('/api/situational-map', async (req, res) => {
-    const mapData = await storage.getSituationalMap();
-    res.json(mapData);
-  });
-  
-  // Encrypted Comms
-  app.get('/api/comms/messages', async (req, res) => {
-    const messages = await storage.getMessages();
-    res.json(messages);
-  });
-  
-  app.post('/api/comms/messages', async (req, res) => {
-    const { content, encrypted } = req.body;
-    const newMessage = await storage.createMessage(content, encrypted);
-    
-    // Broadcast new message to all clients
-    broadcast(JSON.stringify({
-      type: 'NEW_MESSAGE',
-      message: newMessage
-    }));
-    
-    res.status(201).json(newMessage);
-  });
-  
-  // Classified Mode Access
-  app.post('/api/classified/access', (req, res) => {
-    const { accessCode } = req.body;
-    
-    // Simple validation - in real app would use more secure method
-    if (accessCode === '123456') {
-      res.status(200).json({ success: true, message: 'Access granted' });
-    } else {
-      res.status(403).json({ success: false, message: 'Access denied' });
+      res.status(500).json({ message: "Authentication failed" });
     }
   });
   
+  app.post('/api/auth/logout', (req, res) => {
+    if (req.session) {
+      req.session.destroy((err) => {
+        if (err) {
+          return res.status(500).json({ message: "Failed to logout" });
+        }
+        res.json({ message: "Logged out successfully" });
+      });
+    } else {
+      res.json({ message: "No active session" });
+    }
+  });
+  
+  app.get('/api/auth/check', authenticate, (req: Request, res: Response) => {
+    if (!req.user) {
+      return res.status(401).json({ message: "User not found" });
+    }
+    
+    res.json({
+      id: req.user.id,
+      username: req.user.username,
+      role: req.user.role
+    });
+  });
+  
+  // System metrics API
+  app.get('/api/metrics', authenticate, async (req, res) => {
+    try {
+      const metrics = await getSystemMetrics();
+      res.json(metrics);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch system metrics" });
+    }
+  });
+  
+  // Team status API
+  app.get('/api/team', authenticate, async (req, res) => {
+    try {
+      const teamMembers = await storage.getAllTeamMembers();
+      res.json(teamMembers);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch team status" });
+    }
+  });
+  
+  // Operations log API
+  app.get('/api/operations', authenticate, async (req, res) => {
+    try {
+      const operations = await storage.getOperationLogs();
+      res.json(operations);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch operation logs" });
+    }
+  });
+  
+  app.post('/api/operations', authenticate, async (req: Request, res: Response) => {
+    try {
+      // This should never happen since we have the authenticate middleware
+      if (!req.user) {
+        return res.status(401).json({ message: "User not found" });
+      }
+      
+      const schema = z.object({
+        message: z.string().min(1)
+      });
+      
+      const { message } = schema.parse(req.body);
+      
+      const newOperation = await storage.addOperationLog({
+        operatorId: req.user.id,
+        message,
+        isAlert: false
+      });
+      
+      // Broadcast to all clients
+      broadcast({
+        type: "operation",
+        data: newOperation
+      });
+      
+      res.json(newOperation);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: error.errors[0].message });
+      }
+      res.status(500).json({ message: "Failed to add operation log" });
+    }
+  });
+  
+  // Mission objectives API
+  app.get('/api/objectives', authenticate, async (req, res) => {
+    try {
+      const objectives = await storage.getObjectives();
+      res.json(objectives);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch objectives" });
+    }
+  });
+  
+  // Encrypted messages API
+  app.get('/api/messages', authenticate, async (req, res) => {
+    try {
+      const messages = await storage.getMessages();
+      res.json(messages);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch messages" });
+    }
+  });
+  
+  app.post('/api/messages', authenticate, async (req: Request, res: Response) => {
+    try {
+      // This should never happen since we have the authenticate middleware
+      if (!req.user) {
+        return res.status(401).json({ message: "User not found" });
+      }
+      
+      const schema = z.object({
+        content: z.string().min(1)
+      });
+      
+      const { content } = schema.parse(req.body);
+      
+      const newMessage = await storage.addMessage({
+        senderId: req.user.id,
+        content,
+        isClassified: content.includes("classified")
+      });
+      
+      // Broadcast to all clients
+      broadcast({
+        type: "message",
+        data: newMessage
+      });
+      
+      res.json(newMessage);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: error.errors[0].message });
+      }
+      res.status(500).json({ message: "Failed to send message" });
+    }
+  });
+
   return httpServer;
 }

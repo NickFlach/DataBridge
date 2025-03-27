@@ -1,79 +1,68 @@
-// Feed Item Types
-export interface FeedItem {
-  id: string;
-  agent: string;
-  agentInitials: string;
+// User types
+export interface User {
+  id: number;
+  username: string;
+  role?: string;
+}
+
+// System metrics types
+export interface SystemMetrics {
+  cpuLoad: number;
+  apiResponse: number;
+  serviceHealth: {
+    overall: string;
+    services: {
+      db: number;
+      api: number;
+      web: number;
+      [key: string]: number;
+    }
+  };
+}
+
+// Team member types
+export interface TeamMember {
+  id: number;
+  username: string;
+  role: string;
+  status: "active" | "focused" | "offline";
+  initials: string;
+  color: "phosphor" | "amber" | "static-dark";
+}
+
+// Operation log types
+export interface LogEntry {
+  id: number;
+  operatorName: string;
+  operatorInitials: string;
   timestamp: string;
   message: string;
-  type: 'standard' | 'alert' | 'encrypted';
-  progress?: number;
-  actions?: Array<{
-    id: string;
-    label: string;
-  }>;
-  reference?: string;
+  isAlert: boolean;
 }
 
-// System Metrics
-export interface SystemMetrics {
-  cpu: number;
-  memory: number;
-  apiResponse: number;
-  network: number;
-}
-
-// Team Member Status
-export interface TeamMember {
-  id: string;
-  name: string;
-  status: 'active' | 'deep-recon' | 'offline';
-}
-
-// Mission Objectives
-export interface MissionObjective {
-  id: string;
-  title: string;
+// Mission objective types
+export interface Objective {
+  id: number;
   description: string;
-  type: 'security' | 'server' | 'critical' | 'standard';
   progress: number;
-  level: number;
-  deadline: string;
-  isCompleted: boolean;
+  priority: string;
+  assignedTo: string;
 }
 
-// Situational Map
-export interface MapNode {
-  id: string;
-  name: string;
-  type: 'standard' | 'warning' | 'alert';
-  x: number;
-  y: number;
-  size: number;
-}
-
-export interface MapConnection {
-  sourceId: string;
-  targetId: string;
-  type: 'standard' | 'warning' | 'alert';
-}
-
-export interface SituationalMapData {
-  nodes: MapNode[];
-  connections: MapConnection[];
-}
-
-// Communications
+// Message types
 export interface Message {
-  id: string;
-  sender: string;
+  id: number;
+  senderId: number;
+  senderName: string;
+  senderInitials: string;
+  senderColor: string;
   content: string;
-  timestamp: string;
-  encrypted: boolean;
-  isFromCurrentUser: boolean;
+  timestamp: Date;
+  isClassified: boolean;
 }
 
-// WebSocket Message Types
+// WebSocket message types
 export interface WebSocketMessage {
-  type: string;
-  [key: string]: any;
+  type: "metrics" | "team" | "operation" | "objective" | "message";
+  data: any;
 }

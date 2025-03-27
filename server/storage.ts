@@ -1,251 +1,254 @@
-import { users, type User, type InsertUser } from "@shared/schema";
+import { 
+  users, type User, type InsertUser,
+  teamMembers, type TeamMember, type InsertTeamMember,
+  operationLogs, type OperationLog, type InsertOperationLog,
+  objectives, type Objective, type InsertObjective,
+  messages, type Message, type InsertMessage
+} from "@shared/schema";
 
-// Simple type definitions for our app components - these are just for server-side use
-// and don't need to match the schema.ts exactly
-
-export type FeedItem = {
-  id: string;
-  agent: string;
-  agentInitials: string;
-  timestamp: string;
-  message: string;
-  type: 'standard' | 'alert' | 'encrypted';
-  progress?: number;
-  actions?: Array<{
-    id: string;
-    label: string;
-  }>;
-  reference?: string;
-};
-
-export type SystemMetrics = {
-  cpu: number;
-  memory: number;
-  apiResponse: number;
-  network: number;
-};
-
-export type TeamMember = {
-  id: string;
-  name: string;
-  status: 'active' | 'deep-recon' | 'offline';
-};
-
-export type MissionObjective = {
-  id: string;
-  title: string;
-  description: string;
-  type: 'security' | 'server' | 'critical' | 'standard';
-  progress: number;
-  level: number;
-  deadline: string;
-  isCompleted: boolean;
-};
-
-export type MapNode = {
-  id: string;
-  name: string;
-  type: 'standard' | 'warning' | 'alert';
-  x: number;
-  y: number;
-  size: number;
-};
-
-export type MapConnection = {
-  sourceId: string;
-  targetId: string;
-  type: 'standard' | 'warning' | 'alert';
-};
-
-export type Message = {
-  id: string;
-  sender: string;
-  content: string;
-  timestamp: string;
-  encrypted: boolean;
-  isFromCurrentUser: boolean;
-};
-
-// Modify the interface with necessary CRUD methods 
-
+// Storage interface with all required CRUD operations
 export interface IStorage {
-  // User methods
+  // User operations
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
+  getUserByAccessCode(accessCode: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   
-  // Feed items methods
-  getFeedItems(): Promise<FeedItem[]>;
-  generateRandomFeedItem(): FeedItem;
-  processCommand(command: string): Promise<FeedItem>;
-  processAction(actionId: string, feedItemId: string): Promise<FeedItem | null>;
+  // Team members operations
+  getAllTeamMembers(): Promise<TeamMember[]>;
+  getTeamMember(id: number): Promise<TeamMember | undefined>;
+  createTeamMember(member: InsertTeamMember): Promise<TeamMember>;
+  updateTeamMemberStatus(id: number, status: string): Promise<TeamMember | undefined>;
   
-  // Team members methods
-  getTeamMembers(): Promise<TeamMember[]>;
+  // Operation logs
+  getOperationLogs(): Promise<OperationLog[]>;
+  addOperationLog(log: { operatorId: number, message: string, isAlert: boolean }): Promise<OperationLog>;
   
-  // Mission objectives methods
-  getMissionObjectives(): Promise<MissionObjective[]>;
-  createMissionObjective(objective: Partial<MissionObjective>): Promise<MissionObjective>;
+  // Objectives
+  getObjectives(): Promise<Objective[]>;
+  getObjective(id: number): Promise<Objective | undefined>;
+  createObjective(objective: InsertObjective): Promise<Objective>;
+  updateObjectiveProgress(id: number, progress: number): Promise<Objective | undefined>;
   
-  // Situational map methods
-  getSituationalMap(): Promise<{ nodes: MapNode[], connections: MapConnection[] }>;
-  
-  // Messages methods
+  // Messages
   getMessages(): Promise<Message[]>;
-  createMessage(content: string, encrypted: boolean): Promise<Message>;
+  addMessage(message: { senderId: number, content: string, isClassified: boolean }): Promise<Message>;
 }
 
 export class MemStorage implements IStorage {
   private users: Map<number, User>;
-  private feedItems: FeedItem[];
-  private teamMembers: TeamMember[];
-  private missionObjectives: MissionObjective[];
-  private mapNodes: MapNode[];
-  private mapConnections: MapConnection[];
-  private messages: Message[];
-  currentId: number;
+  private teamMembers: Map<number, TeamMember>;
+  private opLogs: Map<number, OperationLog>;
+  private objectivesList: Map<number, Objective>;
+  private messagesList: Map<number, Message>;
+  
+  private userId: number;
+  private teamMemberId: number;
+  private opLogId: number;
+  private objectiveId: number;
+  private messageId: number;
 
   constructor() {
     this.users = new Map();
-    this.feedItems = [];
-    this.teamMembers = [];
-    this.missionObjectives = [];
-    this.mapNodes = [];
-    this.mapConnections = [];
-    this.messages = [];
-    this.currentId = 1;
+    this.teamMembers = new Map();
+    this.opLogs = new Map();
+    this.objectivesList = new Map();
+    this.messagesList = new Map();
     
-    // Initialize with some sample data
-    this.initializeSampleData();
+    this.userId = 1;
+    this.teamMemberId = 1;
+    this.opLogId = 1;
+    this.objectiveId = 1;
+    this.messageId = 1;
+    
+    // Add some initial data
+    this.initializeData();
+  }
+  
+  private initializeData() {
+    // Create sample users
+    const admin = this.createUserInternal({
+      username: "admin",
+      password: "admin123",
+      accessCode: "1234",
+      role: "Administrator"
+    });
+    
+    const analyst = this.createUserInternal({
+      username: "analyst",
+      password: "analyst123",
+      accessCode: "5678",
+      role: "Analyst"
+    });
+    
+    const operator = this.createUserInternal({
+      username: "operator",
+      password: "operator123",
+      accessCode: "9012",
+      role: "Operator"
+    });
+    
+    // Create team members
+    this.createTeamMemberInternal({
+      userId: admin.id,
+      role: "Administrator",
+      status: "active",
+      initials: "AD",
+      color: "phosphor"
+    });
+    
+    this.createTeamMemberInternal({
+      userId: analyst.id,
+      role: "Analyst",
+      status: "focused",
+      initials: "AN",
+      color: "amber"
+    });
+    
+    this.createTeamMemberInternal({
+      userId: operator.id,
+      role: "Operator",
+      status: "active",
+      initials: "OP",
+      color: "static-dark"
+    });
+    
+    // Create sample objectives
+    this.createObjectiveInternal({
+      description: "Monitor pipeline system performance",
+      progress: 75,
+      priority: "HIGH",
+      assignedToId: admin.id
+    });
+    
+    this.createObjectiveInternal({
+      description: "Analyze production data anomalies",
+      progress: 30,
+      priority: "MEDIUM",
+      assignedToId: analyst.id
+    });
+    
+    this.createObjectiveInternal({
+      description: "Review security protocols",
+      progress: 10,
+      priority: "HIGH",
+      assignedToId: operator.id
+    });
+    
+    // Add sample operation logs
+    this.addOperationLogInternal({
+      operatorId: admin.id,
+      message: "System startup initiated",
+      isAlert: false
+    });
+    
+    this.addOperationLogInternal({
+      operatorId: analyst.id,
+      message: "Anomaly detected in sector 7",
+      isAlert: true
+    });
+    
+    // Add sample messages
+    this.addMessageInternal({
+      senderId: admin.id,
+      content: "Team briefing at 0900",
+      isClassified: false
+    });
+    
+    this.addMessageInternal({
+      senderId: analyst.id,
+      content: "classified data shows potential breach in sector 12",
+      isClassified: true
+    });
+  }
+  
+  private createUserInternal(insertUser: InsertUser): User {
+    const id = this.userId++;
+    // Ensure role is not undefined (convert to null if it's undefined)
+    const role = insertUser.role === undefined ? null : insertUser.role;
+    const user: User = { 
+      id,
+      username: insertUser.username,
+      password: insertUser.password,
+      accessCode: insertUser.accessCode,
+      role
+    };
+    this.users.set(id, user);
+    return user;
+  }
+  
+  private createTeamMemberInternal(insertMember: InsertTeamMember): TeamMember {
+    const id = this.teamMemberId++;
+    // Extract fields we need
+    const { userId, role, initials, color } = insertMember;
+    // Ensure status has a default value if not provided - use nullish coalescing
+    const status = insertMember.status ?? "offline";
+    
+    // Create TeamMember object with all required fields
+    const teamMember: TeamMember = { 
+      id,
+      userId,
+      role,
+      status,
+      initials,
+      color
+    };
+    this.teamMembers.set(id, teamMember);
+    return teamMember;
+  }
+  
+  private createObjectiveInternal(insertObjective: InsertObjective): Objective {
+    const id = this.objectiveId++;
+    // Extract fields we need
+    const { description, priority } = insertObjective;
+    
+    // Ensure progress has a default value if not provided - use nullish coalescing
+    const progress = insertObjective.progress ?? 0;
+    
+    // Ensure assignedToId is null if not provided
+    const assignedToId = insertObjective.assignedToId ?? null;
+    
+    // Create Objective object with all required fields
+    const objective: Objective = { 
+      id,
+      description,
+      progress,
+      priority,
+      assignedToId
+    };
+    this.objectivesList.set(id, objective);
+    return objective;
+  }
+  
+  private addOperationLogInternal(log: { operatorId: number, message: string, isAlert: boolean }): OperationLog {
+    const id = this.opLogId++;
+    const timestamp = new Date();
+    const opLog: OperationLog = { 
+      id, 
+      operatorId: log.operatorId, 
+      message: log.message, 
+      isAlert: log.isAlert,
+      timestamp 
+    };
+    this.opLogs.set(id, opLog);
+    return opLog;
+  }
+  
+  private addMessageInternal(message: { senderId: number, content: string, isClassified: boolean }): Message {
+    const id = this.messageId++;
+    const timestamp = new Date();
+    const newMessage: Message = { 
+      id, 
+      senderId: message.senderId, 
+      content: message.content, 
+      isClassified: message.isClassified,
+      timestamp 
+    };
+    this.messagesList.set(id, newMessage);
+    return newMessage;
   }
 
-  private initializeSampleData() {
-    // Add team members
-    this.teamMembers = [
-      { id: '1', name: 'Agent Harrison', status: 'active' },
-      { id: '2', name: 'Dr. Miles', status: 'deep-recon' },
-      { id: '3', name: 'Specialist Chen', status: 'active' },
-      { id: '4', name: 'Analyst Patel', status: 'offline' },
-      { id: '5', name: 'Field Op Rodriguez', status: 'active' }
-    ];
-    
-    // Add feed items
-    this.feedItems = [
-      {
-        id: '1',
-        agent: 'System',
-        agentInitials: 'SYS',
-        timestamp: new Date().toISOString(),
-        message: 'ESCO Nexus system initialized. Welcome, operator.',
-        type: 'standard'
-      },
-      {
-        id: '2',
-        agent: 'Security',
-        agentInitials: 'SEC',
-        timestamp: new Date(Date.now() - 15 * 60000).toISOString(),
-        message: 'Detected unauthorized access attempt. Origin: 192.168.4.21',
-        type: 'alert'
-      },
-      {
-        id: '3',
-        agent: 'Agent Harrison',
-        agentInitials: 'AH',
-        timestamp: new Date(Date.now() - 45 * 60000).toISOString(),
-        message: 'Field report uploaded to secure server. Reference #A7X9-B2.',
-        type: 'encrypted',
-        reference: 'A7X9-B2'
-      }
-    ];
-    
-    // Add mission objectives
-    this.missionObjectives = [
-      {
-        id: '1',
-        title: 'System Security Audit',
-        description: 'Review access logs and identify potential vulnerabilities.',
-        type: 'security',
-        progress: 68,
-        level: 2,
-        deadline: new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString(),
-        isCompleted: false
-      },
-      {
-        id: '2',
-        title: 'Network Infrastructure Upgrade',
-        description: 'Implement new encryption protocols across all nodes.',
-        type: 'server',
-        progress: 32,
-        level: 3,
-        deadline: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString(),
-        isCompleted: false
-      },
-      {
-        id: '3',
-        title: 'Data Breach Investigation',
-        description: 'Identify source of recent data leak and secure compromised systems.',
-        type: 'critical',
-        progress: 15,
-        level: 4,
-        deadline: new Date(Date.now() + 1 * 24 * 60 * 60 * 1000).toISOString(),
-        isCompleted: false
-      }
-    ];
-    
-    // Add map nodes and connections
-    this.mapNodes = [
-      { id: '1', name: 'CENTRAL HUB', type: 'standard', x: 0.5, y: 0.5, size: 1.2 },
-      { id: '2', name: 'SERVER ROOM', type: 'warning', x: 0.3, y: 0.7, size: 0.8 },
-      { id: '3', name: 'SEC CHECKPOINT', type: 'standard', x: 0.65, y: 0.3, size: 1 },
-      { id: '4', name: 'DATA CENTER', type: 'standard', x: 0.8, y: 0.6, size: 1 },
-      { id: '5', name: 'BREACH POINT', type: 'alert', x: 0.2, y: 0.3, size: 0.7 }
-    ];
-    
-    this.mapConnections = [
-      { sourceId: '1', targetId: '2', type: 'standard' },
-      { sourceId: '1', targetId: '3', type: 'standard' },
-      { sourceId: '1', targetId: '4', type: 'standard' },
-      { sourceId: '5', targetId: '1', type: 'alert' },
-      { sourceId: '2', targetId: '4', type: 'warning' }
-    ];
-    
-    // Add messages
-    this.messages = [
-      {
-        id: '1',
-        sender: 'System',
-        content: 'Secure channel established.',
-        timestamp: new Date().toISOString(),
-        encrypted: false,
-        isFromCurrentUser: false
-      },
-      {
-        id: '2',
-        sender: 'Agent Harrison',
-        content: 'Team, I need you to review the new security protocols.',
-        timestamp: new Date(Date.now() - 20 * 60000).toISOString(),
-        encrypted: false,
-        isFromCurrentUser: false
-      },
-      {
-        id: '3',
-        sender: 'You',
-        content: 'Acknowledged. Any specific concerns?',
-        timestamp: new Date(Date.now() - 18 * 60000).toISOString(),
-        encrypted: false,
-        isFromCurrentUser: true
-      },
-      {
-        id: '4',
-        sender: 'Agent Harrison',
-        content: 'Potential vulnerability in sector 7. Details classified.',
-        timestamp: new Date(Date.now() - 15 * 60000).toISOString(),
-        encrypted: true,
-        isFromCurrentUser: false
-      }
-    ];
-  }
-
+  // User operations
   async getUser(id: number): Promise<User | undefined> {
     return this.users.get(id);
   }
@@ -255,202 +258,79 @@ export class MemStorage implements IStorage {
       (user) => user.username === username,
     );
   }
-
-  async createUser(insertUser: InsertUser): Promise<User> {
-    const id = this.currentId++;
-    const now = new Date();
-    const user: User = { 
-      ...insertUser, 
-      id, 
-      createdAt: now, 
-      status: insertUser.status || 'offline' 
-    };
-    this.users.set(id, user);
-    return user;
-  }
   
-  async getFeedItems(): Promise<FeedItem[]> {
-    return [...this.feedItems].sort((a, b) => 
-      new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+  async getUserByAccessCode(accessCode: string): Promise<User | undefined> {
+    return Array.from(this.users.values()).find(
+      (user) => user.accessCode === accessCode,
     );
   }
-  
-  generateRandomFeedItem(): FeedItem {
-    const agents = [
-      { name: 'System', initials: 'SYS' },
-      { name: 'Security', initials: 'SEC' },
-      { name: 'Network', initials: 'NET' },
-      { name: 'Agent Harrison', initials: 'AH' },
-      { name: 'Dr. Miles', initials: 'DM' }
-    ];
-    
-    const messages = [
-      { text: 'Routine security scan completed. No issues detected.', type: 'standard' },
-      { text: 'Network packet analysis shows unusual traffic patterns.', type: 'standard' },
-      { text: 'Unauthorized access attempt blocked. IP logged for investigation.', type: 'alert' },
-      { text: 'New field data received from remote sensor array.', type: 'standard' },
-      { text: 'Classified intelligence update received from HQ.', type: 'encrypted' }
-    ];
-    
-    const randomAgent = agents[Math.floor(Math.random() * agents.length)];
-    const randomMessage = messages[Math.floor(Math.random() * messages.length)];
-    
-    const id = (this.feedItems.length + 1).toString();
-    
-    const feedItem: FeedItem = {
-      id,
-      agent: randomAgent.name,
-      agentInitials: randomAgent.initials,
-      timestamp: new Date().toISOString(),
-      message: randomMessage.text,
-      type: randomMessage.type as 'standard' | 'alert' | 'encrypted'
-    };
-    
-    if (Math.random() > 0.7) {
-      feedItem.progress = Math.floor(Math.random() * 100);
-    }
-    
-    if (Math.random() > 0.8) {
-      feedItem.actions = [
-        { id: `action-${id}-1`, label: 'INVESTIGATE' },
-        { id: `action-${id}-2`, label: 'DISMISS' }
-      ];
-    }
-    
-    if (randomMessage.type === 'encrypted') {
-      feedItem.reference = `REF-${Math.floor(Math.random() * 1000)}-${Math.floor(Math.random() * 100)}`;
-    }
-    
-    this.feedItems.push(feedItem);
-    return feedItem;
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    return this.createUserInternal(insertUser);
   }
   
-  async processCommand(command: string): Promise<FeedItem> {
-    const id = (this.feedItems.length + 1).toString();
-    
-    // Process command logic here
-    let response = "Command not recognized.";
-    let type: 'standard' | 'alert' | 'encrypted' = 'standard';
-    
-    if (command.toLowerCase().includes('help')) {
-      response = "Available commands: status, secure, scan, report";
-    } else if (command.toLowerCase().includes('status')) {
-      response = "All systems operational. Network integrity at 97.8%.";
-    } else if (command.toLowerCase().includes('secure') || command.toLowerCase().includes('encrypt')) {
-      response = "Communications encryption protocol engaged.";
-      type = 'encrypted';
-    } else if (command.toLowerCase().includes('scan')) {
-      response = "Initiating security scan. Estimated time: 3 minutes.";
-    } else if (command.toLowerCase().includes('report')) {
-      response = "Generating incident report. Reference #IR-" + Math.floor(Math.random() * 10000);
-    }
-    
-    const feedItem: FeedItem = {
-      id,
-      agent: 'System',
-      agentInitials: 'SYS',
-      timestamp: new Date().toISOString(),
-      message: response,
-      type
-    };
-    
-    if (command.toLowerCase().includes('scan')) {
-      feedItem.progress = 0;
-    }
-    
-    this.feedItems.push(feedItem);
-    return feedItem;
+  // Team member operations
+  async getAllTeamMembers(): Promise<TeamMember[]> {
+    return Array.from(this.teamMembers.values());
   }
   
-  async processAction(actionId: string, feedItemId: string): Promise<FeedItem | null> {
-    const feedItem = this.feedItems.find(item => item.id === feedItemId);
-    
-    if (!feedItem || !feedItem.actions) {
-      return null;
-    }
-    
-    const action = feedItem.actions.find(a => a.id === actionId);
-    if (!action) {
-      return null;
-    }
-    
-    // Process the action
-    const id = (this.feedItems.length + 1).toString();
-    
-    let response = "";
-    if (action.label === 'INVESTIGATE') {
-      response = `Investigation initiated for incident ${feedItemId}. Security team notified.`;
-    } else if (action.label === 'DISMISS') {
-      response = `Alert ${feedItemId} marked as resolved. No further action required.`;
-    } else {
-      response = `Action ${action.label} processed successfully.`;
-    }
-    
-    const newFeedItem: FeedItem = {
-      id,
-      agent: 'System',
-      agentInitials: 'SYS',
-      timestamp: new Date().toISOString(),
-      message: response,
-      type: 'standard',
-      reference: feedItemId
-    };
-    
-    this.feedItems.push(newFeedItem);
-    return newFeedItem;
+  async getTeamMember(id: number): Promise<TeamMember | undefined> {
+    return this.teamMembers.get(id);
   }
   
-  async getTeamMembers(): Promise<TeamMember[]> {
-    return this.teamMembers;
+  async createTeamMember(member: InsertTeamMember): Promise<TeamMember> {
+    return this.createTeamMemberInternal(member);
   }
   
-  async getMissionObjectives(): Promise<MissionObjective[]> {
-    return this.missionObjectives;
-  }
-  
-  async createMissionObjective(objective: Partial<MissionObjective>): Promise<MissionObjective> {
-    const id = (this.missionObjectives.length + 1).toString();
+  async updateTeamMemberStatus(id: number, status: string): Promise<TeamMember | undefined> {
+    const member = this.teamMembers.get(id);
+    if (!member) return undefined;
     
-    const newObjective: MissionObjective = {
-      id,
-      title: objective.title || 'New Objective',
-      description: objective.description || 'Define mission parameters...',
-      type: objective.type || 'standard',
-      progress: objective.progress !== undefined ? objective.progress : 0,
-      level: objective.level || 1,
-      deadline: objective.deadline || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-      isCompleted: objective.isCompleted || false
-    };
+    const updatedMember = { ...member, status };
+    this.teamMembers.set(id, updatedMember);
+    return updatedMember;
+  }
+  
+  // Operation logs
+  async getOperationLogs(): Promise<OperationLog[]> {
+    return Array.from(this.opLogs.values())
+      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+  }
+  
+  async addOperationLog(log: { operatorId: number, message: string, isAlert: boolean }): Promise<OperationLog> {
+    return this.addOperationLogInternal(log);
+  }
+  
+  // Objectives
+  async getObjectives(): Promise<Objective[]> {
+    return Array.from(this.objectivesList.values());
+  }
+  
+  async getObjective(id: number): Promise<Objective | undefined> {
+    return this.objectivesList.get(id);
+  }
+  
+  async createObjective(objective: InsertObjective): Promise<Objective> {
+    return this.createObjectiveInternal(objective);
+  }
+  
+  async updateObjectiveProgress(id: number, progress: number): Promise<Objective | undefined> {
+    const objective = this.objectivesList.get(id);
+    if (!objective) return undefined;
     
-    this.missionObjectives.push(newObjective);
-    return newObjective;
+    const updatedObjective = { ...objective, progress };
+    this.objectivesList.set(id, updatedObjective);
+    return updatedObjective;
   }
   
-  async getSituationalMap(): Promise<{ nodes: MapNode[], connections: MapConnection[] }> {
-    return {
-      nodes: this.mapNodes,
-      connections: this.mapConnections
-    };
-  }
-  
+  // Messages
   async getMessages(): Promise<Message[]> {
-    return this.messages;
+    return Array.from(this.messagesList.values())
+      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
   }
   
-  async createMessage(content: string, encrypted: boolean): Promise<Message> {
-    const id = (this.messages.length + 1).toString();
-    
-    const newMessage: Message = {
-      id,
-      sender: 'You',
-      content,
-      timestamp: new Date().toISOString(),
-      encrypted,
-      isFromCurrentUser: true
-    };
-    
-    this.messages.push(newMessage);
-    return newMessage;
+  async addMessage(message: { senderId: number, content: string, isClassified: boolean }): Promise<Message> {
+    return this.addMessageInternal(message);
   }
 }
 

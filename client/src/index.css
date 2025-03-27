@@ -4,196 +4,172 @@
 
 @layer base {
   :root {
-    --background: 0 0% 4%;
-    --foreground: 0 0% 94%;
+    --background: 0 0% 7%;
+    --foreground: 0 0% 89%;
     
-    --card: 0 0% 9%;
-    --card-foreground: 0 0% 94%;
+    --card: 0 0% 12%;
+    --card-foreground: 0 0% 89%;
     
-    --popover: 0 0% 9%;
-    --popover-foreground: 0 0% 94%;
+    --popover: 0 0% 12%;
+    --popover-foreground: 0 0% 89%;
     
-    --primary: 153 100% 50%;
-    --primary-foreground: 0 0% 4%;
+    --primary: 154 100% 50%;
+    --primary-foreground: 0 0% 100%;
     
-    --secondary: 0 0% 13%;
-    --secondary-foreground: 0 0% 94%;
+    --secondary: 37 100% 50%;
+    --secondary-foreground: 0 0% 10%;
     
-    --muted: 0 0% 13%;
-    --muted-foreground: 0 0% 63%;
+    --muted: 0 0% 14%;
+    --muted-foreground: 0 0% 67%;
     
-    --accent: 41 100% 50%;
-    --accent-foreground: 0 0% 9%;
+    --accent: 37 100% 50%;
+    --accent-foreground: 0 0% 10%;
     
-    --destructive: 358 100% 59%;
-    --destructive-foreground: 0 0% 4%;
+    --destructive: 0 100% 65%;
+    --destructive-foreground: 0 0% 100%;
     
-    --border: 0 0% 12%;
-    --input: 0 0% 12%;
-    --ring: 153 100% 50%;
+    --border: 0 0% 14%;
+    --input: 0 0% 14%;
+    --ring: 154 100% 50%;
     
-    --radius: 0.5rem;
-
-    --chart-1: 153 100% 50%;
-    --chart-2: 41 100% 50%;
-    --chart-3: 358 100% 59%;
-    --chart-4: 255 100% 65%;
-    --chart-5: 330 100% 65%;
+    --radius: 0.125rem;
   }
-
+  
   * {
     @apply border-border;
   }
-
+  
   body {
-    @apply bg-obsidian-950 text-static-100 font-mono antialiased;
-  }
-}
-
-@layer components {
-  /* Scanline effect */
-  .scanline {
-    @apply absolute top-0 w-full h-[4px] bg-phosphor-500/10 opacity-30 z-50;
-    animation: scan 5s linear infinite;
-  }
-  
-  /* Terminal text effect */
-  .terminal-text::after {
-    content: "|";
-    animation: blink 1s infinite;
-  }
-  
-  /* Glyph rotation */
-  .glyph-rotate {
-    transform-origin: center;
-    animation: spin 10s linear infinite;
-  }
-  
-  /* Encrypted text effect */
-  .encrypted-text {
-    @apply relative;
-  }
-  
-  .encrypted-text::before {
-    @apply content-[''] absolute top-0 left-0 w-full h-full bg-obsidian-950 z-10 opacity-80 transition-opacity duration-300;
-  }
-  
-  .encrypted-text:hover::before {
-    @apply opacity-0;
-  }
-  
-  /* Panel styles */
-  .panel {
-    @apply bg-obsidian-800/70 border border-phosphor-500/20 shadow-[0_0_10px_rgba(0,255,156,0.1)] backdrop-blur-sm transition-all duration-300;
-  }
-  
-  .panel:hover {
-    @apply border-phosphor-500/40 shadow-[0_0_15px_rgba(0,255,156,0.2)];
-  }
-  
-  /* Status indicators */
-  .status-online {
-    @apply bg-phosphor-500/40 shadow-[0_0_10px_rgba(0,255,156,0.4)];
-  }
-  
-  .status-away {
-    @apply bg-amber-500/40 shadow-[0_0_10px_rgba(255,183,0,0.4)];
-  }
-  
-  .status-offline {
-    @apply bg-danger/40 shadow-[0_0_10px_rgba(255,59,48,0.4)];
-  }
-  
-  /* Progress bar */
-  .progress-bar {
-    @apply h-1 bg-obsidian-700 rounded-full overflow-hidden;
-  }
-  
-  .progress-bar-fill {
-    @apply h-full bg-phosphor-500;
+    @apply bg-obsidian text-static font-mono;
   }
 }
 
 @layer utilities {
-  .text-xxs {
-    font-size: 0.625rem;
-    line-height: 0.875rem;
+  .glyph-rotate {
+    animation: rotate 10s linear infinite;
+  }
+  
+  .scan-line {
+    @apply absolute h-[2px] w-full bg-phosphor bg-opacity-50;
+    animation: scan 2s linear infinite;
+  }
+  
+  .classified {
+    @apply filter blur-sm select-none transition-all duration-300;
+  }
+  
+  .classified:hover {
+    @apply filter-none;
+  }
+  
+  @keyframes rotate {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+  
+  @keyframes scan {
+    0% { top: 0; }
+    100% { top: 100%; }
+  }
+  
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+  
+  .cursor::after {
+    content: '|';
+    animation: blink 1s step-end infinite;
   }
 }
 
-@keyframes scan {
-  0% { transform: translateY(0); opacity: 0; }
-  50% { opacity: 0.2; }
-  100% { transform: translateY(100vh); opacity: 0; }
-}
-
-@keyframes blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.3; }
-}
-
-.bg-obsidian-950 {
-  background-color: #0A0A0A;
-}
-
-.bg-obsidian-900 {
-  background-color: #121212;
-}
-
-.bg-obsidian-800 {
-  background-color: #181818;
-}
-
-.bg-obsidian-700 {
-  background-color: #202020;
-}
-
-.text-phosphor-500, .bg-phosphor-500 {
-  color: #00FF9C;
-  --tw-text-opacity: 1;
-}
-
-.bg-phosphor-500 {
-  background-color: #00FF9C;
-  --tw-bg-opacity: 1;
-}
-
-.border-phosphor-500 {
-  border-color: #00FF9C;
-  --tw-border-opacity: 1;
-}
-
-.text-amber-500, .bg-amber-500 {
-  color: #FFB700;
-  --tw-text-opacity: 1;
-}
-
-.bg-amber-500 {
-  background-color: #FFB700;
-  --tw-bg-opacity: 1;
-}
-
-.border-amber-500 {
-  border-color: #FFB700;
-  --tw-border-opacity: 1;
-}
-
-.text-danger, .bg-danger {
-  color: #FF3B30;
-  --tw-text-opacity: 1;
-}
-
-.bg-danger {
-  background-color: #FF3B30;
-  --tw-bg-opacity: 1;
-}
-
-.border-danger {
-  border-color: #FF3B30;
-  --tw-border-opacity: 1;
-}
-
-.text-static-100 {
-  color: #F0F0F0;
-  --tw-text-opacity: 1;
+@layer components {
+  .font-mono {
+    font-family: 'JetBrains Mono', monospace;
+  }
+  
+  .font-alien {
+    font-family: 'Space Mono', monospace;
+  }
+  
+  .bg-obsidian {
+    @apply bg-[#121212];
+  }
+  
+  .bg-obsidian-light {
+    @apply bg-[#1E1E1E];
+  }
+  
+  .bg-obsidian-dark {
+    @apply bg-[#0A0A0A];
+  }
+  
+  .text-phosphor {
+    @apply text-[#00FF9C];
+  }
+  
+  .bg-phosphor {
+    @apply bg-[#00FF9C];
+  }
+  
+  .text-phosphor-dark {
+    @apply text-[#00CC7D];
+  }
+  
+  .text-amber {
+    @apply text-[#FFAE00];
+  }
+  
+  .text-amber-dark {
+    @apply text-[#CC8B00];
+  }
+  
+  .text-static {
+    @apply text-[#E2E2E2];
+  }
+  
+  .text-static-dark {
+    @apply text-[#AAAAAA];
+  }
+  
+  .text-danger {
+    @apply text-[#FF4D4D];
+  }
+  
+  .border-obsidian {
+    @apply border-[#121212];
+  }
+  
+  .border-obsidian-light {
+    @apply border-[#1E1E1E];
+  }
+  
+  .border-phosphor {
+    @apply border-[#00FF9C];
+  }
+  
+  .border-amber {
+    @apply border-[#FFAE00];
+  }
+  
+  .animate-pulse-slow {
+    animation: pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+  
+  .animate-spin-slow {
+    animation: spin 8s linear infinite;
+  }
+  
+  .animate-ping-subtle {
+    animation: ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+  }
+  
+  .animate-glow {
+    animation: glow 2s ease-in-out infinite alternate;
+  }
+  
+  @keyframes glow {
+    0% { box-shadow: 0 0 5px rgba(0, 255, 156, 0.5); }
+    100% { box-shadow: 0 0 20px rgba(0, 255, 156, 0.8); }
+  }
 }

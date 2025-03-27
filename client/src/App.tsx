@@ -1,10 +1,19 @@
 import { Switch, Route } from "wouter";
+import { queryClient } from "./lib/queryClient";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
-import Dashboard from "@/pages/Dashboard";
 import NotFound from "@/pages/not-found";
-import { WebSocketProvider } from "@/lib/websocket";
+import Dashboard from "@/pages/Dashboard";
+import { useAuth } from "./context/AuthContext";
+import AuthScreen from "./components/AuthScreen";
 
 function Router() {
+  const { isAuthenticated } = useAuth();
+
+  if (!isAuthenticated) {
+    return <AuthScreen />;
+  }
+
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
@@ -15,12 +24,10 @@ function Router() {
 
 function App() {
   return (
-    <WebSocketProvider>
-      <div className="min-h-screen bg-obsidian-950 text-static-100 font-mono">
-        <Router />
-        <Toaster />
-      </div>
-    </WebSocketProvider>
+    <QueryClientProvider client={queryClient}>
+      <Router />
+      <Toaster />
+    </QueryClientProvider>
   );
 }
 
