@@ -18,9 +18,12 @@ const AuthScreen = () => {
     setError("");
 
     try {
+      console.log("Attempting to login with access code:", accessCode);
       await login(accessCode);
+      console.log("Login successful");
       // If login doesn't throw, it was successful
     } catch (error) {
+      console.error("Login error:", error);
       const errorMessage = error instanceof Error ? error.message : "Authentication failed";
       setError(errorMessage);
     } finally {

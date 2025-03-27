@@ -49,7 +49,9 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
   }, []);
 
   const login = async (accessCode: string): Promise<void> => {
+    console.log("AuthContext: Login function called with access code");
     try {
+      console.log("AuthContext: Sending fetch request to /api/auth/login");
       const response = await fetch('/api/auth/login', {
         method: 'POST',
         headers: {
@@ -59,14 +61,21 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         credentials: 'include',
       });
 
+      console.log("AuthContext: Received response", response.status, response.statusText);
+      
       if (!response.ok) {
         const errorData = await response.json();
+        console.error("AuthContext: Response not OK", errorData);
         throw new Error(errorData.message || 'Authentication failed');
       }
 
       const userData = await response.json();
+      console.log("AuthContext: Received user data", userData);
+      
       setUser(userData);
       setIsAuthenticated(true);
+      
+      console.log("AuthContext: User authenticated successfully");
       
       toast({
         title: "Authentication successful",
@@ -74,6 +83,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         variant: "default",
       });
     } catch (error) {
+      console.error("AuthContext: Login error", error);
       const errorMessage = error instanceof Error ? error.message : 'Authentication failed';
       toast({
         title: "Authentication failed",
