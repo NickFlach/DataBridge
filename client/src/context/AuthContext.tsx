@@ -178,8 +178,8 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       setUser(null);
       setIsAuthenticated(false);
       
-      // Force reload to reset all app state
-      window.location.href = "/";
+      // No need to force reload, the Router component will handle rendering the AuthScreen
+      console.log("AuthContext: Logout successful, auth state reset");
     }
   };
 

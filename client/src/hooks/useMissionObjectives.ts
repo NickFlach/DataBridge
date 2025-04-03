@@ -1,7 +1,9 @@
 import { useState, useEffect } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
 import { Objective } from "@/types";
 import { useWebSocket } from "@/context/WebSocketContext";
+import { apiRequest } from "@/lib/queryClient";
+import { toast } from "@/hooks/use-toast";
 
 export function useMissionObjectives() {
   const { lastMessage, isConnected } = useWebSocket();
@@ -32,9 +34,40 @@ export function useMissionObjectives() {
     }
   }, [isConnected, queryClient]);
 
+  // Mutation for adding a new objective
+  const addObjectiveMutation = useMutation({
+    mutationFn: async (objectiveData: { description: string, priority: string, assignedTo: string }) => {
+      return apiRequest(
+        'POST',
+        '/api/objectives',
+        objectiveData
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/objectives'] });
+      toast({
+        title: "Objective added",
+        description: "New mission objective has been registered",
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: "Failed to add objective",
+        description: error instanceof Error ? error.message : "An error occurred",
+        variant: "destructive",
+      });
+    }
+  });
+
+  const addObjective = (objectiveData: { description: string, priority: string, assignedTo: string }) => {
+    return addObjectiveMutation.mutate(objectiveData);
+  };
+
   return {
     objectives: data || [],
     isLoading,
-    error
+    error,
+    addObjective,
+    isAddingObjective: addObjectiveMutation.isPending
   };
 }

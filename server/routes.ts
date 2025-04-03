@@ -403,6 +403,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  app.post('/api/objectives', authenticate, async (req: Request, res: Response) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+      
+      const schema = z.object({
+        description: z.string().min(1),
+        priority: z.string(),
+        assignedTo: z.string().min(1)
+      });
+      
+      const validatedData = schema.parse(req.body);
+      const objective = await storage.createObjective({
+        ...validatedData,
+        progress: 0 // New objectives start at 0% progress
+      });
+      
+      // Broadcast to all connected clients
+      broadcast({
+        type: 'objective',
+        data: await storage.getObjectives()
+      });
+      
+      res.status(201).json(objective);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid objective data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create objective" });
+    }
+  });
+  
   // Encrypted messages API
   app.get('/api/messages', authenticate, async (req, res) => {
     try {
