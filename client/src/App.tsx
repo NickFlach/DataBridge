@@ -12,88 +12,66 @@ import { useState, useEffect } from "react";
 function Router() {
   const auth = useAuth();
   const { isAuthenticated, user, setUser, setIsAuthenticated } = auth;
-  console.log("App: Authentication state:", { isAuthenticated, user });
 
   // Add a slight delay to ensure state is updated
-  const [startRouting, setStartRouting] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
   
-  // Let's trust the session data unless we explicitly detect an error
   useEffect(() => {
-    // Only verify auth if we already have sessionStorage data
+    // This checks if we have user data in sessionStorage
     const sessionUser = sessionStorage.getItem('auth_user');
-    if (sessionUser) {
-      const verifyAuth = async () => {
-        try {
-          // Try to make an auth check request
-          const response = await fetch('/api/auth/check', {
-            credentials: 'include'
-          });
-          
-          // If response is OK, update the auth state
-          if (response.ok) {
-            try {
-              const userData = await response.json();
-              setUser?.(userData);
-              setIsAuthenticated?.(true);
-              console.log("App: Auth verified with server");
-            } catch (e) {
-              console.error("App: Error parsing auth check response", e);
-            }
-          }
-        } catch (e) {
-          console.error("App: Error checking auth status", e);
-        }
-      };
-      
-      verifyAuth();
-    }
-  }, []);
-  
-  // Force the router to use the auth state from sessionStorage if available
-  useEffect(() => {
-    // Check if we have auth data in sessionStorage
-    const sessionUser = sessionStorage.getItem('auth_user');
+    
     if (sessionUser && !isAuthenticated) {
       try {
         const userData = JSON.parse(sessionUser);
-        console.log("App: Found user data in sessionStorage:", userData);
-        // Update auth context with session data
+        // Update the auth context with the user data from sessionStorage
         setUser?.(userData);
         setIsAuthenticated?.(true);
-      } catch (e) {
-        console.error("App: Failed to parse user data from sessionStorage", e);
-        // Clear invalid session data
+      } catch (error) {
+        // If there's an error parsing the JSON, remove the invalid data
         sessionStorage.removeItem('auth_user');
       }
     }
-
-    // Small delay to ensure state is properly synchronized
-    const timer = setTimeout(() => {
-      setStartRouting(true);
-    }, 100);
     
-    return () => clearTimeout(timer);
+    // Verify with the server that the session is still valid
+    const verifyAuth = async () => {
+      try {
+        const response = await fetch('/api/auth/check', {
+          credentials: 'include'
+        });
+        
+        if (!response.ok) {
+          // If server says session is invalid, clear auth state
+          sessionStorage.removeItem('auth_user');
+          setUser?.(null);
+          setIsAuthenticated?.(false);
+        }
+      } catch (error) {
+        // Network error - we'll keep existing session data
+        console.error("Network error verifying authentication:", error);
+      } finally {
+        // Finish loading regardless of result
+        setIsLoading(false);
+      }
+    };
+    
+    verifyAuth();
   }, [isAuthenticated, setIsAuthenticated, setUser]);
   
-  if (!startRouting) {
-    console.log("App: Waiting for authentication state to stabilize...");
-    return <div className="h-screen w-screen bg-obsidian flex items-center justify-center">
-      <div className="text-phosphor animate-pulse">Loading...</div>
-    </div>;
+  // Show loading state while checking authentication
+  if (isLoading) {
+    return (
+      <div className="h-screen w-screen bg-obsidian flex items-center justify-center">
+        <div className="text-phosphor animate-pulse">Loading...</div>
+      </div>
+    );
   }
 
-  // We need to check both context state and sessionStorage
-  const sessionUser = sessionStorage.getItem('auth_user');
-  if (!isAuthenticated || !sessionUser) {
-    console.log("App: User is not authenticated, showing AuthScreen");
-    // Clear any invalid session data
-    if (!isAuthenticated && sessionUser) {
-      sessionStorage.removeItem('auth_user');
-    }
+  // If not authenticated, show login screen
+  if (!isAuthenticated) {
     return <AuthScreen />;
   }
 
-  console.log("App: User is authenticated, showing routes");
+  // If authenticated, show the app routes
   return (
     <Switch>
       <Route path="/" component={Dashboard} />

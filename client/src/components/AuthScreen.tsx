@@ -1,20 +1,14 @@
-import { useState, useCallback, ReactNode } from "react";
+import { useState } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { motion } from "framer-motion";
-import MainInterface from "./MainInterface";
-import { useLocation } from "wouter";
+import { useToast } from "@/hooks/use-toast";
 
 const AuthScreen = () => {
+  const { toast } = useToast();
   const auth = useAuth();
-  const { login } = auth;
-  const [, setLocation] = useLocation();
   const [accessCode, setAccessCode] = useState("");
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [error, setError] = useState("");
-  const [content, setContent] = useState<ReactNode | null>(null);
-
-  // Don't clear session data on mount - that's causing the login loop
-  // We only want to clear if there's a login error
 
   const handleAuthenticate = async () => {
     if (!accessCode.trim()) {
@@ -26,87 +20,51 @@ const AuthScreen = () => {
     setError("");
 
     try {
-      console.log("AuthScreen: Attempting to login with access code:", accessCode);
+      // Simple direct authentication
+      const response = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ accessCode }),
+        credentials: 'include',
+      });
       
-      // Try a direct POST to login
-      console.log("AuthScreen: Attempting direct API login...");
-      try {
-        const directResponse = await fetch('/api/auth/login', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ accessCode }),
-          credentials: 'include',
+      if (response.ok) {
+        const userData = await response.json();
+        
+        // Save to sessionStorage
+        sessionStorage.setItem('auth_user', JSON.stringify(userData));
+        
+        // Update auth context
+        auth.setUser?.(userData);
+        auth.setIsAuthenticated?.(true);
+        
+        toast({
+          title: "Authentication successful",
+          description: `Welcome, ${userData.username}`,
         });
         
-        console.log("AuthScreen: Direct login response:", directResponse.status, directResponse.statusText);
+        // Force a page reload to ensure all contexts are properly updated
+        window.location.href = '/';
+      } else {
+        const errorData = await response.json().catch(() => ({ message: "Invalid access code" }));
+        setError(errorData.message || "Authentication failed");
         
-        if (directResponse.ok) {
-          try {
-            const userData = await directResponse.json();
-            console.log("AuthScreen: Direct login success, user data:", userData);
-            
-            // Manually update auth context
-            console.log("AuthScreen: Current auth state:", { isAuthenticated: auth.isAuthenticated, user: auth.user });
-            
-            // Save to sessionStorage for persistence across refreshes
-            sessionStorage.setItem('auth_user', JSON.stringify(userData));
-            
-            // Set the user data directly in the auth context
-            auth.setUser && auth.setUser(userData);
-            auth.setIsAuthenticated && auth.setIsAuthenticated(true);
-            
-            console.log("AuthScreen: Manual auth update completed");
-            
-            // Render MainInterface directly
-            console.log("Auth successful, rendering MainInterface");
-            setContent(<MainInterface />);
-            
-            // Reload the page to ensure all contexts are properly updated
-            window.location.href = '/';
-          } catch (parseError) {
-            console.error("AuthScreen: Error parsing direct login response:", parseError);
-            
-            // Fall back to context login
-            await login(accessCode);
-            
-            // Render MainInterface directly
-            console.log("Auth successful after context login, rendering MainInterface");
-            setContent(<MainInterface />);
-            
-            // Reload the page to ensure all contexts are properly updated
-            window.location.href = '/';
-          }
-        } else {
-          const errorText = await directResponse.text();
-          console.error("AuthScreen: Direct login failed:", errorText);
-          
-          setError("Invalid access code");
-        }
-      } catch (directError) {
-        console.error("AuthScreen: Direct login error:", directError);
-        
-        // Fall back to regular login
-        try {
-          await login(accessCode);
-          console.log("AuthScreen: Regular login succeeded after direct login failed");
-          
-          // Render MainInterface directly
-          console.log("Auth successful after fallback login, rendering MainInterface");
-          setContent(<MainInterface />);
-          
-          // Reload the page to ensure all contexts are properly updated
-          window.location.href = '/';
-        } catch (loginError) {
-          console.error("AuthScreen: Regular login also failed:", loginError);
-          setError("Login failed. Please try again.");
-        }
+        toast({
+          title: "Authentication failed",
+          description: errorData.message || "Invalid access code",
+          variant: "destructive",
+        });
       }
     } catch (error) {
-      console.error("AuthScreen: Login error:", error);
+      console.error("Login error:", error);
       const errorMessage = error instanceof Error ? error.message : "Authentication failed";
       setError(errorMessage);
+      
+      toast({
+        title: "Connection error",
+        description: "Unable to connect to authentication service",
+        variant: "destructive",
+      });
     } finally {
       setIsAuthenticating(false);
     }
@@ -117,13 +75,7 @@ const AuthScreen = () => {
       handleAuthenticate();
     }
   };
-
-  // If we have content (the user is authenticated), show that
-  if (content) {
-    return <>{content}</>;
-  }
   
-  // Otherwise show the login screen
   return (
     <motion.div 
       className="fixed inset-0 z-50 flex items-center justify-center bg-obsidian"
@@ -194,34 +146,6 @@ const AuthScreen = () => {
             className="w-full bg-obsidian-light border border-phosphor hover:bg-phosphor hover:bg-opacity-10 px-4 py-2 text-phosphor font-mono transition duration-300 disabled:opacity-50"
           >
             {isAuthenticating ? 'AUTHENTICATING...' : 'AUTHENTICATE'}
-          </button>
-          <button 
-            onClick={() => {
-              fetch('/api/auth/login', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ accessCode: '1234' }),
-                credentials: 'include',
-              })
-              .then(r => r.json())
-              .then(userData => {
-                console.log("Quick login succeeded:", userData);
-                
-                // Save to sessionStorage for persistence across refreshes
-                sessionStorage.setItem('auth_user', JSON.stringify(userData));
-                
-                // Update auth context
-                auth.setUser?.(userData);
-                auth.setIsAuthenticated?.(true);
-                
-                // Reload the page
-                window.location.href = '/';
-              })
-              .catch(err => console.error("Quick login failed:", err));
-            }}
-            className="mt-2 w-full bg-amber bg-opacity-10 border border-amber hover:bg-amber hover:bg-opacity-20 px-4 py-2 text-amber font-mono transition duration-300"
-          >
-            QUICK LOGIN (USE CODE: 1234)
           </button>
         </motion.div>
         
