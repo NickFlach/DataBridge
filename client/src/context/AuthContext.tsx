@@ -41,22 +41,15 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
           setIsAuthenticated(true);
           return; // Exit if we successfully restored from session storage
         }
-        } catch (e) {
-          console.warn("Failed to parse user data from sessionStorage:", e);
-          try {
-            sessionStorage.removeItem('auth_user');
-          } catch (storageError) {
-            console.error("Failed to clean up sessionStorage:", storageError);
-            // Continue to server check even if storage operations fail
-          }
-        }
+      } catch (storageError) {
+        console.warn("Error accessing sessionStorage:", storageError);
+        // Continue with server check if storage is not available
       }
-    } catch (storageError) {
-      console.warn("Error accessing sessionStorage:", storageError);
-      // Continue with server check if storage is not available
-    }
     
-    // If no valid session in storage, check with the server
+      // If no valid session in storage, check with the server
+      await checkAuthStatus();
+    };
+    
     const checkAuthStatus = async () => {
       try {
         const response = await fetch('/api/auth/check', {
