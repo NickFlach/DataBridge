@@ -13,13 +13,8 @@ const AuthScreen = () => {
   const [error, setError] = useState("");
   const [content, setContent] = useState<ReactNode | null>(null);
 
-  // Force clear any previous session data
-  useState(() => {
-    console.log("AuthScreen: Forcing session clear");
-    sessionStorage.removeItem('auth_user');
-    auth.setUser?.(null);
-    auth.setIsAuthenticated?.(false);
-  });
+  // Don't clear session data on mount - that's causing the login loop
+  // We only want to clear if there's a login error
 
   const handleAuthenticate = async () => {
     if (!accessCode.trim()) {

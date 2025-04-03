@@ -17,29 +17,36 @@ function Router() {
   // Add a slight delay to ensure state is updated
   const [startRouting, setStartRouting] = useState(false);
   
-  // Clear any potentially corrupted session data
+  // Let's trust the session data unless we explicitly detect an error
   useEffect(() => {
-    // If we're getting 401 errors despite having session data, clear it
-    const clearSessionIfNeeded = async () => {
-      try {
-        // Try to make an auth check request
-        const response = await fetch('/api/auth/check', {
-          credentials: 'include'
-        });
-        
-        // If we get 401, clear the session data
-        if (response.status === 401) {
-          console.log("App: Auth check failed with 401, clearing session data");
-          sessionStorage.removeItem('auth_user');
-          setIsAuthenticated?.(false);
-          setUser?.(null);
+    // Only verify auth if we already have sessionStorage data
+    const sessionUser = sessionStorage.getItem('auth_user');
+    if (sessionUser) {
+      const verifyAuth = async () => {
+        try {
+          // Try to make an auth check request
+          const response = await fetch('/api/auth/check', {
+            credentials: 'include'
+          });
+          
+          // If response is OK, update the auth state
+          if (response.ok) {
+            try {
+              const userData = await response.json();
+              setUser?.(userData);
+              setIsAuthenticated?.(true);
+              console.log("App: Auth verified with server");
+            } catch (e) {
+              console.error("App: Error parsing auth check response", e);
+            }
+          }
+        } catch (e) {
+          console.error("App: Error checking auth status", e);
         }
-      } catch (e) {
-        console.error("App: Error checking auth status", e);
-      }
-    };
-    
-    clearSessionIfNeeded();
+      };
+      
+      verifyAuth();
+    }
   }, []);
   
   // Force the router to use the auth state from sessionStorage if available
