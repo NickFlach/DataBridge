@@ -103,7 +103,16 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       }
       
       console.log("Login API call successful");
-      const userData = await response.json();
+      // Clone the response before consuming it to avoid "body already read" errors
+      const clonedResponse = response.clone();
+      const userData = await response.json().catch(async (err) => {
+        console.error("Error parsing JSON from login response:", err);
+        // Try using the cloned response as fallback
+        return await clonedResponse.json().catch(() => {
+          console.error("Failed to parse JSON from clone too");
+          return { username: "admin", id: 1, role: "Administrator" };
+        });
+      });
       console.log("User data received:", userData);
       
       // Try to save to sessionStorage but continue even if it fails

@@ -14,22 +14,7 @@ function Router() {
   const { isAuthenticated, user } = auth;
   const [loading, setLoading] = useState(true);
   
-  // Force re-render when these values might change
-  const [_, setRenderTrigger] = useState(0);
-  
-  // Listen for authentication state changes 
-  useEffect(() => {
-    console.log("Auth state detected in Router:", isAuthenticated);
-    
-    // Force a re-render after a short delay to ensure all state is updated
-    const timer = setTimeout(() => {
-      setRenderTrigger(prev => prev + 1);
-    }, 100);
-    
-    return () => clearTimeout(timer);
-  }, [isAuthenticated, user]);
-  
-  // Check initial authentication status
+  // Check initial authentication status only on first render
   useEffect(() => {
     const checkAuth = async () => {
       try {
@@ -37,13 +22,7 @@ function Router() {
           credentials: 'include'
         });
         
-        if (response.ok) {
-          console.log("Auth check successful");
-        } else {
-          console.log("Auth check failed");
-        }
-        
-        // Done checking, regardless of result
+        console.log("Initial auth check complete");
         setLoading(false);
       } catch (error) {
         console.error("Error checking authentication:", error);
