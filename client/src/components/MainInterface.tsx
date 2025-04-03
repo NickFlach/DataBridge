@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
+import { Link } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { useWebSocket } from "@/context/WebSocketContext";
 import LiveOpsFeed from "./LiveOpsFeed";
@@ -56,6 +57,11 @@ const MainInterface = () => {
         </div>
         
         <div className="flex items-center space-x-4">
+          <Link href="/team">
+            <a className="text-phosphor text-xs font-mono border border-phosphor px-2 py-1 rounded-sm hover:bg-phosphor hover:bg-opacity-10 transition">
+              TEAM MANAGEMENT
+            </a>
+          </Link>
           <button 
             onClick={toggleClassifiedMode}
             className="text-amber text-xs font-mono border border-amber px-2 py-1 rounded-sm hover:bg-amber hover:bg-opacity-10 transition"

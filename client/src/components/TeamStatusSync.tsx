@@ -1,13 +1,14 @@
 import { motion } from "framer-motion";
+import { Link } from "wouter";
 import { useTeamStatus } from "@/hooks/useTeamStatus";
 import VoynichGlyph from "./VoynichGlyph";
 import { TeamMember } from "@/types";
 
 const TeamStatusSync = () => {
-  const { teamMembers, isLoading } = useTeamStatus();
+  const { teamMembers = [], isLoading } = useTeamStatus();
   
-  const activeTeamMembers = teamMembers.filter(member => member.status === "active");
-  const focusedTeamMembers = teamMembers.filter(member => member.status === "focused");
+  const activeTeamMembers = teamMembers.filter((member: TeamMember) => member.status === "active");
+  const focusedTeamMembers = teamMembers.filter((member: TeamMember) => member.status === "focused");
 
   return (
     <motion.div 
@@ -25,6 +26,11 @@ const TeamStatusSync = () => {
           <span className="text-static-dark text-xs font-mono">
             {isLoading ? "SYNCING..." : `${teamMembers.length} OPERATOR${teamMembers.length !== 1 ? 'S' : ''}`}
           </span>
+          <Link href="/team">
+            <a className="text-phosphor text-xs hover:text-static hover:underline transition">
+              MANAGE →
+            </a>
+          </Link>
         </div>
       </div>
       
