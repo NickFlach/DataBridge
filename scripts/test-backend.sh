@@ -2,4 +2,4 @@
 # Run backend tests
 
 echo "Running backend tests..."
-npx jest server
+npx vitest run server/__tests__/auth.test.ts

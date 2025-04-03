@@ -57,7 +57,7 @@ jobs:
         run: npm run db:push
       
       - name: Run backend tests
-        run: npm run test:backend
+        run: bash ./scripts/test-backend.sh
       
       - name: Run frontend tests
-        run: npm run test:frontend
+        run: bash ./scripts/test-frontend.sh

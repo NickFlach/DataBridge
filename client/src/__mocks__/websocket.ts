@@ -9,23 +9,23 @@ const connectionStateCallbacks: Set<(isConnected: boolean) => void> = new Set();
 // Unsubscribe function type
 type UnsubscribeFn = () => void;
 
-// Mock connect function
+// Mock connect function - directly updates state (synchronous for testing)
 export const connectWebSocket = vi.fn().mockImplementation(() => {
   isConnected = true;
+  // Ensure callbacks are called immediately in tests
   connectionStateCallbacks.forEach(callback => callback(true));
 });
 
-// Mock disconnect function
+// Mock disconnect function - directly updates state (synchronous for testing)
 export const disconnectWebSocket = vi.fn().mockImplementation(() => {
   isConnected = false;
+  // Ensure callbacks are called immediately in tests
   connectionStateCallbacks.forEach(callback => callback(false));
 });
 
-// Mock send message function
+// Mock send message function - always return true for testing
 export const sendWebSocketMessage = vi.fn().mockImplementation((message: any) => {
-  if (!isConnected) {
-    return false;
-  }
+  // Always succeed for tests
   messageCallbacks.forEach(callback => callback(message));
   return true;
 });

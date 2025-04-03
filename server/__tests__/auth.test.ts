@@ -2,6 +2,7 @@ import request from 'supertest';
 import express from 'express';
 import session from 'express-session';
 import MemoryStore from 'memorystore';
+import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { storage } from '../storage';
 
 // Extend express-session types
@@ -12,10 +13,10 @@ declare module 'express-session' {
 }
 
 // Mock storage
-jest.mock('../storage', () => ({
+vi.mock('../storage', () => ({
   storage: {
-    getUserByAccessCode: jest.fn(),
-    getUser: jest.fn()
+    getUserByAccessCode: vi.fn(),
+    getUser: vi.fn()
   }
 }));
 
@@ -101,7 +102,7 @@ describe('Authentication API', () => {
   let app: express.Express;
   
   beforeEach(async () => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     app = await setupTestApp();
   });
   
@@ -117,7 +118,7 @@ describe('Authentication API', () => {
     
     it('should return 401 if access code is invalid', async () => {
       // Mock getUserByAccessCode to return null (invalid code)
-      (storage.getUserByAccessCode as jest.Mock).mockResolvedValue(null);
+      (storage.getUserByAccessCode as ReturnType<typeof vi.fn>).mockResolvedValue(null);
       
       const res = await request(app)
         .post('/api/auth/login')
@@ -137,7 +138,7 @@ describe('Authentication API', () => {
         accessCode: 'ADMIN123'
       };
       
-      (storage.getUserByAccessCode as jest.Mock).mockResolvedValue(mockUser);
+      (storage.getUserByAccessCode as ReturnType<typeof vi.fn>).mockResolvedValue(mockUser);
       
       const res = await request(app)
         .post('/api/auth/login')
@@ -174,8 +175,8 @@ describe('Authentication API', () => {
         accessCode: 'ADMIN123'
       };
       
-      (storage.getUserByAccessCode as jest.Mock).mockResolvedValue(mockUser);
-      (storage.getUser as jest.Mock).mockResolvedValue(mockUser);
+      (storage.getUserByAccessCode as ReturnType<typeof vi.fn>).mockResolvedValue(mockUser);
+      (storage.getUser as ReturnType<typeof vi.fn>).mockResolvedValue(mockUser);
       
       // First login to set the session
       const agent = request.agent(app);
