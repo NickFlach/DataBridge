@@ -23,6 +23,7 @@ const MainInterface = () => {
 
   const handleLogout = () => {
     logout();
+    setLocation('/');
   };
 
   return (

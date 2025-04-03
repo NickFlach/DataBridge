@@ -78,7 +78,7 @@ const TeamManagement = () => {
             onClick={handleLogout}
             className="text-static-dark text-xs hover:text-static transition"
           >
-            EXIT
+            EXIT TO LOGIN
           </button>
         </div>
       </header>
