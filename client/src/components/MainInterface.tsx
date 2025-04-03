@@ -57,10 +57,8 @@ const MainInterface = () => {
         </div>
         
         <div className="flex items-center space-x-4">
-          <Link href="/team">
-            <a className="text-phosphor text-xs font-mono border border-phosphor px-2 py-1 rounded-sm hover:bg-phosphor hover:bg-opacity-10 transition">
-              TEAM MANAGEMENT
-            </a>
+          <Link href="/team" className="text-phosphor text-xs font-mono border border-phosphor px-2 py-1 rounded-sm hover:bg-phosphor hover:bg-opacity-10 transition">
+            TEAM MANAGEMENT
           </Link>
           <button 
             onClick={toggleClassifiedMode}

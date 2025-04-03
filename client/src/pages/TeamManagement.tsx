@@ -8,7 +8,7 @@ import { Link } from "wouter";
 
 const TeamManagement = () => {
   const { user } = useAuth();
-  const { teamMembers = [], isLoading } = useTeamStatus();
+  const { teamMembers = [] as TeamMember[], isLoading } = useTeamStatus();
   const [selectedMember, setSelectedMember] = useState<TeamMember | null>(null);
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
 
@@ -36,17 +36,15 @@ const TeamManagement = () => {
       {/* Header */}
       <header className="border-b border-obsidian-light bg-obsidian-dark p-3 flex items-center justify-between">
         <div className="flex items-center space-x-3">
-          <Link href="/">
-            <a className="flex items-center space-x-3">
-              <div className="relative w-8 h-8">
-                <div className="absolute inset-0 border border-phosphor opacity-75 rounded-full"></div>
-                <div className="absolute inset-1 border border-amber opacity-50 rounded-full"></div>
-                <div className="absolute inset-0 flex items-center justify-center">
-                  <span className="text-phosphor text-xs font-alien">ES</span>
-                </div>
+          <Link href="/" className="flex items-center space-x-3">
+            <div className="relative w-8 h-8">
+              <div className="absolute inset-0 border border-phosphor opacity-75 rounded-full"></div>
+              <div className="absolute inset-1 border border-amber opacity-50 rounded-full"></div>
+              <div className="absolute inset-0 flex items-center justify-center">
+                <span className="text-phosphor text-xs font-alien">ES</span>
               </div>
-              <h1 className="text-phosphor font-alien tracking-wide text-lg">ESCO COMMAND</h1>
-            </a>
+            </div>
+            <h1 className="text-phosphor font-alien tracking-wide text-lg">ESCO COMMAND</h1>
           </Link>
         </div>
         
@@ -57,10 +55,8 @@ const TeamManagement = () => {
         </div>
         
         <div className="flex items-center space-x-4">
-          <Link href="/">
-            <a className="text-static-dark text-xs hover:text-static transition">
-              BACK TO DASHBOARD
-            </a>
+          <Link href="/" className="text-static-dark text-xs hover:text-static transition">
+            BACK TO DASHBOARD
           </Link>
         </div>
       </header>
