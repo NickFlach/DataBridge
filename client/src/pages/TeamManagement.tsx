@@ -66,7 +66,7 @@ const TeamManagement = () => {
         
         <div className="flex items-center space-x-2 font-mono text-xs">
           <div className="text-static-dark">
-            <span className="text-phosphor">USER:</span> <span className="text-amber">{user?.username || 'UNKNOWN'}</span>
+            <span className="text-phosphor">USER:</span> <span className="text-amber">{user?.username}</span>
           </div>
         </div>
         
