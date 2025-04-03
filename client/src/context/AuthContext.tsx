@@ -31,15 +31,16 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
   // Initial auth state from sessionStorage or cookie-based session
   useEffect(() => {
-    // First try to get from sessionStorage
-    try {
-      const sessionUser = sessionStorage.getItem('auth_user');
-      if (sessionUser) {
-        try {
+    const checkAuth = async () => {
+      // First try to get from sessionStorage
+      try {
+        const sessionUser = sessionStorage.getItem('auth_user');
+        if (sessionUser) {
           const userData = JSON.parse(sessionUser);
           setUser(userData);
           setIsAuthenticated(true);
           return; // Exit if we successfully restored from session storage
+        }
         } catch (e) {
           console.warn("Failed to parse user data from sessionStorage:", e);
           try {
@@ -82,7 +83,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
       }
     };
     
-    checkAuthStatus();
+    checkAuth();
   }, []);
 
   const login = async (accessCode: string): Promise<void> => {
