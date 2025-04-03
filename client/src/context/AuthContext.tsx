@@ -11,7 +11,7 @@ interface AuthContextType {
   setIsAuthenticated?: (isAuthenticated: boolean) => void;
 }
 
-const AuthContext = createContext<AuthContextType>({
+export const AuthContext = createContext<AuthContextType>({
   isAuthenticated: false,
   user: null,
   login: async () => {},

@@ -11,7 +11,7 @@ interface WebSocketContextType {
   lastMessage: WebSocketMessage | null;
 }
 
-const WebSocketContext = createContext<WebSocketContextType>({
+export const WebSocketContext = createContext<WebSocketContextType>({
   isConnected: false,
   connect: () => {},
   disconnect: () => {},
