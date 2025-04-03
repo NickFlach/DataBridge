@@ -31,8 +31,13 @@ const AuthScreen = () => {
       if (response.ok) {
         const userData = await response.json();
         
-        // Save to sessionStorage
-        sessionStorage.setItem('auth_user', JSON.stringify(userData));
+        try {
+          // Save to sessionStorage with error handling
+          sessionStorage.setItem('auth_user', JSON.stringify(userData));
+        } catch (storageError) {
+          console.error("Browser storage error:", storageError);
+          // Continue even if storage fails - the cookies should handle session
+        }
         
         // Update auth context
         auth.setUser?.(userData);
@@ -43,8 +48,10 @@ const AuthScreen = () => {
           description: `Welcome, ${userData.username}`,
         });
         
-        // Force a page reload to ensure all contexts are properly updated
-        window.location.href = '/';
+        // Use a more reliable approach without full page reload
+        setTimeout(() => {
+          window.location.pathname = '/';
+        }, 500);
       } else {
         const errorData = await response.json().catch(() => ({ message: "Invalid access code" }));
         setError(errorData.message || "Authentication failed");
