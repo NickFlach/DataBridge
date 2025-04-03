@@ -124,13 +124,15 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         // Not fatal - continue with the authentication process
       }
       
-      // Update state with a small delay to ensure the UI can respond
+      // Update state directly and force a page reload - simplest and most reliable solution
       console.log("Updating authentication state...");
-      setTimeout(() => {
-        setUser(userData);
-        setIsAuthenticated(true);
-        console.log("Authentication state updated to true");
-      }, 50); // Small delay to help with rendering cycle
+      setUser(userData);
+      setIsAuthenticated(true);
+      console.log("Authentication state updated to true");
+      
+      // Force a page reload to ensure the dashboard appears  
+      console.log("Forcing page reload to render dashboard...");
+      window.location.href = '/';
       
       toast({
         title: "Authentication successful",
