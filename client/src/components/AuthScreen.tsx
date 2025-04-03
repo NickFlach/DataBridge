@@ -2,10 +2,12 @@ import { useState, useCallback, ReactNode } from "react";
 import { useAuth } from "@/context/AuthContext";
 import { motion } from "framer-motion";
 import MainInterface from "./MainInterface";
+import { useLocation } from "wouter";
 
 const AuthScreen = () => {
   const auth = useAuth();
   const { login } = auth;
+  const [, setLocation] = useLocation();
   const [accessCode, setAccessCode] = useState("");
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [error, setError] = useState("");

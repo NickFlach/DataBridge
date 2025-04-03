@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useAuth } from "@/context/AuthContext";
 import { useWebSocket } from "@/context/WebSocketContext";
 import LiveOpsFeed from "./LiveOpsFeed";
@@ -14,6 +14,7 @@ import ClassifiedMode from "./ClassifiedMode";
 const MainInterface = () => {
   const { logout, user } = useAuth();
   const { isConnected } = useWebSocket();
+  const [, setLocation] = useLocation();
   const [showClassifiedMode, setShowClassifiedMode] = useState(false);
 
   const toggleClassifiedMode = () => {
@@ -57,9 +58,12 @@ const MainInterface = () => {
         </div>
         
         <div className="flex items-center space-x-4">
-          <Link href="/team" className="text-phosphor text-xs font-mono border border-phosphor px-2 py-1 rounded-sm hover:bg-phosphor hover:bg-opacity-10 transition">
+          <button 
+            onClick={() => setLocation('/team')}
+            className="text-phosphor text-xs font-mono border border-phosphor px-2 py-1 rounded-sm hover:bg-phosphor hover:bg-opacity-10 transition"
+          >
             TEAM MANAGEMENT
-          </Link>
+          </button>
           <button 
             onClick={toggleClassifiedMode}
             className="text-amber text-xs font-mono border border-amber px-2 py-1 rounded-sm hover:bg-amber hover:bg-opacity-10 transition"

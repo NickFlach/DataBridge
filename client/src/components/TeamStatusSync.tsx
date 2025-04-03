@@ -1,14 +1,18 @@
 import { motion } from "framer-motion";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 import { useTeamStatus } from "@/hooks/useTeamStatus";
 import VoynichGlyph from "./VoynichGlyph";
 import { TeamMember } from "@/types";
 
 const TeamStatusSync = () => {
   const { teamMembers = [] as TeamMember[], isLoading } = useTeamStatus();
+  const [, setLocation] = useLocation();
   
-  const activeTeamMembers = teamMembers.filter((member: TeamMember) => member.status === "active");
-  const focusedTeamMembers = teamMembers.filter((member: TeamMember) => member.status === "focused");
+  // Ensure teamMembers is always an array to prevent type errors
+  const membersList: TeamMember[] = Array.isArray(teamMembers) ? teamMembers : [];
+  
+  const activeTeamMembers = membersList.filter((member: TeamMember) => member.status === "active");
+  const focusedTeamMembers = membersList.filter((member: TeamMember) => member.status === "focused");
 
   return (
     <motion.div 
@@ -24,11 +28,14 @@ const TeamStatusSync = () => {
         </div>
         <div className="flex items-center space-x-2">
           <span className="text-static-dark text-xs font-mono">
-            {isLoading ? "SYNCING..." : `${teamMembers.length} OPERATOR${teamMembers.length !== 1 ? 'S' : ''}`}
+            {isLoading ? "SYNCING..." : `${membersList.length} OPERATOR${membersList.length !== 1 ? 'S' : ''}`}
           </span>
-          <Link href="/team" className="text-phosphor text-xs hover:text-static hover:underline transition">
+          <button
+            onClick={() => setLocation('/team')}
+            className="text-phosphor text-xs hover:text-static hover:underline transition cursor-pointer"
+          >
             MANAGE →
-          </Link>
+          </button>
         </div>
       </div>
       
