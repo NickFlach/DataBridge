@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { WebSocketServer, WebSocket } from "ws";
 import { getSystemMetrics } from "./metrics";
 import { z } from "zod";
-import { User, insertTeamMemberSchema } from "@shared/schema";
+import { User, insertTeamMemberSchema, insertDevelopmentPlanSchema, insertFieldOperationSchema } from "@shared/schema";
 
 // Extend Express Request type to include session and user
 declare global {
@@ -201,7 +201,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
         accessCode: z.string().min(4)
       });
       
-      const { username, accessCode, role, status, initials, color } = schema.parse(req.body);
+      const { 
+        username, accessCode, role, status, initials, color,
+        codeName, clearanceLevel, specialization, fieldExperience, activeDeployment 
+      } = schema.parse(req.body);
       
       // First create the user
       const newUser = await storage.createUser({
@@ -217,13 +220,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         role,
         status: status || "offline",
         initials,
-        color
+        color,
+        codeName,
+        clearanceLevel,
+        specialization,
+        fieldExperience,
+        activeDeployment
       });
       
       // Add operation log
       await storage.addOperationLog({
         operatorId: req.user.id,
-        message: `Added new team member: ${username}`,
+        message: `Added new team member: ${username}${codeName ? ` (${codeName})` : ''}`,
         isAlert: false
       });
       
@@ -263,7 +271,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         status: z.string().optional(),
         initials: z.string().optional(),
         color: z.string().optional(),
-        accessCode: z.string().optional()
+        accessCode: z.string().optional(),
+        codeName: z.string().optional(),
+        clearanceLevel: z.string().optional(),
+        specialization: z.string().optional(),
+        fieldExperience: z.number().optional(),
+        activeDeployment: z.boolean().optional()
       });
       
       const updates = schema.parse(req.body);
@@ -273,7 +286,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         role: updates.role,
         status: updates.status,
         initials: updates.initials,
-        color: updates.color
+        color: updates.color,
+        codeName: updates.codeName,
+        clearanceLevel: updates.clearanceLevel,
+        specialization: updates.specialization,
+        fieldExperience: updates.fieldExperience,
+        activeDeployment: updates.activeDeployment
       });
       
       // If access code is updated, update the user as well
@@ -436,6 +454,339 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Development Plans API
+  app.get('/api/development-plans', authenticate, async (req: Request, res: Response) => {
+    try {
+      const teamMemberId = req.query.teamMemberId ? parseInt(req.query.teamMemberId as string) : undefined;
+      const plans = await storage.getDevelopmentPlans(teamMemberId);
+      res.json(plans);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch development plans" });
+    }
+  });
+  
+  app.get('/api/development-plans/:id', authenticate, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid development plan ID" });
+      }
+      
+      const plan = await storage.getDevelopmentPlan(id);
+      if (!plan) {
+        return res.status(404).json({ message: "Development plan not found" });
+      }
+      
+      res.json(plan);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch development plan" });
+    }
+  });
+  
+  app.post('/api/development-plans', authenticate, async (req: Request, res: Response) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+      
+      if (req.user.role !== "Administrator" && req.user.role !== "Analyst") {
+        return res.status(403).json({ message: "Operation not permitted" });
+      }
+      
+      const validatedData = insertDevelopmentPlanSchema.parse(req.body);
+      const plan = await storage.createDevelopmentPlan(validatedData);
+      
+      // Add operation log
+      await storage.addOperationLog({
+        operatorId: req.user.id,
+        message: `Created new development plan: ${plan.title}`,
+        isAlert: false
+      });
+      
+      res.status(201).json(plan);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid plan data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create development plan" });
+    }
+  });
+  
+  app.patch('/api/development-plans/:id', authenticate, async (req: Request, res: Response) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+      
+      if (req.user.role !== "Administrator" && req.user.role !== "Analyst") {
+        return res.status(403).json({ message: "Operation not permitted" });
+      }
+      
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid development plan ID" });
+      }
+      
+      const plan = await storage.getDevelopmentPlan(id);
+      if (!plan) {
+        return res.status(404).json({ message: "Development plan not found" });
+      }
+      
+      const updates = insertDevelopmentPlanSchema.partial().parse(req.body);
+      const updatedPlan = await storage.updateDevelopmentPlan(id, updates);
+      
+      // Add operation log
+      await storage.addOperationLog({
+        operatorId: req.user.id,
+        message: `Updated development plan: ${plan.title}`,
+        isAlert: false
+      });
+      
+      res.json(updatedPlan);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: error.errors[0].message });
+      }
+      res.status(500).json({ message: "Failed to update development plan" });
+    }
+  });
+  
+  app.delete('/api/development-plans/:id', authenticate, async (req: Request, res: Response) => {
+    try {
+      if (!req.user || req.user.role !== "Administrator") {
+        return res.status(403).json({ message: "Operation not permitted" });
+      }
+      
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid development plan ID" });
+      }
+      
+      const plan = await storage.getDevelopmentPlan(id);
+      if (!plan) {
+        return res.status(404).json({ message: "Development plan not found" });
+      }
+      
+      const success = await storage.deleteDevelopmentPlan(id);
+      
+      if (success) {
+        // Add operation log
+        await storage.addOperationLog({
+          operatorId: req.user.id,
+          message: `Deleted development plan ID ${id}`,
+          isAlert: true
+        });
+      }
+      
+      res.json({ success });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete development plan" });
+    }
+  });
+  
+  // Field Operations API
+  app.get('/api/field-operations', authenticate, async (req: Request, res: Response) => {
+    try {
+      // Only administrators and analysts can view all field operations
+      if (req.user?.role !== "Administrator" && req.user?.role !== "Analyst") {
+        // For operators, only show their own operations
+        const teamMember = await storage.getTeamMemberByUserId(req.user?.id || 0);
+        if (teamMember) {
+          const operations = await storage.getFieldOperations(teamMember.id);
+          return res.json(operations);
+        }
+        return res.status(403).json({ message: "Operation not permitted" });
+      }
+      
+      const teamMemberId = req.query.teamMemberId ? parseInt(req.query.teamMemberId as string) : undefined;
+      const operations = await storage.getFieldOperations(teamMemberId);
+      res.json(operations);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch field operations" });
+    }
+  });
+  
+  app.get('/api/field-operations/:id', authenticate, async (req: Request, res: Response) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid field operation ID" });
+      }
+      
+      const operation = await storage.getFieldOperation(id);
+      if (!operation) {
+        return res.status(404).json({ message: "Field operation not found" });
+      }
+      
+      // Check if user has access to this operation
+      if (req.user?.role !== "Administrator" && req.user?.role !== "Analyst") {
+        const teamMember = await storage.getTeamMemberByUserId(req.user?.id || 0);
+        if (!teamMember || teamMember.id !== operation.teamMemberId) {
+          return res.status(403).json({ message: "Access denied to this operation" });
+        }
+      }
+      
+      res.json(operation);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch field operation" });
+    }
+  });
+  
+  app.post('/api/field-operations', authenticate, async (req: Request, res: Response) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+      
+      if (req.user.role !== "Administrator" && req.user.role !== "Analyst") {
+        return res.status(403).json({ message: "Operation not permitted" });
+      }
+      
+      const validatedData = insertFieldOperationSchema.parse(req.body);
+      const operation = await storage.createFieldOperation(validatedData);
+      
+      // Add operation log
+      await storage.addOperationLog({
+        operatorId: req.user.id,
+        message: `Created new field operation: ${operation.codeName}`,
+        isAlert: false
+      });
+      
+      // Update team member to mark as deployed if operation is active
+      if (operation.status === "ACTIVE") {
+        const teamMember = await storage.getTeamMember(operation.teamMemberId);
+        if (teamMember) {
+          await storage.updateTeamMember(teamMember.id, { activeDeployment: true });
+          
+          // Broadcast team update
+          broadcast({
+            type: "team",
+            data: await storage.getAllTeamMembers()
+          });
+        }
+      }
+      
+      res.status(201).json(operation);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: "Invalid operation data", errors: error.errors });
+      }
+      res.status(500).json({ message: "Failed to create field operation" });
+    }
+  });
+  
+  app.patch('/api/field-operations/:id', authenticate, async (req: Request, res: Response) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+      
+      if (req.user.role !== "Administrator" && req.user.role !== "Analyst") {
+        return res.status(403).json({ message: "Operation not permitted" });
+      }
+      
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid field operation ID" });
+      }
+      
+      const operation = await storage.getFieldOperation(id);
+      if (!operation) {
+        return res.status(404).json({ message: "Field operation not found" });
+      }
+      
+      const updates = insertFieldOperationSchema.partial().parse(req.body);
+      const updatedOperation = await storage.updateFieldOperation(id, updates);
+      
+      // If status changed to COMPLETED or CANCELLED, update team member's deployment status
+      if (updates.status === "COMPLETED" || updates.status === "CANCELLED") {
+        const teamMember = await storage.getTeamMember(operation.teamMemberId);
+        if (teamMember) {
+          await storage.updateTeamMember(teamMember.id, { activeDeployment: false });
+          
+          // Broadcast team update
+          broadcast({
+            type: "team",
+            data: await storage.getAllTeamMembers()
+          });
+        }
+      } else if (updates.status === "ACTIVE") {
+        // If operation was activated, set team member to deployed
+        const teamMember = await storage.getTeamMember(operation.teamMemberId);
+        if (teamMember) {
+          await storage.updateTeamMember(teamMember.id, { activeDeployment: true });
+          
+          // Broadcast team update
+          broadcast({
+            type: "team",
+            data: await storage.getAllTeamMembers()
+          });
+        }
+      }
+      
+      // Add operation log
+      await storage.addOperationLog({
+        operatorId: req.user.id,
+        message: `Updated field operation: ${operation.codeName}`,
+        isAlert: false
+      });
+      
+      res.json(updatedOperation);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: error.errors[0].message });
+      }
+      res.status(500).json({ message: "Failed to update field operation" });
+    }
+  });
+  
+  app.delete('/api/field-operations/:id', authenticate, async (req: Request, res: Response) => {
+    try {
+      if (!req.user || req.user.role !== "Administrator") {
+        return res.status(403).json({ message: "Operation not permitted" });
+      }
+      
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid field operation ID" });
+      }
+      
+      const operation = await storage.getFieldOperation(id);
+      if (!operation) {
+        return res.status(404).json({ message: "Field operation not found" });
+      }
+      
+      const success = await storage.deleteFieldOperation(id);
+      
+      if (success) {
+        // If operation was active, update the team member's deployment status
+        if (operation.status === "ACTIVE") {
+          const teamMember = await storage.getTeamMember(operation.teamMemberId);
+          if (teamMember) {
+            await storage.updateTeamMember(teamMember.id, { activeDeployment: false });
+            
+            // Broadcast team update
+            broadcast({
+              type: "team",
+              data: await storage.getAllTeamMembers()
+            });
+          }
+        }
+        
+        // Add operation log
+        await storage.addOperationLog({
+          operatorId: req.user.id,
+          message: `Deleted field operation: ${operation.codeName}`,
+          isAlert: true
+        });
+      }
+      
+      res.json({ success });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete field operation" });
+    }
+  });
+
   // Encrypted messages API
   app.get('/api/messages', authenticate, async (req, res) => {
     try {

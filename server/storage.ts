@@ -3,6 +3,8 @@ import {
   teamMembers, type TeamMember, type InsertTeamMember,
   operationLogs, type OperationLog, type InsertOperationLog,
   objectives, type Objective, type InsertObjective,
+  developmentPlans, type DevelopmentPlan, type InsertDevelopmentPlan,
+  fieldOperations, type FieldOperation, type InsertFieldOperation,
   messages, type Message, type InsertMessage
 } from "@shared/schema";
 
@@ -22,6 +24,20 @@ export interface IStorage {
   updateTeamMemberStatus(id: number, status: string): Promise<TeamMember | undefined>;
   updateTeamMember(id: number, updates: Partial<InsertTeamMember>): Promise<TeamMember | undefined>;
   deleteTeamMember(id: number): Promise<boolean>;
+  
+  // Development plans operations
+  getDevelopmentPlans(teamMemberId?: number): Promise<DevelopmentPlan[]>;
+  getDevelopmentPlan(id: number): Promise<DevelopmentPlan | undefined>;
+  createDevelopmentPlan(plan: InsertDevelopmentPlan): Promise<DevelopmentPlan>;
+  updateDevelopmentPlan(id: number, updates: Partial<InsertDevelopmentPlan>): Promise<DevelopmentPlan | undefined>;
+  deleteDevelopmentPlan(id: number): Promise<boolean>;
+  
+  // Field operations
+  getFieldOperations(teamMemberId?: number): Promise<FieldOperation[]>;
+  getFieldOperation(id: number): Promise<FieldOperation | undefined>;
+  createFieldOperation(operation: InsertFieldOperation): Promise<FieldOperation>;
+  updateFieldOperation(id: number, updates: Partial<InsertFieldOperation>): Promise<FieldOperation | undefined>;
+  deleteFieldOperation(id: number): Promise<boolean>;
   
   // Operation logs
   getOperationLogs(): Promise<OperationLog[]>;
@@ -43,12 +59,16 @@ export class MemStorage implements IStorage {
   private teamMembers: Map<number, TeamMember>;
   private opLogs: Map<number, OperationLog>;
   private objectivesList: Map<number, Objective>;
+  private developmentPlansList: Map<number, DevelopmentPlan>;
+  private fieldOperationsList: Map<number, FieldOperation>;
   private messagesList: Map<number, Message>;
   
   private userId: number;
   private teamMemberId: number;
   private opLogId: number;
   private objectiveId: number;
+  private devPlanId: number;
+  private fieldOpId: number;
   private messageId: number;
 
   constructor() {
@@ -56,12 +76,16 @@ export class MemStorage implements IStorage {
     this.teamMembers = new Map();
     this.opLogs = new Map();
     this.objectivesList = new Map();
+    this.developmentPlansList = new Map();
+    this.fieldOperationsList = new Map();
     this.messagesList = new Map();
     
     this.userId = 1;
     this.teamMemberId = 1;
     this.opLogId = 1;
     this.objectiveId = 1;
+    this.devPlanId = 1;
+    this.fieldOpId = 1;
     this.messageId = 1;
     
     // Add some initial data
@@ -92,28 +116,43 @@ export class MemStorage implements IStorage {
     });
     
     // Create team members
-    this.createTeamMemberInternal({
+    const adminMember = this.createTeamMemberInternal({
       userId: admin.id,
       role: "Administrator",
       status: "active",
       initials: "AD",
-      color: "phosphor"
+      color: "phosphor",
+      codeName: "ORACLE",
+      clearanceLevel: "LEVEL_5",
+      specialization: "Cryptography",
+      fieldExperience: 12,
+      activeDeployment: false
     });
     
-    this.createTeamMemberInternal({
+    const analystMember = this.createTeamMemberInternal({
       userId: analyst.id,
       role: "Analyst",
       status: "focused",
       initials: "AN",
-      color: "amber"
+      color: "amber",
+      codeName: "FALCON",
+      clearanceLevel: "LEVEL_4",
+      specialization: "Data Analytics",
+      fieldExperience: 8,
+      activeDeployment: false
     });
     
-    this.createTeamMemberInternal({
+    const operatorMember = this.createTeamMemberInternal({
       userId: operator.id,
       role: "Operator",
       status: "active",
       initials: "OP",
-      color: "static-dark"
+      color: "static-dark",
+      codeName: "SHADOW",
+      clearanceLevel: "LEVEL_3",
+      specialization: "Field Ops",
+      fieldExperience: 15,
+      activeDeployment: true
     });
     
     // Create sample objectives
@@ -136,6 +175,67 @@ export class MemStorage implements IStorage {
       progress: 10,
       priority: "HIGH",
       assignedToId: operator.id
+    });
+    
+    // Add sample development plans
+    this.createDevelopmentPlanInternal({
+      teamMemberId: adminMember.id,
+      title: "Advanced Cryptographic Methods",
+      description: "Training in quantum-resistant cryptographic algorithms",
+      skillCategory: "SECURITY",
+      priority: "HIGH",
+      status: "IN_PROGRESS",
+      completionPercentage: 45,
+      startDate: new Date(),
+      targetDate: new Date(new Date().setMonth(new Date().getMonth() + 3))
+    });
+    
+    this.createDevelopmentPlanInternal({
+      teamMemberId: analystMember.id,
+      title: "Neural Network Pattern Recognition",
+      description: "Advanced training in detecting anomalies using AI methods",
+      skillCategory: "TECHNICAL",
+      priority: "MEDIUM",
+      status: "PENDING",
+      completionPercentage: 15,
+      startDate: new Date(),
+      targetDate: new Date(new Date().setMonth(new Date().getMonth() + 6))
+    });
+    
+    this.createDevelopmentPlanInternal({
+      teamMemberId: operatorMember.id,
+      title: "Field Communication Protocols",
+      description: "Training on new secure field communication methods",
+      skillCategory: "FIELD_OPS",
+      priority: "HIGH",
+      status: "COMPLETED",
+      completionPercentage: 100,
+      startDate: new Date(new Date().setMonth(new Date().getMonth() - 2)),
+      targetDate: new Date(new Date().setDate(new Date().getDate() - 5))
+    });
+    
+    // Add sample field operations
+    this.createFieldOperationInternal({
+      teamMemberId: operatorMember.id,
+      codeName: "BLACKBIRD",
+      description: "Infrastructure assessment at North Facility",
+      location: "SECTOR-7",
+      status: "ACTIVE",
+      securityLevel: "LEVEL_4",
+      startDate: new Date(),
+      endDate: new Date(new Date().setDate(new Date().getDate() + 5)),
+      notes: "Potential vulnerabilities identified in east wing access systems"
+    });
+    
+    this.createFieldOperationInternal({
+      teamMemberId: analystMember.id,
+      codeName: "BLUE_STREAM",
+      description: "Remote data collection from offshore site",
+      location: "OFFSHORE-12",
+      status: "PENDING",
+      securityLevel: "LEVEL_3",
+      startDate: new Date(new Date().setDate(new Date().getDate() + 10)),
+      notes: "Weather conditions may impact operation timeline"
     });
     
     // Add sample operation logs
@@ -186,6 +286,11 @@ export class MemStorage implements IStorage {
     const { userId, role, initials, color } = insertMember;
     // Ensure status has a default value if not provided - use nullish coalescing
     const status = insertMember.status ?? "offline";
+    const codeName = insertMember.codeName ?? null;
+    const clearanceLevel = insertMember.clearanceLevel ?? "LEVEL_1";
+    const specialization = insertMember.specialization ?? null;
+    const fieldExperience = insertMember.fieldExperience ?? 0;
+    const activeDeployment = insertMember.activeDeployment ?? false;
     
     // Create TeamMember object with all required fields
     const teamMember: TeamMember = { 
@@ -194,7 +299,12 @@ export class MemStorage implements IStorage {
       role,
       status,
       initials,
-      color
+      color,
+      codeName,
+      clearanceLevel,
+      specialization,
+      fieldExperience,
+      activeDeployment
     };
     this.teamMembers.set(id, teamMember);
     return teamMember;
@@ -353,6 +463,119 @@ export class MemStorage implements IStorage {
   
   async addMessage(message: { senderId: number, content: string, isClassified: boolean }): Promise<Message> {
     return this.addMessageInternal(message);
+  }
+  
+  // Development Plans operations
+  private createDevelopmentPlanInternal(insertPlan: InsertDevelopmentPlan): DevelopmentPlan {
+    const id = this.devPlanId++;
+    const startDate = insertPlan.startDate ?? new Date();
+    const targetDate = insertPlan.targetDate ?? null;
+    const status = insertPlan.status ?? "PENDING";
+    const priority = insertPlan.priority ?? "MEDIUM";
+    const feedback = insertPlan.feedback ?? null;
+    const completionPercentage = insertPlan.completionPercentage ?? 0;
+    
+    const plan: DevelopmentPlan = {
+      id,
+      teamMemberId: insertPlan.teamMemberId,
+      title: insertPlan.title,
+      description: insertPlan.description,
+      startDate,
+      targetDate,
+      status,
+      skillCategory: insertPlan.skillCategory,
+      priority,
+      feedback,
+      completionPercentage
+    };
+    
+    this.developmentPlansList.set(id, plan);
+    return plan;
+  }
+  
+  async getDevelopmentPlans(teamMemberId?: number): Promise<DevelopmentPlan[]> {
+    const plans = Array.from(this.developmentPlansList.values());
+    if (teamMemberId) {
+      return plans.filter(plan => plan.teamMemberId === teamMemberId);
+    }
+    return plans;
+  }
+  
+  async getDevelopmentPlan(id: number): Promise<DevelopmentPlan | undefined> {
+    return this.developmentPlansList.get(id);
+  }
+  
+  async createDevelopmentPlan(plan: InsertDevelopmentPlan): Promise<DevelopmentPlan> {
+    return this.createDevelopmentPlanInternal(plan);
+  }
+  
+  async updateDevelopmentPlan(id: number, updates: Partial<InsertDevelopmentPlan>): Promise<DevelopmentPlan | undefined> {
+    const plan = this.developmentPlansList.get(id);
+    if (!plan) return undefined;
+    
+    const updatedPlan = { ...plan, ...updates };
+    this.developmentPlansList.set(id, updatedPlan);
+    return updatedPlan;
+  }
+  
+  async deleteDevelopmentPlan(id: number): Promise<boolean> {
+    return this.developmentPlansList.delete(id);
+  }
+  
+  // Field Operations
+  private createFieldOperationInternal(insertOp: InsertFieldOperation): FieldOperation {
+    const id = this.fieldOpId++;
+    const startDate = insertOp.startDate ?? new Date();
+    const endDate = insertOp.endDate ?? null;
+    const status = insertOp.status ?? "ACTIVE";
+    const securityLevel = insertOp.securityLevel ?? "LEVEL_3";
+    const location = insertOp.location ?? null;
+    const notes = insertOp.notes ?? null;
+    
+    const operation: FieldOperation = {
+      id,
+      codeName: insertOp.codeName,
+      teamMemberId: insertOp.teamMemberId,
+      description: insertOp.description,
+      location,
+      startDate,
+      endDate,
+      status,
+      securityLevel,
+      notes
+    };
+    
+    this.fieldOperationsList.set(id, operation);
+    return operation;
+  }
+  
+  async getFieldOperations(teamMemberId?: number): Promise<FieldOperation[]> {
+    const operations = Array.from(this.fieldOperationsList.values());
+    if (teamMemberId) {
+      return operations.filter(op => op.teamMemberId === teamMemberId);
+    }
+    return operations;
+  }
+  
+  async getFieldOperation(id: number): Promise<FieldOperation | undefined> {
+    return this.fieldOperationsList.get(id);
+  }
+  
+  async createFieldOperation(operation: InsertFieldOperation): Promise<FieldOperation> {
+    return this.createFieldOperationInternal(operation);
+  }
+  
+  async updateFieldOperation(id: number, updates: Partial<InsertFieldOperation>): Promise<FieldOperation | undefined> {
+    const operation = this.fieldOperationsList.get(id);
+    if (!operation) return undefined;
+    
+    const updatedOperation = { ...operation, ...updates };
+    this.fieldOperationsList.set(id, updatedOperation);
+    return updatedOperation;
+  }
+  
+  async deleteFieldOperation(id: number): Promise<boolean> {
+    return this.fieldOperationsList.delete(id);
   }
 }
 

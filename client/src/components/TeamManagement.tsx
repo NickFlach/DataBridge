@@ -6,7 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import * as z from 'zod';
 import { useToast } from '@/hooks/use-toast';
-import { TeamMember } from '@/types';
+import { TeamMember } from '@shared/schema';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Table, TableBody, TableCaption, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { Switch } from '@/components/ui/switch';
 import { AlertCircle, UserPlus, Edit, Trash, Check, X } from 'lucide-react';
 import { Label } from '@/components/ui/label';
 
@@ -27,7 +28,13 @@ const teamMemberSchema = z.object({
   role: z.string().min(1, { message: "Role is required" }),
   initials: z.string().min(1, { message: "Initials are required" }).max(3, { message: "Initials cannot exceed 3 characters" }),
   color: z.string().min(1, { message: "Color is required" }),
-  status: z.string().optional()
+  status: z.string().optional(),
+  // New agent-specific fields
+  codeName: z.string().optional(),
+  clearanceLevel: z.string().optional(),
+  specialization: z.string().optional(),
+  fieldExperience: z.number().optional(),
+  activeDeployment: z.boolean().optional()
 });
 
 type TeamMemberFormValues = z.infer<typeof teamMemberSchema>;
@@ -45,7 +52,7 @@ const TeamManagement = () => {
   const isAdmin = user?.role === "Administrator";
 
   // Query to fetch all team members
-  const { data: teamMembers = [], isLoading, error } = useQuery({
+  const { data: teamMembers = [], isLoading, error } = useQuery<TeamMember[]>({
     queryKey: ['/api/team'],
     enabled: !!user,
   });
@@ -53,7 +60,7 @@ const TeamManagement = () => {
   // Mutation for adding a new team member
   const addMutation = useMutation({
     mutationFn: (data: TeamMemberFormValues) => 
-      apiRequest('/api/team', { method: 'POST', body: JSON.stringify(data) }),
+      apiRequest('POST', '/api/team', data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/team'] });
       setIsAddDialogOpen(false);
@@ -75,7 +82,7 @@ const TeamManagement = () => {
   // Mutation for updating a team member
   const updateMutation = useMutation({
     mutationFn: ({ id, data }: { id: number, data: Partial<TeamMemberFormValues> }) => 
-      apiRequest(`/api/team/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
+      apiRequest('PATCH', `/api/team/${id}`, data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/team'] });
       setIsEditDialogOpen(false);
@@ -97,7 +104,7 @@ const TeamManagement = () => {
   // Mutation for deleting a team member
   const deleteMutation = useMutation({
     mutationFn: (id: number) => 
-      apiRequest(`/api/team/${id}`, { method: 'DELETE' }),
+      apiRequest('DELETE', `/api/team/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/team'] });
       setIsDeleteConfirmOpen(false);
@@ -126,7 +133,13 @@ const TeamManagement = () => {
       role: '',
       initials: '',
       color: 'phosphor',
-      status: 'offline'
+      status: 'offline',
+      // Agent-specific fields
+      codeName: '',
+      clearanceLevel: 'LEVEL_1',
+      specialization: '',
+      fieldExperience: 0,
+      activeDeployment: false
     },
   });
 
@@ -171,7 +184,13 @@ const TeamManagement = () => {
         role: '',
         initials: '',
         color: 'phosphor',
-        status: 'offline'
+        status: 'offline',
+        // Agent-specific fields
+        codeName: '',
+        clearanceLevel: 'LEVEL_1',
+        specialization: '',
+        fieldExperience: 0,
+        activeDeployment: false
       });
     }
   }, [isAddDialogOpen, addForm]);
@@ -179,7 +198,7 @@ const TeamManagement = () => {
   // Reset the edit form when dialog opens or selected member changes
   useEffect(() => {
     if (isEditDialogOpen && selectedMember) {
-      const teamMember = teamMembers.find(m => m.id === selectedMember.id);
+      const teamMember = teamMembers.find((m: TeamMember) => m.id === selectedMember.id);
       if (teamMember) {
         // We don't have direct access to username and accessCode in the TeamMember type
         // So we're just setting the fields we have access to
@@ -187,7 +206,13 @@ const TeamManagement = () => {
           role: teamMember.role,
           initials: teamMember.initials,
           color: teamMember.color,
-          status: teamMember.status
+          status: teamMember.status,
+          // Agent-specific fields
+          codeName: teamMember.codeName || '',
+          clearanceLevel: teamMember.clearanceLevel || 'LEVEL_1',
+          specialization: teamMember.specialization || '',
+          fieldExperience: teamMember.fieldExperience || 0,
+          activeDeployment: teamMember.activeDeployment || false
         });
       }
     }
@@ -336,6 +361,119 @@ const TeamManagement = () => {
                   />
                 </div>
                 
+                <div className="border-t border-phosphor/20 pt-4 mt-4">
+                  <h4 className="text-amber mb-3 text-sm font-semibold">Agent Information</h4>
+                  
+                  <FormField
+                    control={addForm.control}
+                    name="codeName"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-static">Code Name</FormLabel>
+                        <FormControl>
+                          <Input 
+                            className="bg-obsidian-light border-phosphor/50 text-phosphor" 
+                            placeholder="Agent code name" 
+                            {...field} 
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  <div className="grid grid-cols-2 gap-4 mt-3">
+                    <FormField
+                      control={addForm.control}
+                      name="clearanceLevel"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-static">Clearance Level</FormLabel>
+                          <Select onValueChange={field.onChange} defaultValue={field.value || "LEVEL_1"}>
+                            <FormControl>
+                              <SelectTrigger className="bg-obsidian-light border-phosphor/50 text-phosphor">
+                                <SelectValue placeholder="Select level" />
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent className="bg-obsidian border-phosphor">
+                              <SelectItem value="LEVEL_1" className="text-static">Level 1</SelectItem>
+                              <SelectItem value="LEVEL_2" className="text-static">Level 2</SelectItem>
+                              <SelectItem value="LEVEL_3" className="text-amber">Level 3</SelectItem>
+                              <SelectItem value="LEVEL_4" className="text-amber">Level 4</SelectItem>
+                              <SelectItem value="LEVEL_5" className="text-phosphor">Level 5</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <FormField
+                      control={addForm.control}
+                      name="fieldExperience"
+                      render={({ field: { onChange, value, ...rest } }) => (
+                        <FormItem>
+                          <FormLabel className="text-static">Field Experience (Years)</FormLabel>
+                          <FormControl>
+                            <Input 
+                              className="bg-obsidian-light border-phosphor/50 text-phosphor" 
+                              type="number" 
+                              min="0"
+                              placeholder="0" 
+                              value={value || 0}
+                              onChange={(e) => onChange(parseInt(e.target.value) || 0)}
+                              {...rest}
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                  
+                  <div className="mt-3 grid gap-4">
+                    <FormField
+                      control={addForm.control}
+                      name="specialization"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-static">Specialization</FormLabel>
+                          <FormControl>
+                            <Input 
+                              className="bg-obsidian-light border-phosphor/50 text-phosphor" 
+                              placeholder="Agent specialization" 
+                              {...field} 
+                            />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
+                    
+                    <FormField
+                      control={addForm.control}
+                      name="activeDeployment"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-row items-center justify-between rounded-lg border border-phosphor/30 p-3 bg-obsidian-light/40">
+                          <div className="space-y-0.5">
+                            <FormLabel className="text-static">Active Deployment</FormLabel>
+                            <FormDescription className="text-amber/70">
+                              Agent is currently on field assignment
+                            </FormDescription>
+                          </div>
+                          <FormControl>
+                            <Switch
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                              className="data-[state=checked]:bg-phosphor"
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                  </div>
+                </div>
+                
                 <DialogFooter className="mt-6">
                   <Button type="button" variant="outline" onClick={() => setIsAddDialogOpen(false)}
                     className="border-phosphor/50 text-phosphor">
@@ -378,6 +516,7 @@ const TeamManagement = () => {
                   <TableHead className="text-static">Initials</TableHead>
                   <TableHead className="text-static">Role</TableHead>
                   <TableHead className="text-static">Status</TableHead>
+                  <TableHead className="text-static">Agent Info</TableHead>
                   <TableHead className="text-static text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -407,6 +546,29 @@ const TeamManagement = () => {
                         }`}>
                           {member.status}
                         </span>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex flex-col gap-1">
+                        {member.codeName && (
+                          <div className="text-xs">
+                            <span className="text-static-dark">CODE:</span> 
+                            <span className="ml-1 text-amber font-mono">{member.codeName}</span>
+                          </div>
+                        )}
+                        {member.clearanceLevel && (
+                          <div className="text-xs">
+                            <span className="text-static-dark">CLEARANCE:</span>
+                            <Badge className="ml-1 text-[10px] px-1 bg-phosphor/5 border border-phosphor/20 text-phosphor">
+                              {member.clearanceLevel}
+                            </Badge>
+                          </div>
+                        )}
+                        {member.activeDeployment && (
+                          <Badge className="text-[10px] px-1 w-fit mt-1 bg-danger/5 border border-danger/20 text-danger">
+                            DEPLOYED
+                          </Badge>
+                        )}
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
@@ -542,6 +704,119 @@ const TeamManagement = () => {
                     </FormItem>
                   )}
                 />
+              </div>
+              
+              <div className="border-t border-phosphor/20 pt-4 mt-4">
+                <h4 className="text-amber mb-3 text-sm font-semibold">Agent Information</h4>
+                
+                <FormField
+                  control={editForm.control}
+                  name="codeName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-static">Code Name</FormLabel>
+                      <FormControl>
+                        <Input 
+                          className="bg-obsidian-light border-phosphor/50 text-phosphor" 
+                          placeholder="Agent code name" 
+                          {...field} 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                
+                <div className="grid grid-cols-2 gap-4 mt-3">
+                  <FormField
+                    control={editForm.control}
+                    name="clearanceLevel"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-static">Clearance Level</FormLabel>
+                        <Select onValueChange={field.onChange} defaultValue={field.value || "LEVEL_1"}>
+                          <FormControl>
+                            <SelectTrigger className="bg-obsidian-light border-phosphor/50 text-phosphor">
+                              <SelectValue placeholder="Select level" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent className="bg-obsidian border-phosphor">
+                            <SelectItem value="LEVEL_1" className="text-static">Level 1</SelectItem>
+                            <SelectItem value="LEVEL_2" className="text-static">Level 2</SelectItem>
+                            <SelectItem value="LEVEL_3" className="text-amber">Level 3</SelectItem>
+                            <SelectItem value="LEVEL_4" className="text-amber">Level 4</SelectItem>
+                            <SelectItem value="LEVEL_5" className="text-phosphor">Level 5</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  <FormField
+                    control={editForm.control}
+                    name="fieldExperience"
+                    render={({ field: { onChange, value, ...rest } }) => (
+                      <FormItem>
+                        <FormLabel className="text-static">Field Experience (Years)</FormLabel>
+                        <FormControl>
+                          <Input 
+                            className="bg-obsidian-light border-phosphor/50 text-phosphor" 
+                            type="number" 
+                            min="0"
+                            placeholder="0" 
+                            value={value || 0}
+                            onChange={(e) => onChange(parseInt(e.target.value) || 0)}
+                            {...rest}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+                
+                <div className="mt-3 grid gap-4">
+                  <FormField
+                    control={editForm.control}
+                    name="specialization"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel className="text-static">Specialization</FormLabel>
+                        <FormControl>
+                          <Input 
+                            className="bg-obsidian-light border-phosphor/50 text-phosphor" 
+                            placeholder="Agent specialization" 
+                            {...field} 
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  
+                  <FormField
+                    control={editForm.control}
+                    name="activeDeployment"
+                    render={({ field }) => (
+                      <FormItem className="flex flex-row items-center justify-between rounded-lg border border-phosphor/30 p-3 bg-obsidian-light/40">
+                        <div className="space-y-0.5">
+                          <FormLabel className="text-static">Active Deployment</FormLabel>
+                          <FormDescription className="text-amber/70">
+                            Agent is currently on field assignment
+                          </FormDescription>
+                        </div>
+                        <FormControl>
+                          <Switch
+                            checked={field.value}
+                            onCheckedChange={field.onChange}
+                            className="data-[state=checked]:bg-phosphor"
+                          />
+                        </FormControl>
+                      </FormItem>
+                    )}
+                  />
+                </div>
               </div>
               
               <FormField
