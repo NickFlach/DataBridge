@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/context/AuthContext";
 
-// Simple login that bypasses context entirely
+// Updated to use AuthContext
 const AuthScreen = () => {
   const { toast } = useToast();
+  const { login } = useAuth();
   const [accessCode, setAccessCode] = useState("");
   const [isAuthenticating, setIsAuthenticating] = useState(false);
   const [error, setError] = useState("");
@@ -19,32 +21,11 @@ const AuthScreen = () => {
     setError("");
 
     try {
-      // Direct fetch - bypass the context entirely
-      const response = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ accessCode }),
-        credentials: 'include'
-      });
+      // Use the login method from AuthContext
+      await login(accessCode);
+      console.log("Login successful via AuthContext");
       
-      const data = await response.json();
-      
-      if (!response.ok) {
-        throw new Error(data.message || 'Authentication failed');
-      }
-      
-      console.log("Login successful, user data:", data);
-      
-      // Success toast
-      toast({
-        title: "Authentication successful",
-        description: `Welcome, ${data.username}`,
-      });
-      
-      // Force page reload - simplest approach that will definitely work
-      window.location.href = '/';
+      // No need to reload - AuthContext will handle state updates
     } catch (error) {
       console.error("Login error:", error);
       const errorMessage = error instanceof Error ? error.message : "Authentication failed";

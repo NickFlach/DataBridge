@@ -7,13 +7,15 @@ import Dashboard from "@/pages/Dashboard";
 import TeamManagement from "@/pages/TeamManagement";
 import AuthScreen from "./components/AuthScreen";
 import { useState, useEffect } from "react";
+import { AuthProvider, useAuth } from "./context/AuthContext";
+import { WebSocketProvider } from "./context/WebSocketContext";
 
-// Simpler Router with direct auth check
+// Router component using the AuthContext
 function Router() {
-  const [authenticated, setAuthenticated] = useState(false);
+  const { isAuthenticated, user, setUser, setIsAuthenticated } = useAuth();
   const [loading, setLoading] = useState(true);
   
-  // Direct auth check without context
+  // Use the AuthContext to check authentication on mount
   useEffect(() => {
     const checkAuth = async () => {
       try {
@@ -23,23 +25,32 @@ function Router() {
         
         if (response.ok) {
           const data = await response.json();
-          const isAuthenticated = !!data.authenticated;
-          setAuthenticated(isAuthenticated);
-          console.log("Auth check complete, authenticated:", isAuthenticated);
+          if (data.authenticated && data.user) {
+            console.log("Auth check successful, user:", data.user);
+            // Update AuthContext with user data from server
+            setUser && setUser(data.user);
+            setIsAuthenticated && setIsAuthenticated(true);
+          } else {
+            console.log("Auth check returned unauthenticated");
+            setUser && setUser(null);
+            setIsAuthenticated && setIsAuthenticated(false);
+          }
         } else {
-          setAuthenticated(false);
-          console.log("Auth check failed, setting authenticated to false");
+          console.log("Auth check failed with status:", response.status);
+          setUser && setUser(null);
+          setIsAuthenticated && setIsAuthenticated(false);
         }
       } catch (error) {
         console.error("Error checking authentication:", error);
-        setAuthenticated(false);
+        setUser && setUser(null);
+        setIsAuthenticated && setIsAuthenticated(false);
       } finally {
         setLoading(false);
       }
     };
     
     checkAuth();
-  }, []);
+  }, [setUser, setIsAuthenticated]);
   
   // Show loading screen while checking auth
   if (loading) {
@@ -51,13 +62,13 @@ function Router() {
   }
 
   // If not authenticated, show login screen
-  if (!authenticated) {
-    console.log("Rendering AuthScreen because authenticated =", authenticated);
+  if (!isAuthenticated) {
+    console.log("Rendering AuthScreen, not authenticated");
     return <AuthScreen />;
   }
 
-  // If authenticated, show the app routes
-  console.log("Rendering Dashboard/routes because authenticated =", authenticated);
+  // If authenticated, show the app routes with user data available
+  console.log("Rendering app routes, authenticated as:", user?.username, "with role:", user?.role);
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
@@ -70,8 +81,12 @@ function Router() {
 function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <Router />
-      <Toaster />
+      <AuthProvider>
+        <WebSocketProvider>
+          <Router />
+          <Toaster />
+        </WebSocketProvider>
+      </AuthProvider>
     </QueryClientProvider>
   );
 }
