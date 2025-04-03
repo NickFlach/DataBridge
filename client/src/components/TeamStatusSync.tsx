@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Link, useLocation } from "wouter";
+import { useLocation, Link } from "wouter";
 import { useTeamStatus } from "@/hooks/useTeamStatus";
 import VoynichGlyph from "./VoynichGlyph";
 import { TeamMember } from "@/types";
@@ -30,9 +30,9 @@ const TeamStatusSync = () => {
           <span className="text-static-dark text-xs font-mono">
             {isLoading ? "SYNCING..." : `${membersList.length} OPERATOR${membersList.length !== 1 ? 'S' : ''}`}
           </span>
-          <button
+          <button 
             onClick={() => setLocation('/team')}
-            className="text-phosphor text-xs hover:text-static hover:underline transition cursor-pointer"
+            className="text-phosphor text-xs hover:text-static hover:underline transition cursor-pointer border-none bg-transparent p-0 m-0"
           >
             MANAGE →
           </button>
