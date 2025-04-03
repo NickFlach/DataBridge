@@ -3,43 +3,51 @@ import { vi, describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { WebSocketProvider, WebSocketContext } from '../context/WebSocketContext';
 import React, { useContext, useEffect } from 'react';
 
-// Mock WebSocket
-class MockWebSocket {
-  onopen: ((this: WebSocket, ev: Event) => any) | null = null;
-  onclose: ((this: WebSocket, ev: CloseEvent) => any) | null = null;
-  onmessage: ((this: WebSocket, ev: MessageEvent) => any) | null = null;
-  onerror: ((this: WebSocket, ev: Event) => any) | null = null;
-  readyState: number = WebSocket.CONNECTING;
-  send: (data: string) => void = vi.fn();
-  close: () => void = vi.fn().mockImplementation(() => {
-    this.readyState = WebSocket.CLOSED;
-    if (this.onclose) {
-      this.onclose(new CloseEvent('close'));
-    }
-  });
-  
-  constructor() {
-    setTimeout(() => {
-      this.readyState = WebSocket.OPEN;
-      if (this.onopen) {
-        this.onopen(new Event('open'));
-      }
-    }, 0);
-  }
-}
+// Mock the websocket module - needs to match the path in WebSocketContext.tsx imports
+vi.mock('@/lib/websocket', () => {
+  return import('../__mocks__/websocket');
+});
 
-// Mock the global WebSocket
-global.WebSocket = MockWebSocket as any;
+// Import the mock functions to control behavior
+import { connectWebSocket, disconnectWebSocket, triggerMockMessage, resetMockWebSocket } from '../__mocks__/websocket';
+
+// Define types for our callbacks
+type MessageCallback = (message: any) => void;
+type SimpleCallback = () => void;
 
 // Test component to access context
-const TestComponent = ({ onConnect = () => {}, onSend = () => {} }) => {
-  const { isConnected, connect, sendMessage } = useContext(WebSocketContext);
+interface TestComponentProps {
+  onConnect?: SimpleCallback;
+  onDisconnect?: SimpleCallback;
+  onMessageReceived?: MessageCallback;
+  onSend?: SimpleCallback;
+}
+
+const TestComponent = ({ 
+  onConnect = () => {}, 
+  onDisconnect = () => {}, 
+  onMessageReceived, 
+  onSend = () => {} 
+}: TestComponentProps) => {
+  const { isConnected, connect, disconnect, sendMessage, lastMessage } = useContext(WebSocketContext);
   
   useEffect(() => {
-    if (isConnected) {
+    if (isConnected && onConnect) {
       onConnect();
+    } else if (!isConnected && onDisconnect) {
+      // Only call if defined and only after initial render
+      onDisconnect();
     }
-  }, [isConnected, onConnect]);
+  }, [isConnected, onConnect, onDisconnect]);
+  
+  // Watch for message updates and call the callback when they change
+  useEffect(() => {
+    if (lastMessage && onMessageReceived) {
+      // Call with shallow copy of the message to avoid any pass-by-reference issues
+      const messageCopy = { ...lastMessage };
+      onMessageReceived(messageCopy);
+    }
+  }, [lastMessage, onMessageReceived]);
   
   return (
     <div>
@@ -47,7 +55,16 @@ const TestComponent = ({ onConnect = () => {}, onSend = () => {} }) => {
         {isConnected ? 'Connected' : 'Disconnected'}
       </div>
       <button onClick={() => connect()}>Connect</button>
-      <button onClick={() => sendMessage({ type: 'test' }) && onSend()}>Send Message</button>
+      <button onClick={() => disconnect()}>Disconnect</button>
+      <button onClick={() => {
+        const sent = sendMessage({ type: 'test' });
+        if (sent && onSend) onSend();
+      }}>Send Message</button>
+      {lastMessage && (
+        <div data-testid="last-message">
+          {JSON.stringify(lastMessage)}
+        </div>
+      )}
     </div>
   );
 };
@@ -55,6 +72,7 @@ const TestComponent = ({ onConnect = () => {}, onSend = () => {} }) => {
 describe('WebSocketContext', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetMockWebSocket();
   });
 
   afterEach(() => {
@@ -82,15 +100,42 @@ describe('WebSocketContext', () => {
     );
 
     const connectButton = screen.getByRole('button', { name: 'Connect' });
-    act(() => {
+    await act(async () => {
       connectButton.click();
     });
 
-    // Wait for the connection to be established
-    await new Promise(resolve => setTimeout(resolve, 10));
-
     expect(connectMock).toHaveBeenCalled();
     expect(screen.getByTestId('connection-status')).toHaveTextContent('Connected');
+  });
+
+  it('should disconnect when disconnect is called', async () => {
+    const disconnectMock = vi.fn();
+    
+    render(
+      <WebSocketProvider>
+        <TestComponent onDisconnect={disconnectMock} />
+      </WebSocketProvider>
+    );
+
+    // First connect
+    const connectButton = screen.getByRole('button', { name: 'Connect' });
+    await act(async () => {
+      connectButton.click();
+    });
+
+    // Wait for connect to complete
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 10));
+    });
+
+    // Then disconnect
+    const disconnectButton = screen.getByRole('button', { name: 'Disconnect' });
+    await act(async () => {
+      disconnectButton.click();
+    });
+
+    expect(disconnectMock).toHaveBeenCalled();
+    expect(screen.getByTestId('connection-status')).toHaveTextContent('Disconnected');
   });
 
   it('should send messages when connected', async () => {
@@ -104,19 +149,56 @@ describe('WebSocketContext', () => {
 
     // First connect
     const connectButton = screen.getByRole('button', { name: 'Connect' });
-    act(() => {
+    await act(async () => {
       connectButton.click();
     });
 
-    // Wait for the connection to be established
-    await new Promise(resolve => setTimeout(resolve, 10));
+    // Wait for connect to complete
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 10));
+    });
 
     // Then send a message
     const sendButton = screen.getByRole('button', { name: 'Send Message' });
-    act(() => {
+    await act(async () => {
       sendButton.click();
     });
 
+    // Verify the send mock was called
     expect(sendMock).toHaveBeenCalled();
+  });
+
+  it('should receive messages through the context', async () => {
+    const messageMock = vi.fn();
+    
+    render(
+      <WebSocketProvider>
+        <TestComponent onMessageReceived={messageMock} />
+      </WebSocketProvider>
+    );
+
+    // First connect
+    const connectButton = screen.getByRole('button', { name: 'Connect' });
+    await act(async () => {
+      connectButton.click();
+    });
+
+    // Wait for connect to complete
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 10));
+    });
+
+    // Simulate receiving a message
+    await act(async () => {
+      triggerMockMessage({ type: 'test', data: 'hello' });
+    });
+
+    // Wait for state to update
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 10));
+    });
+
+    // Verify the message mock was called
+    expect(messageMock).toHaveBeenCalledWith({ type: 'test', data: 'hello' });
   });
 });

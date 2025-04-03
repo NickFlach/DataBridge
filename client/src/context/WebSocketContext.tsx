@@ -83,13 +83,49 @@ export const WebSocketProvider = ({ children }: WebSocketProviderProps) => {
 
   // Subscribe to WebSocket messages and connection state on mount
   useEffect(() => {
-    const messageUnsubscribe = subscribeToMessages(handleMessage);
-    const connectionUnsubscribe = subscribeToConnectionState(handleConnectionChange);
+    // Safely subscribe to messages with error handling
+    let messageUnsubscribe: (() => void) | undefined;
+    try {
+      messageUnsubscribe = subscribeToMessages(handleMessage);
+    } catch (error) {
+      console.error("Failed to subscribe to messages:", error);
+      // Provide fallback empty function if subscription fails
+      messageUnsubscribe = () => {};
+    }
     
+    // Safely subscribe to connection state with error handling
+    let connectionUnsubscribe: (() => void) | undefined;
+    try {
+      connectionUnsubscribe = subscribeToConnectionState(handleConnectionChange);
+    } catch (error) {
+      console.error("Failed to subscribe to connection state:", error);
+      // Provide fallback empty function if subscription fails
+      connectionUnsubscribe = () => {};
+    }
+    
+    // Cleanup function
     return () => {
-      messageUnsubscribe();
-      connectionUnsubscribe();
-      disconnectWebSocket();
+      try {
+        if (typeof messageUnsubscribe === 'function') {
+          messageUnsubscribe();
+        }
+      } catch (error) {
+        console.error("Error unsubscribing from messages:", error);
+      }
+      
+      try {
+        if (typeof connectionUnsubscribe === 'function') {
+          connectionUnsubscribe();
+        }
+      } catch (error) {
+        console.error("Error unsubscribing from connection state:", error);
+      }
+      
+      try {
+        disconnectWebSocket();
+      } catch (error) {
+        console.error("Error disconnecting WebSocket:", error);
+      }
     };
   }, [handleMessage, handleConnectionChange]);
 

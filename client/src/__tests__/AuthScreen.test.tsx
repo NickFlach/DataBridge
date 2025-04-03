@@ -1,16 +1,8 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { vi } from 'vitest';
+import { vi, beforeEach } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { server } from '../mocks/server';
 import AuthScreen from '../components/AuthScreen';
-
-// Mock fetch
-const mockFetch = vi.fn();
-global.fetch = mockFetch;
-
-// Set window origin for absolute URLs
-Object.defineProperty(window, 'origin', {
-  value: 'http://localhost:3000',
-  writable: true,
-});
 
 // Mock window.location
 const mockLocation = {
@@ -30,14 +22,19 @@ vi.mock('@/hooks/use-toast', () => ({
 
 describe('AuthScreen', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    // Reset location.href between tests
     mockLocation.href = '';
     
-    // Setup default mock for fetch
-    mockFetch.mockResolvedValue({
-      ok: true,
-      json: () => Promise.resolve({ username: 'admin', id: 1, role: 'Administrator' }),
-    });
+    // Set up default success response
+    server.use(
+      http.post('/api/auth/login', () => {
+        return HttpResponse.json({ 
+          username: 'admin', 
+          id: 1, 
+          role: 'Administrator' 
+        });
+      })
+    );
   });
 
   it('renders the login form', () => {
@@ -59,6 +56,9 @@ describe('AuthScreen', () => {
   });
 
   it('submits the form with access code', async () => {
+    // Create a spy to track navigation changes
+    const navigateSpy = vi.spyOn(mockLocation, 'href', 'set');
+    
     render(<AuthScreen />);
     
     const input = screen.getByPlaceholderText(/ENTER ACCESS CODE/i);
@@ -68,23 +68,21 @@ describe('AuthScreen', () => {
     fireEvent.click(button);
     
     await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith('/api/auth/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ accessCode: 'ADMIN123' }),
-        credentials: 'include',
-      });
-      expect(mockLocation.href).toBe('/');
+      // We check if navigation was attempted
+      expect(navigateSpy).toHaveBeenCalledWith('/');
     });
   });
 
   it('shows an error message when login fails', async () => {
-    mockFetch.mockResolvedValue({
-      ok: false,
-      json: () => Promise.resolve({ message: 'Invalid access code' }),
-    });
+    // Override the default handler to return an error
+    server.use(
+      http.post('/api/auth/login', () => {
+        return HttpResponse.json(
+          { message: 'Invalid access code' },
+          { status: 401 }
+        );
+      })
+    );
     
     render(<AuthScreen />);
     

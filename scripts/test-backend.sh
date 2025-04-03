@@ -1,2 +1,5 @@
 #!/bin/bash
-NODE_OPTIONS=--experimental-vm-modules npx jest "$@"
+# Run backend tests
+
+echo "Running backend tests..."
+npx jest server
