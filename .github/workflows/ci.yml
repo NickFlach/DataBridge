@@ -61,3 +61,50 @@ jobs:
       
       - name: Run frontend tests
         run: bash ./scripts/test-frontend.sh
+        
+      - name: Test data integrity
+        run: |
+          echo "Verifying Team Management data integrity..."
+          npx tsx -e "
+            import { db } from './server/db';
+            import { teamMembers, users, developmentPlans } from './shared/schema';
+            import { eq } from 'drizzle-orm';
+            
+            async function verifyDataIntegrity() {
+              console.log('🔍 Verifying team member references...');
+              const allTeamMembers = await db.select().from(teamMembers);
+              const allUsers = await db.select().from(users);
+              
+              // Map of valid user IDs
+              const userIds = new Set(allUsers.map(u => u.id));
+              
+              // Check team members reference valid users
+              const invalidTeamMembers = allTeamMembers.filter(tm => !userIds.has(tm.userId));
+              if (invalidTeamMembers.length > 0) {
+                console.error('❌ Found team members with invalid user references:', invalidTeamMembers);
+                process.exit(1);
+              }
+              
+              console.log('✅ All team members reference valid users');
+              
+              // Verify development plans
+              console.log('🔍 Verifying development plan references...');
+              const allPlans = await db.select().from(developmentPlans);
+              const teamMemberIds = new Set(allTeamMembers.map(tm => tm.id));
+              
+              // Check development plans reference valid team members
+              const invalidPlans = allPlans.filter(plan => !teamMemberIds.has(plan.teamMemberId));
+              if (invalidPlans.length > 0) {
+                console.error('❌ Found development plans with invalid team member references:', invalidPlans);
+                process.exit(1);
+              }
+              
+              console.log('✅ All development plans reference valid team members');
+              console.log('✅ Data integrity verification completed successfully');
+            }
+            
+            verifyDataIntegrity().catch(e => {
+              console.error('Error during data integrity check:', e);
+              process.exit(1);
+            });
+          "

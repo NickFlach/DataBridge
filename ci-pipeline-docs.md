@@ -1,82 +1,95 @@
-# CI/CD Pipeline Documentation
+# CI Pipeline Documentation
 
-## Overview
+This document outlines the steps executed in our Continuous Integration (CI) pipeline.
 
-This document outlines our CI/CD pipeline for the ESCO Automation Command Interface. 
-This "timeless epoch-based CI/CD pipeline" emphasizes thorough testing before deployment.
+## CI Pipeline Overview
 
-## Continuous Integration (CI)
+Our CI pipeline executes the following steps to ensure code quality and verify that all features work as expected:
 
-Our CI pipeline is implemented in GitHub Actions: '.github/workflows/ci.yml'
+1. **Environment Setup**
+   - Checkout repository code
+   - Set up Node.js environment
+   - Configure PostgreSQL test database
+   - Install dependencies
 
-### CI Pipeline Steps
+2. **Static Code Analysis**
+   - Type checking using TypeScript compiler
+   - Lint checks (when configured)
 
-1. **Trigger Conditions**
-   - Push to main branch
-   - Pull requests to main branch
-   - Manual trigger via workflow_dispatch
+3. **Database Preparation**
+   - Set up test database schema
+   - Run schema migrations
 
-2. **Environment Setup**
-   - Ubuntu latest runner
-   - PostgreSQL service container
-   - Node.js 20.x environment
+4. **Backend Tests**
+   - Authentication tests
+   - Data integrity tests
+     - Team member reference validation
+     - Development plan reference validation
+     - Field operation reference validation
+     - Data constraint validation
 
-3. **Build and Test Process**
-   - Repository checkout
-   - Node.js setup with npm cache
-   - Dependencies installation
-   - TypeScript type checking
-   - Test environment configuration
-   - Database preparation with Drizzle ORM
-   - Backend and frontend test execution
+5. **Frontend Tests**
+   - Component tests
+   - Context API tests
+   - User authentication flow tests
 
-### Testing Strategy
+## Test Coverage Areas
 
-#### Backend Testing (Vitest)
-- API endpoint validation
-- Authentication flows
-- Database interactions
-- Business logic
+### Backend Tests
 
-#### Frontend Testing (Vitest with Testing Library)
-- Component rendering
-- User interactions
-- State management
-- Context providers
-- WebSocket communication
+The backend tests validate:
 
-### Test Scripts
+- **Authentication Flow**: Tests user login, access token validation, and protected routes
+- **Data Integrity**:
+  - Team Members ↔ Users: Validates that all team members reference valid users
+  - Development Plans ↔ Team Members: Validates that all development plans reference valid team members
+  - Field Operations ↔ Team Members: Validates that all field operations are assigned to valid team members
+  - Data Constraints: Validates value constraints (status values, date ranges, priority values, etc.)
 
-- 'scripts/test-backend.sh': Backend tests
-- 'scripts/test-frontend.sh': Frontend tests
-- 'scripts/test-all.sh': All tests
+### Frontend Tests
 
-## Future Deployment Strategy
+The frontend tests validate:
 
-1. **Environment Promotion**
-   - Development → Staging → Production
+- **Authentication UI**: Tests the login form, authentication redirect logic
+- **WebSocket Communication**: Tests connection management, message handling
+- **Team Management UI**: Tests team member CRUD operations
+- **Component Rendering**: Tests that UI components render correctly with different props
 
-2. **Deployment Process**
-   - Automated dev deployments after CI
-   - Manual approval for staging/production
-   - Database migrations during deployment
+## Running Tests Locally
 
-3. **Rollback Strategy**
-   - Version tagging for each deployment
-   - Ability to revert to previous versions
-   - Database rollback procedures
+To run tests locally, use the following scripts:
 
-## Best Practices
+```bash
+# Run all tests
+bash ./scripts/test-all.sh
 
-- Small, focused pull requests
-- Pre-commit testing
-- Feature branches
-- Required PR reviews
-- High test coverage
+# Run only backend tests
+bash ./scripts/test-backend.sh
 
-## Monitoring Plans
+# Run only frontend tests
+bash ./scripts/test-frontend.sh
+```
 
-- Performance monitoring
-- Error tracking
-- User feedback collection
-- Usage analytics
+## Pipeline Failure Response
+
+If the pipeline fails, follow these steps:
+
+1. Check the CI logs to identify which test(s) failed
+2. Run the failed tests locally to reproduce the issue
+3. Fix the identified issues
+4. Run the tests again locally to verify your fix
+5. Push the changes to trigger a new CI run
+
+## Adding New Tests
+
+When adding new features, include appropriate tests:
+
+1. **For backend features**:
+   - Add tests to `server/__tests__/` directory
+   - Update data integrity tests if new relationships are introduced
+   
+2. **For frontend features**:
+   - Add component tests to `client/src/__tests__/` directory
+   - Mock any API calls or WebSocket communication
+
+3. Update test scripts if needed to include new test files

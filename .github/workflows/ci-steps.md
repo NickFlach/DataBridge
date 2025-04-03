@@ -1,104 +1,95 @@
-# CI/CD Pipeline Documentation
+# CI Pipeline Steps Documentation
 
-## Overview
+This document outlines the steps executed in our Continuous Integration (CI) pipeline.
 
-This document outlines the Continuous Integration/Continuous Deployment (CI/CD) pipeline implemented for the ESCO Automation Command Interface. Our approach is designed as a "timeless epoch-based CI/CD pipeline" that emphasizes code quality and reliability through comprehensive testing before deployment.
+## CI Pipeline Overview
 
-## Continuous Integration (CI)
+Our CI pipeline executes the following steps to ensure code quality and verify that all features work as expected:
 
-Our CI pipeline is configured in the GitHub Actions workflow file: `.github/workflows/ci.yml`
+1. **Environment Setup**
+   - Checkout repository code
+   - Set up Node.js environment
+   - Configure PostgreSQL test database
+   - Install dependencies
 
-### CI Pipeline Steps
+2. **Static Code Analysis**
+   - Type checking using TypeScript compiler
+   - Lint checks (when configured)
 
-1. **Trigger Conditions**
-   - Push to main branch
-   - Pull requests targeting main branch
-   - Manual trigger option via workflow_dispatch
+3. **Database Preparation**
+   - Set up test database schema
+   - Run schema migrations
 
-2. **Environment Setup**
-   - Ubuntu latest runner
-   - PostgreSQL service container for database tests
-   - Node.js 20.x environment
+4. **Backend Tests**
+   - Authentication tests
+   - Data integrity tests
+     - Team member reference validation
+     - Development plan reference validation
+     - Field operation reference validation
+     - Data constraint validation
 
-3. **Build and Test Process**
-   - Repository checkout
-   - Node.js setup with npm cache
-   - Dependencies installation via `npm ci`
-   - Type checking with TypeScript (`npx tsc --noEmit`)
-   - Environment variables configuration for testing
-   - Database preparation using Drizzle ORM
-   - Backend tests execution via `scripts/test-backend.sh`
-   - Frontend tests execution via `scripts/test-frontend.sh`
+5. **Frontend Tests**
+   - Component tests
+   - Context API tests
+   - User authentication flow tests
 
-### Testing Strategy
+## Test Coverage Areas
 
-Our testing approach is comprehensive, covering both backend and frontend components:
+### Backend Tests
 
-#### Backend Testing
-- **Framework**: Vitest
-- **Focus Areas**: 
-  - API endpoint validation
-  - Authentication flows
-  - Database interactions
-  - Business logic
+The backend tests validate:
 
-#### Frontend Testing
-- **Framework**: Vitest with Testing Library
-- **Focus Areas**:
-  - Component rendering
-  - User interactions
-  - State management
-  - Context providers
-  - WebSocket communication
+- **Authentication Flow**: Tests user login, access token validation, and protected routes
+- **Data Integrity**:
+  - Team Members ↔ Users: Validates that all team members reference valid users
+  - Development Plans ↔ Team Members: Validates that all development plans reference valid team members
+  - Field Operations ↔ Team Members: Validates that all field operations are assigned to valid team members
+  - Data Constraints: Validates value constraints (status values, date ranges, priority values, etc.)
 
-### Test Scripts
+### Frontend Tests
 
-We use dedicated shell scripts to run tests:
+The frontend tests validate:
 
-- `scripts/test-backend.sh`: Executes backend tests using Vitest
-- `scripts/test-frontend.sh`: Executes frontend tests using Vitest
-- `scripts/test-all.sh`: Runs both backend and frontend tests sequentially
+- **Authentication UI**: Tests the login form, authentication redirect logic
+- **WebSocket Communication**: Tests connection management, message handling
+- **Team Management UI**: Tests team member CRUD operations
+- **Component Rendering**: Tests that UI components render correctly with different props
 
-## Continuous Deployment (CD)
+## Running Tests Locally
 
-The deployment strategy will be implemented in future phases, with the following considerations:
+To run tests locally, use the following scripts:
 
-### Planned Deployment Strategy
+```bash
+# Run all tests
+bash ./scripts/test-all.sh
 
-1. **Environment Promotion Model**
-   - Development → Staging → Production
-   - Each environment will have isolated database instances
+# Run only backend tests
+bash ./scripts/test-backend.sh
 
-2. **Deployment Process**
-   - Automated deployments to development environment on successful CI
-   - Manual approval required for staging and production deployments
-   - Database migrations executed during deployment
+# Run only frontend tests
+bash ./scripts/test-frontend.sh
+```
 
-3. **Rollback Strategy**
-   - Version tagging for each successful deployment
-   - Ability to revert to previous deployments
-   - Database rollback procedures
+## Pipeline Failure Response
 
-## Best Practices
+If the pipeline fails, follow these steps:
 
-- **Atomic Changes**: Keep pull requests small and focused
-- **Pre-commit Verification**: Run `scripts/test-all.sh` before committing changes
-- **Feature Branches**: Develop new features in dedicated branches
-- **Pull Request Reviews**: Required for all changes to main branch
-- **Test Coverage**: Maintain high test coverage for critical code paths
+1. Check the CI logs to identify which test(s) failed
+2. Run the failed tests locally to reproduce the issue
+3. Fix the identified issues
+4. Run the tests again locally to verify your fix
+5. Push the changes to trigger a new CI run
 
-## Monitoring and Feedback
+## Adding New Tests
 
-Once deployed, the system will include:
+When adding new features, include appropriate tests:
 
-- Application performance monitoring
-- Error tracking and reporting
-- User feedback collection
-- Usage analytics
+1. **For backend features**:
+   - Add tests to `server/__tests__/` directory
+   - Update data integrity tests if new relationships are introduced
+   
+2. **For frontend features**:
+   - Add component tests to `client/src/__tests__/` directory
+   - Mock any API calls or WebSocket communication
 
-## Next Steps
-
-1. Configure deployment environments
-2. Set up infrastructure as code
-3. Implement deployment automation
-4. Establish monitoring and alerting
+3. Update test scripts if needed to include new test files
