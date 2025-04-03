@@ -1,20 +1,30 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useAuth } from "@/context/AuthContext";
 import { useTeamStatus } from "@/hooks/useTeamStatus";
+import { useWebSocket } from "@/context/WebSocketContext";
 import { TeamMember } from "@/types";
 import VoynichGlyph from "@/components/VoynichGlyph";
 import { Link } from "wouter";
 
 const TeamManagement = () => {
   const { user } = useAuth();
-  const { teamMembers = [] as TeamMember[], isLoading } = useTeamStatus();
+  const { teamMembers, isLoading } = useTeamStatus();
+  const { connect } = useWebSocket();
   const [selectedMember, setSelectedMember] = useState<TeamMember | null>(null);
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
+  
+  // Connect to WebSocket when component mounts
+  useEffect(() => {
+    connect();
+  }, [connect]);
 
+  // Ensure teamMembers is always an array
+  const teamMembersArray: TeamMember[] = Array.isArray(teamMembers) ? teamMembers : [];
+  
   const filteredMembers = statusFilter 
-    ? teamMembers.filter((member: TeamMember) => member.status === statusFilter)
-    : teamMembers;
+    ? teamMembersArray.filter((member: TeamMember) => member.status === statusFilter)
+    : teamMembersArray;
 
   const handleSelectMember = (member: TeamMember) => {
     setSelectedMember(member);

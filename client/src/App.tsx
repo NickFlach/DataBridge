@@ -53,7 +53,7 @@ function Router() {
     return <AuthScreen />;
   }
 
-  console.log("App: User is authenticated, showing Dashboard");
+  console.log("App: User is authenticated, showing routes");
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
