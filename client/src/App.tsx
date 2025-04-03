@@ -48,7 +48,8 @@ function Router() {
     </div>;
   }
 
-  if (!isAuthenticated) {
+  const user = sessionStorage.getItem('auth_user');
+  if (!isAuthenticated && !user) {
     console.log("App: User is not authenticated, showing AuthScreen");
     return <AuthScreen />;
   }

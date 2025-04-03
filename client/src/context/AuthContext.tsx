@@ -45,7 +45,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
             return; // Skip server check if we have valid data in sessionStorage
           } catch (e) {
             console.error("AuthContext: Failed to parse user data from sessionStorage", e);
-            // Continue with server check if sessionStorage parsing fails
+            sessionStorage.removeItem('auth_user');
           }
         }
         
