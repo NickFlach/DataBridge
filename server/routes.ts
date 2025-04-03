@@ -145,7 +145,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     
     // Check if user is authenticated
     if (!req.session || !req.session.userId) {
-      return res.status(401).json({ message: "Not authenticated" });
+      console.log("Auth check: No session or userId");
+      return res.json({ 
+        authenticated: false,
+        message: "Not authenticated" 
+      });
     }
     
     // Get user from storage
@@ -154,20 +158,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       if (!user) {
         console.log("User not found for ID:", req.session.userId);
-        return res.status(401).json({ message: "User not found" });
+        return res.json({ 
+          authenticated: false,
+          message: "User not found" 
+        });
       }
       
       console.log("Auth check successful for user:", user.username);
       
       // Return user info
       return res.json({
-        id: user.id,
-        username: user.username,
-        role: user.role
+        authenticated: true,
+        user: {
+          id: user.id,
+          username: user.username,
+          role: user.role
+        }
       });
     } catch (error) {
       console.error("Error during auth check:", error);
-      return res.status(500).json({ message: "Server error during auth check" });
+      return res.json({ 
+        authenticated: false,
+        message: "Server error during auth check" 
+      });
     }
   });
   

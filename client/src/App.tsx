@@ -5,16 +5,15 @@ import { Toaster } from "@/components/ui/toaster";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/Dashboard";
 import TeamManagement from "@/pages/TeamManagement";
-import { useAuth } from "./context/AuthContext";
 import AuthScreen from "./components/AuthScreen";
 import { useState, useEffect } from "react";
 
+// Simpler Router with direct auth check
 function Router() {
-  const auth = useAuth();
-  const { isAuthenticated, user } = auth;
+  const [authenticated, setAuthenticated] = useState(false);
   const [loading, setLoading] = useState(true);
   
-  // Check initial authentication status only on first render
+  // Direct auth check without context
   useEffect(() => {
     const checkAuth = async () => {
       try {
@@ -22,10 +21,19 @@ function Router() {
           credentials: 'include'
         });
         
-        console.log("Initial auth check complete");
-        setLoading(false);
+        if (response.ok) {
+          const data = await response.json();
+          const isAuthenticated = !!data.authenticated;
+          setAuthenticated(isAuthenticated);
+          console.log("Auth check complete, authenticated:", isAuthenticated);
+        } else {
+          setAuthenticated(false);
+          console.log("Auth check failed, setting authenticated to false");
+        }
       } catch (error) {
         console.error("Error checking authentication:", error);
+        setAuthenticated(false);
+      } finally {
         setLoading(false);
       }
     };
@@ -43,13 +51,13 @@ function Router() {
   }
 
   // If not authenticated, show login screen
-  if (!isAuthenticated) {
-    console.log("Rendering AuthScreen because isAuthenticated =", isAuthenticated);
+  if (!authenticated) {
+    console.log("Rendering AuthScreen because authenticated =", authenticated);
     return <AuthScreen />;
   }
 
   // If authenticated, show the app routes
-  console.log("Rendering Dashboard/routes because isAuthenticated =", isAuthenticated);
+  console.log("Rendering Dashboard/routes because authenticated =", authenticated);
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
