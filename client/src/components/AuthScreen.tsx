@@ -20,56 +20,17 @@ const AuthScreen = () => {
     setError("");
 
     try {
-      // Simple direct authentication
-      const response = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accessCode }),
-        credentials: 'include',
-      });
+      // Use the context's login method - it handles everything including state updates
+      await auth.login(accessCode);
+      console.log("Login successful via context");
       
-      if (response.ok) {
-        const userData = await response.json();
-        
-        try {
-          // Save to sessionStorage with error handling
-          sessionStorage.setItem('auth_user', JSON.stringify(userData));
-        } catch (storageError) {
-          console.error("Browser storage error:", storageError);
-          // Continue even if storage fails - the cookies should handle session
-        }
-        
-        // Update auth context
-        auth.setUser?.(userData);
-        auth.setIsAuthenticated?.(true);
-        
-        toast({
-          title: "Authentication successful",
-          description: `Welcome, ${userData.username}`,
-        });
-        
-        // No need to redirect - the Router in App.tsx will detect auth state change
-        // and render the appropriate component
-      } else {
-        const errorData = await response.json().catch(() => ({ message: "Invalid access code" }));
-        setError(errorData.message || "Authentication failed");
-        
-        toast({
-          title: "Authentication failed",
-          description: errorData.message || "Invalid access code",
-          variant: "destructive",
-        });
-      }
+      // The toast is already shown by the login method
+      // The router in App.tsx will see the updated isAuthenticated state and render the dashboard
     } catch (error) {
       console.error("Login error:", error);
       const errorMessage = error instanceof Error ? error.message : "Authentication failed";
       setError(errorMessage);
-      
-      toast({
-        title: "Connection error",
-        description: "Unable to connect to authentication service",
-        variant: "destructive",
-      });
+      // Toast is already shown by the login method in case of error
     } finally {
       setIsAuthenticating(false);
     }

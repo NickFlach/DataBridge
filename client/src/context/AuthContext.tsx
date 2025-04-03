@@ -87,6 +87,7 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
   const login = async (accessCode: string): Promise<void> => {
     try {
+      console.log("AuthContext login starting...");
       const response = await fetch('/api/auth/login', {
         method: 'POST',
         headers: {
@@ -101,19 +102,26 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         throw new Error(errorData.message || 'Authentication failed');
       }
       
+      console.log("Login API call successful");
       const userData = await response.json();
+      console.log("User data received:", userData);
       
       // Try to save to sessionStorage but continue even if it fails
       try {
         sessionStorage.setItem('auth_user', JSON.stringify(userData));
+        console.log("Saved user data to sessionStorage");
       } catch (storageError) {
         console.warn("Could not save to sessionStorage during login:", storageError);
         // Not fatal - continue with the authentication process
       }
       
-      // Update state
-      setUser(userData);
-      setIsAuthenticated(true);
+      // Update state with a small delay to ensure the UI can respond
+      console.log("Updating authentication state...");
+      setTimeout(() => {
+        setUser(userData);
+        setIsAuthenticated(true);
+        console.log("Authentication state updated to true");
+      }, 50); // Small delay to help with rendering cycle
       
       toast({
         title: "Authentication successful",

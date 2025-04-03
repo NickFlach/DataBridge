@@ -11,100 +11,51 @@ import { useState, useEffect } from "react";
 
 function Router() {
   const auth = useAuth();
-  const { isAuthenticated, user, setUser, setIsAuthenticated } = auth;
-
-  // Add a slight delay to ensure state is updated
-  const [isLoading, setIsLoading] = useState(true);
-  // Force re-renders when authentication state changes
-  const [authState, setAuthState] = useState<number>(0);
+  const { isAuthenticated, user } = auth;
+  const [loading, setLoading] = useState(true);
   
-  // Create observer for authentication state
+  // Force re-render when these values might change
+  const [_, setRenderTrigger] = useState(0);
+  
+  // Listen for authentication state changes 
   useEffect(() => {
-    // Force re-render of Router when auth state changes
+    console.log("Auth state detected in Router:", isAuthenticated);
+    
+    // Force a re-render after a short delay to ensure all state is updated
     const timer = setTimeout(() => {
-      setAuthState(prev => prev + 1);
+      setRenderTrigger(prev => prev + 1);
     }, 100);
     
     return () => clearTimeout(timer);
   }, [isAuthenticated, user]);
   
-  // Check authentication
+  // Check initial authentication status
   useEffect(() => {
-    console.log("Checking authentication, authenticated:", isAuthenticated);
-    setIsLoading(true);
-    
-    // This checks if we have user data in sessionStorage
-    try {
-      const sessionUser = sessionStorage.getItem('auth_user');
-      
-      if (sessionUser && !isAuthenticated) {
-        try {
-          const userData = JSON.parse(sessionUser);
-          console.log("Found user in sessionStorage, updating context");
-          // Update the auth context with the user data from sessionStorage
-          setUser?.(userData);
-          setIsAuthenticated?.(true);
-        } catch (error) {
-          console.warn("Error parsing session data:", error);
-          // If there's an error parsing the JSON, remove the invalid data
-          try {
-            sessionStorage.removeItem('auth_user');
-          } catch (e) {
-            console.error("Error removing invalid sessionStorage data:", e);
-          }
-        }
-      }
-    } catch (e) {
-      console.warn("Error reading from sessionStorage:", e);
-    }
-    
-    // Verify with the server that the session is still valid
-    const verifyAuth = async () => {
+    const checkAuth = async () => {
       try {
-        console.log("Verifying auth with server...");
         const response = await fetch('/api/auth/check', {
           credentials: 'include'
         });
         
         if (response.ok) {
-          const userData = await response.json();
-          console.log("Server confirmed authenticated state:", userData);
-          
-          // Update context with the latest user data from server
-          setUser?.(userData);
-          setIsAuthenticated?.(true);
-          
-          // Try to update sessionStorage but don't fail if it doesn't work
-          try {
-            sessionStorage.setItem('auth_user', JSON.stringify(userData));
-          } catch (e) {
-            console.warn("Unable to update sessionStorage:", e);
-          }
+          console.log("Auth check successful");
         } else {
-          console.log("Server says not authenticated");
-          // If server says session is invalid, clear auth state
-          try {
-            sessionStorage.removeItem('auth_user');
-          } catch (e) {
-            console.warn("Unable to clear sessionStorage:", e);
-          }
-          setUser?.(null);
-          setIsAuthenticated?.(false);
+          console.log("Auth check failed");
         }
+        
+        // Done checking, regardless of result
+        setLoading(false);
       } catch (error) {
-        // Network error - we'll keep existing session data
-        console.error("Network error verifying authentication:", error);
-      } finally {
-        // Finish loading regardless of result
-        setIsLoading(false);
+        console.error("Error checking authentication:", error);
+        setLoading(false);
       }
     };
     
-    verifyAuth();
-  }, [authState, setIsAuthenticated, setUser]);
+    checkAuth();
+  }, []);
   
-  // Show loading state while checking authentication
-  if (isLoading) {
+  // Show loading screen while checking auth
+  if (loading) {
     return (
       <div className="h-screen w-screen bg-obsidian flex items-center justify-center">
         <div className="text-phosphor animate-pulse">Loading...</div>
@@ -114,10 +65,12 @@ function Router() {
 
   // If not authenticated, show login screen
   if (!isAuthenticated) {
+    console.log("Rendering AuthScreen because isAuthenticated =", isAuthenticated);
     return <AuthScreen />;
   }
 
   // If authenticated, show the app routes
+  console.log("Rendering Dashboard/routes because isAuthenticated =", isAuthenticated);
   return (
     <Switch>
       <Route path="/" component={Dashboard} />
