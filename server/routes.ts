@@ -6,14 +6,10 @@ import { getSystemMetrics } from "./metrics";
 import { z } from "zod";
 import { User, insertTeamMemberSchema, insertDevelopmentPlanSchema, insertFieldOperationSchema } from "@shared/schema";
 
-// Extend Express Request type to include session and user
+// Extend Express Request type to include user
 declare global {
   namespace Express {
     interface Request {
-      session?: {
-        userId?: number;
-        destroy: (callback: (err?: any) => void) => void;
-      };
       user?: User;
     }
   }
@@ -43,20 +39,23 @@ function startMetricsUpdates() {
   }, 10000); // Every 10 seconds
 }
 
-// Simple authentication middleware
+// Updated authentication middleware with better logging
 const authenticate = async (req: Request, res: Response, next: NextFunction) => {
   // Check if user is authenticated
   if (!req.session || !req.session.userId) {
+    console.log("Unauthorized: No session or userId found");
     return res.status(401).json({ message: "Unauthorized" });
   }
   
   // Attach user to request
   const user = await storage.getUser(req.session.userId);
   if (!user) {
+    console.log("Unauthorized: User not found for ID:", req.session.userId);
     return res.status(401).json({ message: "User not found" });
   }
   
   req.user = user;
+  console.log("Authentication successful for user:", user.username);
   next();
 };
 
@@ -106,15 +105,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ message: "Invalid access code" });
       }
       
-      // Set user session
-      if (!req.session) {
-        return res.status(500).json({ message: "Session not available" });
-      }
-      
+      // Set user session (using session.userId directly)
+      // @ts-ignore - We know session exists and we're setting userId
       req.session.userId = user.id;
       
+      console.log("User authenticated:", user.username, "with ID:", user.id);
+      
       // Return user info (excluding sensitive data)
-      res.json({
+      return res.json({
         id: user.id,
         username: user.username,
         role: user.role
@@ -123,6 +121,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: error.errors[0].message });
       }
+      console.error("Login error:", error);
       res.status(500).json({ message: "Authentication failed" });
     }
   });
@@ -140,16 +139,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
-  app.get('/api/auth/check', authenticate, (req: Request, res: Response) => {
-    if (!req.user) {
-      return res.status(401).json({ message: "User not found" });
+  app.get('/api/auth/check', async (req: Request, res: Response) => {
+    // Log session info for debugging
+    console.log("Auth check session:", req.session);
+    
+    // Check if user is authenticated
+    if (!req.session || !req.session.userId) {
+      return res.status(401).json({ message: "Not authenticated" });
     }
     
-    res.json({
-      id: req.user.id,
-      username: req.user.username,
-      role: req.user.role
-    });
+    // Get user from storage
+    try {
+      const user = await storage.getUser(req.session.userId);
+      
+      if (!user) {
+        console.log("User not found for ID:", req.session.userId);
+        return res.status(401).json({ message: "User not found" });
+      }
+      
+      console.log("Auth check successful for user:", user.username);
+      
+      // Return user info
+      return res.json({
+        id: user.id,
+        username: user.username,
+        role: user.role
+      });
+    } catch (error) {
+      console.error("Error during auth check:", error);
+      return res.status(500).json({ message: "Server error during auth check" });
+    }
   });
   
   // System metrics API

@@ -4,6 +4,13 @@ import { setupVite, serveStatic, log } from "./vite";
 import session from 'express-session';
 import MemoryStore from 'memorystore';
 
+// Properly declare session to fix type issues
+declare module 'express-session' {
+  interface SessionData {
+    userId?: number;
+  }
+}
+
 const MemoryStoreSession = MemoryStore(session);
 const app = express();
 app.use(express.json());

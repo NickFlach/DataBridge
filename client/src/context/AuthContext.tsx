@@ -124,15 +124,13 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         // Not fatal - continue with the authentication process
       }
       
-      // Update state directly and force a page reload - simplest and most reliable solution
+      // Update state for local reference, but don't redirect here
+      // AuthScreen will handle redirection
       console.log("Updating authentication state...");
       setUser(userData);
       setIsAuthenticated(true);
       console.log("Authentication state updated to true");
-      
-      // Force a page reload to ensure the dashboard appears  
-      console.log("Forcing page reload to render dashboard...");
-      window.location.href = '/';
+      console.log("Authenticated User:", userData);
       
       toast({
         title: "Authentication successful",

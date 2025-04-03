@@ -25,8 +25,9 @@ const AuthScreen = () => {
       await auth.login(accessCode);
       console.log("Login successful via context");
       
-      // The toast is already shown by the login method
-      // The router in App.tsx will see the updated isAuthenticated state and render the dashboard
+      // After successful login, force a full page reload to ensure proper session
+      console.log("Reloading page to refresh session state...");
+      window.location.href = '/';
     } catch (error) {
       console.error("Login error:", error);
       const errorMessage = error instanceof Error ? error.message : "Authentication failed";
