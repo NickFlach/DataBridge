@@ -48,10 +48,8 @@ const AuthScreen = () => {
           description: `Welcome, ${userData.username}`,
         });
         
-        // Use a more reliable approach without full page reload
-        setTimeout(() => {
-          window.location.pathname = '/';
-        }, 500);
+        // No need to redirect - the Router in App.tsx will detect auth state change
+        // and render the appropriate component
       } else {
         const errorData = await response.json().catch(() => ({ message: "Invalid access code" }));
         setError(errorData.message || "Authentication failed");
