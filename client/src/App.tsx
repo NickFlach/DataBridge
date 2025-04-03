@@ -17,6 +17,31 @@ function Router() {
   // Add a slight delay to ensure state is updated
   const [startRouting, setStartRouting] = useState(false);
   
+  // Clear any potentially corrupted session data
+  useEffect(() => {
+    // If we're getting 401 errors despite having session data, clear it
+    const clearSessionIfNeeded = async () => {
+      try {
+        // Try to make an auth check request
+        const response = await fetch('/api/auth/check', {
+          credentials: 'include'
+        });
+        
+        // If we get 401, clear the session data
+        if (response.status === 401) {
+          console.log("App: Auth check failed with 401, clearing session data");
+          sessionStorage.removeItem('auth_user');
+          setIsAuthenticated?.(false);
+          setUser?.(null);
+        }
+      } catch (e) {
+        console.error("App: Error checking auth status", e);
+      }
+    };
+    
+    clearSessionIfNeeded();
+  }, []);
+  
   // Force the router to use the auth state from sessionStorage if available
   useEffect(() => {
     // Check if we have auth data in sessionStorage
@@ -30,6 +55,8 @@ function Router() {
         setIsAuthenticated?.(true);
       } catch (e) {
         console.error("App: Failed to parse user data from sessionStorage", e);
+        // Clear invalid session data
+        sessionStorage.removeItem('auth_user');
       }
     }
 
@@ -48,9 +75,14 @@ function Router() {
     </div>;
   }
 
+  // We need to check both context state and sessionStorage
   const sessionUser = sessionStorage.getItem('auth_user');
-  if (!isAuthenticated && !sessionUser) {
+  if (!isAuthenticated || !sessionUser) {
     console.log("App: User is not authenticated, showing AuthScreen");
+    // Clear any invalid session data
+    if (!isAuthenticated && sessionUser) {
+      sessionStorage.removeItem('auth_user');
+    }
     return <AuthScreen />;
   }
 

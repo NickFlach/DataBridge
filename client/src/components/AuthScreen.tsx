@@ -13,6 +13,14 @@ const AuthScreen = () => {
   const [error, setError] = useState("");
   const [content, setContent] = useState<ReactNode | null>(null);
 
+  // Force clear any previous session data
+  useState(() => {
+    console.log("AuthScreen: Forcing session clear");
+    sessionStorage.removeItem('auth_user');
+    auth.setUser?.(null);
+    auth.setIsAuthenticated?.(false);
+  });
+
   const handleAuthenticate = async () => {
     if (!accessCode.trim()) {
       setError("Access code is required");
@@ -47,6 +55,9 @@ const AuthScreen = () => {
             // Manually update auth context
             console.log("AuthScreen: Current auth state:", { isAuthenticated: auth.isAuthenticated, user: auth.user });
             
+            // Save to sessionStorage for persistence across refreshes
+            sessionStorage.setItem('auth_user', JSON.stringify(userData));
+            
             // Set the user data directly in the auth context
             auth.setUser && auth.setUser(userData);
             auth.setIsAuthenticated && auth.setIsAuthenticated(true);
@@ -56,6 +67,9 @@ const AuthScreen = () => {
             // Render MainInterface directly
             console.log("Auth successful, rendering MainInterface");
             setContent(<MainInterface />);
+            
+            // Reload the page to ensure all contexts are properly updated
+            window.location.href = '/';
           } catch (parseError) {
             console.error("AuthScreen: Error parsing direct login response:", parseError);
             
@@ -65,6 +79,9 @@ const AuthScreen = () => {
             // Render MainInterface directly
             console.log("Auth successful after context login, rendering MainInterface");
             setContent(<MainInterface />);
+            
+            // Reload the page to ensure all contexts are properly updated
+            window.location.href = '/';
           }
         } else {
           const errorText = await directResponse.text();
@@ -83,6 +100,9 @@ const AuthScreen = () => {
           // Render MainInterface directly
           console.log("Auth successful after fallback login, rendering MainInterface");
           setContent(<MainInterface />);
+          
+          // Reload the page to ensure all contexts are properly updated
+          window.location.href = '/';
         } catch (loginError) {
           console.error("AuthScreen: Regular login also failed:", loginError);
           setError("Login failed. Please try again.");
@@ -164,6 +184,7 @@ const AuthScreen = () => {
             onKeyDown={handleKeyDown}
           />
           {error && <p className="text-danger text-xs mt-1 text-left">{error}</p>}
+          <p className="text-phosphor text-xs mt-1 text-left">Default admin access code: 1234</p>
         </motion.div>
         
         <motion.div 
@@ -179,37 +200,34 @@ const AuthScreen = () => {
           >
             {isAuthenticating ? 'AUTHENTICATING...' : 'AUTHENTICATE'}
           </button>
-          {true && (
-            <button 
-              onClick={() => {
-                fetch('/api/auth/login', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({ accessCode: accessCode || '1234' }),
-                  credentials: 'include',
-                })
-                .then(r => r.json())
-                .then(userData => {
-                  console.log("Direct auth test succeeded:", userData);
-                  
-                  // Save to sessionStorage for persistence across refreshes
-                  sessionStorage.setItem('auth_user', JSON.stringify(userData));
-                  
-                  // Update auth context
-                  auth.setUser?.(userData);
-                  auth.setIsAuthenticated?.(true);
-                  
-                  // Instead of reloading, show the main interface directly
-                  console.log("Direct auth successful, rendering MainInterface");
-                  setContent(<MainInterface />);
-                })
-                .catch(err => console.error("Direct auth test failed:", err));
-              }}
-              className="mt-2 text-xs text-amber underline"
-            >
-              Direct Auth Test
-            </button>
-          )}
+          <button 
+            onClick={() => {
+              fetch('/api/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ accessCode: '1234' }),
+                credentials: 'include',
+              })
+              .then(r => r.json())
+              .then(userData => {
+                console.log("Quick login succeeded:", userData);
+                
+                // Save to sessionStorage for persistence across refreshes
+                sessionStorage.setItem('auth_user', JSON.stringify(userData));
+                
+                // Update auth context
+                auth.setUser?.(userData);
+                auth.setIsAuthenticated?.(true);
+                
+                // Reload the page
+                window.location.href = '/';
+              })
+              .catch(err => console.error("Quick login failed:", err));
+            }}
+            className="mt-2 w-full bg-amber bg-opacity-10 border border-amber hover:bg-amber hover:bg-opacity-20 px-4 py-2 text-amber font-mono transition duration-300"
+          >
+            QUICK LOGIN (USE CODE: 1234)
+          </button>
         </motion.div>
         
         <motion.div 
