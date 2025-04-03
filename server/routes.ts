@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { WebSocketServer, WebSocket } from "ws";
 import { getSystemMetrics } from "./metrics";
 import { z } from "zod";
-import { User } from "@shared/schema";
+import { User, insertTeamMemberSchema } from "@shared/schema";
 
 // Extend Express Request type to include session and user
 declare global {
@@ -169,6 +169,183 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json(teamMembers);
     } catch (error) {
       res.status(500).json({ message: "Failed to fetch team status" });
+    }
+  });
+  
+  app.get('/api/team/:id', authenticate, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid team member ID" });
+      }
+      
+      const teamMember = await storage.getTeamMember(id);
+      if (!teamMember) {
+        return res.status(404).json({ message: "Team member not found" });
+      }
+      
+      res.json(teamMember);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch team member" });
+    }
+  });
+  
+  app.post('/api/team', authenticate, async (req: Request, res: Response) => {
+    try {
+      if (!req.user || req.user.role !== "Administrator") {
+        return res.status(403).json({ message: "Operation not permitted" });
+      }
+      
+      const schema = insertTeamMemberSchema.extend({
+        username: z.string().min(1),
+        accessCode: z.string().min(4)
+      });
+      
+      const { username, accessCode, role, status, initials, color } = schema.parse(req.body);
+      
+      // First create the user
+      const newUser = await storage.createUser({
+        username,
+        password: username, // Set default password same as username
+        accessCode,
+        role
+      });
+      
+      // Then create the team member
+      const newTeamMember = await storage.createTeamMember({
+        userId: newUser.id,
+        role,
+        status: status || "offline",
+        initials,
+        color
+      });
+      
+      // Add operation log
+      await storage.addOperationLog({
+        operatorId: req.user.id,
+        message: `Added new team member: ${username}`,
+        isAlert: false
+      });
+      
+      // Broadcast team update
+      broadcast({
+        type: "team",
+        data: await storage.getAllTeamMembers()
+      });
+      
+      res.status(201).json(newTeamMember);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: error.errors[0].message });
+      }
+      res.status(500).json({ message: "Failed to create team member" });
+    }
+  });
+  
+  app.patch('/api/team/:id', authenticate, async (req: Request, res: Response) => {
+    try {
+      if (!req.user || req.user.role !== "Administrator") {
+        return res.status(403).json({ message: "Operation not permitted" });
+      }
+      
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid team member ID" });
+      }
+      
+      const teamMember = await storage.getTeamMember(id);
+      if (!teamMember) {
+        return res.status(404).json({ message: "Team member not found" });
+      }
+      
+      const schema = z.object({
+        role: z.string().optional(),
+        status: z.string().optional(),
+        initials: z.string().optional(),
+        color: z.string().optional(),
+        accessCode: z.string().optional()
+      });
+      
+      const updates = schema.parse(req.body);
+      
+      // Update the team member
+      const updatedTeamMember = await storage.updateTeamMember(id, {
+        role: updates.role,
+        status: updates.status,
+        initials: updates.initials,
+        color: updates.color
+      });
+      
+      // If access code is updated, update the user as well
+      if (updates.accessCode && teamMember?.userId) {
+        const user = await storage.getUser(teamMember.userId);
+        if (user) {
+          await storage.createUser({
+            ...user,
+            accessCode: updates.accessCode
+          });
+        }
+      }
+      
+      // Add operation log
+      await storage.addOperationLog({
+        operatorId: req.user.id,
+        message: `Updated team member ID ${id}`,
+        isAlert: false
+      });
+      
+      // Broadcast team update
+      broadcast({
+        type: "team",
+        data: await storage.getAllTeamMembers()
+      });
+      
+      res.json(updatedTeamMember);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: error.errors[0].message });
+      }
+      res.status(500).json({ message: "Failed to update team member" });
+    }
+  });
+  
+  app.delete('/api/team/:id', authenticate, async (req: Request, res: Response) => {
+    try {
+      if (!req.user || req.user.role !== "Administrator") {
+        return res.status(403).json({ message: "Operation not permitted" });
+      }
+      
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid team member ID" });
+      }
+      
+      const teamMember = await storage.getTeamMember(id);
+      if (!teamMember) {
+        return res.status(404).json({ message: "Team member not found" });
+      }
+      
+      // Delete the team member
+      const success = await storage.deleteTeamMember(id);
+      
+      if (success) {
+        // Add operation log
+        await storage.addOperationLog({
+          operatorId: req.user.id,
+          message: `Removed team member ID ${id}`,
+          isAlert: true
+        });
+        
+        // Broadcast team update
+        broadcast({
+          type: "team",
+          data: await storage.getAllTeamMembers()
+        });
+      }
+      
+      res.json({ success });
+    } catch (error) {
+      res.status(500).json({ message: "Failed to delete team member" });
     }
   });
   

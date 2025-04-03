@@ -17,8 +17,11 @@ export interface IStorage {
   // Team members operations
   getAllTeamMembers(): Promise<TeamMember[]>;
   getTeamMember(id: number): Promise<TeamMember | undefined>;
+  getTeamMemberByUserId(userId: number): Promise<TeamMember | undefined>;
   createTeamMember(member: InsertTeamMember): Promise<TeamMember>;
   updateTeamMemberStatus(id: number, status: string): Promise<TeamMember | undefined>;
+  updateTeamMember(id: number, updates: Partial<InsertTeamMember>): Promise<TeamMember | undefined>;
+  deleteTeamMember(id: number): Promise<boolean>;
   
   // Operation logs
   getOperationLogs(): Promise<OperationLog[]>;
@@ -282,6 +285,12 @@ export class MemStorage implements IStorage {
     return this.createTeamMemberInternal(member);
   }
   
+  async getTeamMemberByUserId(userId: number): Promise<TeamMember | undefined> {
+    return Array.from(this.teamMembers.values()).find(
+      (member) => member.userId === userId
+    );
+  }
+
   async updateTeamMemberStatus(id: number, status: string): Promise<TeamMember | undefined> {
     const member = this.teamMembers.get(id);
     if (!member) return undefined;
@@ -289,6 +298,19 @@ export class MemStorage implements IStorage {
     const updatedMember = { ...member, status };
     this.teamMembers.set(id, updatedMember);
     return updatedMember;
+  }
+  
+  async updateTeamMember(id: number, updates: Partial<InsertTeamMember>): Promise<TeamMember | undefined> {
+    const member = this.teamMembers.get(id);
+    if (!member) return undefined;
+    
+    const updatedMember = { ...member, ...updates };
+    this.teamMembers.set(id, updatedMember);
+    return updatedMember;
+  }
+  
+  async deleteTeamMember(id: number): Promise<boolean> {
+    return this.teamMembers.delete(id);
   }
   
   // Operation logs
