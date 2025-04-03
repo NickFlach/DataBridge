@@ -5,14 +5,20 @@ import { useTeamStatus } from "@/hooks/useTeamStatus";
 import { useWebSocket } from "@/context/WebSocketContext";
 import { TeamMember } from "@/types";
 import VoynichGlyph from "@/components/VoynichGlyph";
-import { Link } from "wouter";
+import { Link, useLocation } from "wouter";
 
 const TeamManagement = () => {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const { teamMembers, isLoading } = useTeamStatus();
   const { connect } = useWebSocket();
+  const [, setLocation] = useLocation();
   const [selectedMember, setSelectedMember] = useState<TeamMember | null>(null);
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
+  
+  const handleLogout = () => {
+    logout();
+    setLocation('/');
+  };
   
   // Connect to WebSocket when component mounts
   useEffect(() => {
@@ -68,6 +74,12 @@ const TeamManagement = () => {
           <Link href="/" className="text-static-dark text-xs hover:text-static transition">
             BACK TO DASHBOARD
           </Link>
+          <button 
+            onClick={handleLogout}
+            className="text-static-dark text-xs hover:text-static transition"
+          >
+            EXIT
+          </button>
         </div>
       </header>
       
