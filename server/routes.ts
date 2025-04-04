@@ -4,8 +4,18 @@ import { storage } from "./storage";
 import { WebSocketServer, WebSocket } from "ws";
 import { getSystemMetrics } from "./metrics";
 import { z } from "zod";
-import { User, insertTeamMemberSchema, insertDevelopmentPlanSchema, insertFieldOperationSchema } from "@shared/schema";
+import { 
+  User, 
+  insertTeamMemberSchema, 
+  insertDevelopmentPlanSchema, 
+  insertFieldOperationSchema,
+  insertZkIdentitySchema,
+  insertZkAgentGroupSchema,
+  insertZkEngagementRitualSchema,
+  insertZkBadgeSchema
+} from "@shared/schema";
 import { registerNigelRoutes, processNigelQuery } from "./nigelService";
+import * as zkService from "./zkService";
 
 // Extend Express Request type to include user
 declare global {
@@ -924,6 +934,482 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: error.errors[0].message });
       }
       res.status(500).json({ message: "Failed to process Nigel query" });
+    }
+  });
+
+  // ZK Engagement Protocol routes
+  
+  // ZK Identity management
+  app.post('/api/zk/identities', authenticate, async (req: Request, res: Response) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+      
+      // Generate a new ZK identity for the user
+      const identity = await zkService.createZkIdentity(req.user.id);
+      
+      res.status(201).json(identity);
+    } catch (error) {
+      console.error("Error creating ZK identity:", error);
+      res.status(500).json({ message: "Failed to create ZK identity" });
+    }
+  });
+  
+  app.get('/api/zk/identities', authenticate, async (req: Request, res: Response) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+      
+      // Get all identities for the current user
+      const identities = await storage.getZkIdentities(req.user.id);
+      
+      res.json(identities);
+    } catch (error) {
+      console.error("Error fetching ZK identities:", error);
+      res.status(500).json({ message: "Failed to fetch ZK identities" });
+    }
+  });
+  
+  // ZK Agent Group management (admin only)
+  app.post('/api/zk/groups', authenticate, async (req: Request, res: Response) => {
+    try {
+      if (!req.user || req.user.role !== "Administrator") {
+        return res.status(403).json({ message: "Operation not permitted" });
+      }
+      
+      const schema = z.object({
+        name: z.string().min(1, "Group name is required"),
+        description: z.string().min(1, "Description is required"),
+        groupType: z.string().optional()
+      });
+      
+      const { name, description, groupType } = schema.parse(req.body);
+      
+      // Create a new agent group
+      const group = await zkService.createZkAgentGroup(
+        name,
+        description,
+        req.user.id,
+        [],
+        groupType || "OPERATIONAL"
+      );
+      
+      // Add operation log
+      await storage.addOperationLog({
+        operatorId: req.user.id,
+        message: `Created new agent group: ${name}`,
+        isAlert: false
+      });
+      
+      res.status(201).json(group);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: error.errors[0].message });
+      }
+      console.error("Error creating agent group:", error);
+      res.status(500).json({ message: "Failed to create agent group" });
+    }
+  });
+  
+  app.get('/api/zk/groups', authenticate, async (req: Request, res: Response) => {
+    try {
+      // Get all agent groups
+      const groups = await storage.getZkAgentGroups();
+      
+      res.json(groups);
+    } catch (error) {
+      console.error("Error fetching agent groups:", error);
+      res.status(500).json({ message: "Failed to fetch agent groups" });
+    }
+  });
+  
+  // Group membership management
+  app.post('/api/zk/memberships', authenticate, async (req: Request, res: Response) => {
+    try {
+      if (!req.user || req.user.role !== "Administrator") {
+        return res.status(403).json({ message: "Operation not permitted" });
+      }
+      
+      const schema = z.object({
+        groupId: z.number().or(z.string().transform(val => parseInt(val))),
+        identityId: z.number().or(z.string().transform(val => parseInt(val)))
+      });
+      
+      const { groupId, identityId } = schema.parse(req.body);
+      
+      // Add identity to group
+      const membership = await zkService.addIdentityToGroup(groupId, identityId);
+      
+      if (!membership) {
+        return res.status(400).json({ message: "Failed to add identity to group" });
+      }
+      
+      // Get identity and group for logging
+      const identity = await storage.getZkIdentity(identityId);
+      const group = await storage.getZkAgentGroup(groupId);
+      
+      if (identity && group) {
+        // Find the user for this identity
+        const user = await storage.getUser(identity.userId);
+        
+        // Add operation log
+        await storage.addOperationLog({
+          operatorId: req.user.id,
+          message: `Added ${user?.username || 'Anonymous'}'s identity to group: ${group.name}`,
+          isAlert: false
+        });
+      }
+      
+      res.status(201).json(membership);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: error.errors[0].message });
+      }
+      console.error("Error adding identity to group:", error);
+      res.status(500).json({ message: "Failed to add identity to group" });
+    }
+  });
+  
+  app.get('/api/zk/memberships', authenticate, async (req: Request, res: Response) => {
+    try {
+      const { groupId, identityId } = req.query;
+      
+      // Get group memberships with optional filtering
+      let memberships;
+      
+      if (groupId && !identityId) {
+        // Filter by group
+        memberships = await storage.getZkGroupMemberships(parseInt(groupId as string));
+      } else if (!groupId && identityId) {
+        // Filter by identity
+        memberships = await storage.getZkGroupMemberships(undefined, parseInt(identityId as string));
+      } else if (groupId && identityId) {
+        // Filter by both
+        memberships = await storage.getZkGroupMemberships(
+          parseInt(groupId as string),
+          parseInt(identityId as string)
+        );
+      } else {
+        // Get all
+        memberships = await storage.getZkGroupMemberships();
+      }
+      
+      res.json(memberships);
+    } catch (error) {
+      console.error("Error fetching group memberships:", error);
+      res.status(500).json({ message: "Failed to fetch group memberships" });
+    }
+  });
+  
+  // Engagement rituals management
+  app.post('/api/zk/rituals', authenticate, async (req: Request, res: Response) => {
+    try {
+      if (!req.user || req.user.role !== "Administrator") {
+        return res.status(403).json({ message: "Operation not permitted" });
+      }
+      
+      const schema = z.object({
+        name: z.string().min(1, "Ritual name is required"),
+        description: z.string().min(1, "Description is required"),
+        groupId: z.number().or(z.string().transform(val => parseInt(val))),
+        startDate: z.string().transform(date => new Date(date)),
+        endDate: z.string().optional().transform(date => date ? new Date(date) : null),
+        requiredProofCount: z.number().optional().default(1),
+        verificationInstruction: z.string().min(1, "Verification instructions are required"),
+        metadata: z.record(z.any()).optional()
+      });
+      
+      const validData = schema.parse(req.body);
+      
+      // Create the engagement ritual
+      const ritual = await zkService.createEngagementRitual({
+        ...validData,
+        status: "ACTIVE",
+        creatorId: req.user.id
+      });
+      
+      // Get the associated group
+      const group = await storage.getZkAgentGroup(ritual.groupId);
+      
+      // Add operation log
+      await storage.addOperationLog({
+        operatorId: req.user.id,
+        message: `Created new engagement ritual: ${ritual.name} for group ${group?.name || 'Unknown'}`,
+        isAlert: false
+      });
+      
+      // Broadcast to all connected clients
+      broadcast({
+        type: 'ritual',
+        data: ritual
+      });
+      
+      res.status(201).json(ritual);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: error.errors[0].message });
+      }
+      console.error("Error creating engagement ritual:", error);
+      res.status(500).json({ message: "Failed to create engagement ritual" });
+    }
+  });
+  
+  app.get('/api/zk/rituals', authenticate, async (req: Request, res: Response) => {
+    try {
+      const { groupId } = req.query;
+      
+      // Get rituals with optional group filtering
+      let rituals;
+      
+      if (groupId) {
+        rituals = await storage.getZkEngagementRituals(parseInt(groupId as string));
+      } else {
+        rituals = await storage.getZkEngagementRituals();
+      }
+      
+      res.json(rituals);
+    } catch (error) {
+      console.error("Error fetching engagement rituals:", error);
+      res.status(500).json({ message: "Failed to fetch engagement rituals" });
+    }
+  });
+  
+  // Proof submission management
+  app.post('/api/zk/proofs', authenticate, async (req: Request, res: Response) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+      
+      const schema = z.object({
+        identityId: z.number().or(z.string().transform(val => parseInt(val))),
+        ritualId: z.number().or(z.string().transform(val => parseInt(val))),
+        signal: z.string().optional(),
+        externalNullifier: z.string().optional()
+      });
+      
+      const { identityId, ritualId, signal, externalNullifier } = schema.parse(req.body);
+      
+      // Get the identity to verify it belongs to the user
+      const identity = await storage.getZkIdentity(identityId);
+      
+      if (!identity || identity.userId !== req.user.id) {
+        return res.status(403).json({ message: "You can only submit proofs for your own identities" });
+      }
+      
+      // Generate the proof
+      const proof = await zkService.generateEngagementProof(
+        identityId,
+        ritualId,
+        externalNullifier,
+        signal
+      );
+      
+      if (!proof) {
+        return res.status(400).json({ message: "Failed to generate proof" });
+      }
+      
+      // Get the ritual for logging
+      const ritual = await storage.getZkEngagementRitual(ritualId);
+      
+      // Add operation log (without revealing the identity)
+      await storage.addOperationLog({
+        operatorId: req.user.id,
+        message: `Submitted engagement proof for ritual: ${ritual?.name || 'Unknown'}`,
+        isAlert: false
+      });
+      
+      // Return minimal information to preserve privacy
+      res.status(201).json({
+        id: proof.id,
+        ritualId: proof.ritualId,
+        verified: proof.verified,
+        createdAt: proof.createdAt,
+        message: "Proof submitted successfully"
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: error.errors[0].message });
+      }
+      console.error("Error submitting proof:", error);
+      res.status(500).json({ message: "Failed to submit proof" });
+    }
+  });
+  
+  app.get('/api/zk/proofs', authenticate, async (req: Request, res: Response) => {
+    try {
+      if (!req.user || req.user.role !== "Administrator") {
+        return res.status(403).json({ message: "Operation not permitted" });
+      }
+      
+      const { ritualId, groupId } = req.query;
+      
+      // Get proofs with optional filtering
+      let proofs;
+      
+      if (ritualId && !groupId) {
+        proofs = await storage.getZkProofSubmissions(parseInt(ritualId as string));
+      } else if (!ritualId && groupId) {
+        proofs = await storage.getZkProofSubmissions(undefined, parseInt(groupId as string));
+      } else if (ritualId && groupId) {
+        proofs = await storage.getZkProofSubmissions(
+          parseInt(ritualId as string),
+          parseInt(groupId as string)
+        );
+      } else {
+        proofs = await storage.getZkProofSubmissions();
+      }
+      
+      res.json(proofs);
+    } catch (error) {
+      console.error("Error fetching proof submissions:", error);
+      res.status(500).json({ message: "Failed to fetch proof submissions" });
+    }
+  });
+  
+  // Badge management
+  app.post('/api/zk/badges', authenticate, async (req: Request, res: Response) => {
+    try {
+      if (!req.user || req.user.role !== "Administrator") {
+        return res.status(403).json({ message: "Operation not permitted" });
+      }
+      
+      const schema = z.object({
+        name: z.string().min(1, "Badge name is required"),
+        description: z.string().min(1, "Description is required"),
+        ritualId: z.number().or(z.string().transform(val => parseInt(val))),
+        imageUrl: z.string().optional(),
+        requiredProofs: z.number().min(1).default(1),
+        metadata: z.record(z.any()).optional()
+      });
+      
+      const validData = schema.parse(req.body);
+      
+      // Create the badge
+      const badge = await zkService.createBadge({
+        ...validData,
+        creatorId: req.user.id
+      });
+      
+      // Get the ritual for logging
+      const ritual = await storage.getZkEngagementRitual(badge.ritualId);
+      
+      // Add operation log
+      await storage.addOperationLog({
+        operatorId: req.user.id,
+        message: `Created new badge: ${badge.name} for ritual ${ritual?.name || 'Unknown'}`,
+        isAlert: false
+      });
+      
+      res.status(201).json(badge);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: error.errors[0].message });
+      }
+      console.error("Error creating badge:", error);
+      res.status(500).json({ message: "Failed to create badge" });
+    }
+  });
+  
+  app.get('/api/zk/badges', authenticate, async (req: Request, res: Response) => {
+    try {
+      const { ritualId } = req.query;
+      
+      // Get badges with optional ritual filtering
+      let badges;
+      
+      if (ritualId) {
+        badges = await storage.getZkBadges(parseInt(ritualId as string));
+      } else {
+        badges = await storage.getZkBadges();
+      }
+      
+      res.json(badges);
+    } catch (error) {
+      console.error("Error fetching badges:", error);
+      res.status(500).json({ message: "Failed to fetch badges" });
+    }
+  });
+  
+  // Badge awards management
+  app.get('/api/zk/awards', authenticate, async (req: Request, res: Response) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+      
+      const { userId, badgeId, publicOnly } = req.query;
+      
+      // If admin, allow querying any user's awards
+      let queryUserId: number | undefined;
+      
+      if (userId && req.user.role === "Administrator") {
+        queryUserId = parseInt(userId as string);
+      } else {
+        // Regular users can only see their own awards
+        queryUserId = req.user.id;
+      }
+      
+      // Get badge awards with filtering
+      let awards = await storage.getZkBadgeAwards(
+        queryUserId,
+        badgeId ? parseInt(badgeId as string) : undefined
+      );
+      
+      // Filter to public only if requested
+      if (publicOnly === 'true' && req.user.role !== "Administrator") {
+        awards = awards.filter(award => award.publiclyVisible);
+      }
+      
+      res.json(awards);
+    } catch (error) {
+      console.error("Error fetching badge awards:", error);
+      res.status(500).json({ message: "Failed to fetch badge awards" });
+    }
+  });
+  
+  app.patch('/api/zk/awards/:id', authenticate, async (req: Request, res: Response) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+      
+      const id = parseInt(req.params.id);
+      if (isNaN(id)) {
+        return res.status(400).json({ message: "Invalid award ID" });
+      }
+      
+      // Get the award
+      const award = await storage.getZkBadgeAward(id);
+      if (!award) {
+        return res.status(404).json({ message: "Badge award not found" });
+      }
+      
+      // Users can only update their own awards, admins can update any
+      if (award.userId !== req.user.id && req.user.role !== "Administrator") {
+        return res.status(403).json({ message: "Operation not permitted" });
+      }
+      
+      const schema = z.object({
+        publiclyVisible: z.boolean()
+      });
+      
+      const { publiclyVisible } = schema.parse(req.body);
+      
+      // Update the award
+      const updatedAward = await storage.updateZkBadgeAward(id, {
+        publiclyVisible
+      });
+      
+      res.json(updatedAward);
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: error.errors[0].message });
+      }
+      console.error("Error updating badge award:", error);
+      res.status(500).json({ message: "Failed to update badge award" });
     }
   });
 

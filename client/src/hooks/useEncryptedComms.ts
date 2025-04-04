@@ -1,63 +1,209 @@
-import { useCallback } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Message } from "@/types";
-import { apiRequest } from "@/lib/queryClient";
-import { useWebSocket } from "@/context/WebSocketContext";
-import { useEffect } from "react";
+import { useState, useEffect } from 'react';
+import { useAuth } from '@/context/AuthContext';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { apiRequest } from '@/lib/queryClient';
 
+// Types for ZK Engagement Protocol
+interface ZkIdentity {
+  id: number;
+  userId: number;
+  identityCommitment: string;
+  trapdoor: string;
+  nullifier: string;
+  enabled: boolean;
+  createdAt: Date;
+}
+
+interface ZkAgentGroup {
+  id: number;
+  name: string;
+  description: string;
+  root: string;
+  depth: number;
+  adminId: number;
+  groupType: string;
+  createdAt: Date;
+}
+
+interface ZkEngagementRitual {
+  id: number;
+  name: string;
+  description: string;
+  groupId: number;
+  status: string;
+  startDate: Date;
+  endDate: Date | null;
+  creatorId: number;
+  requiredProofCount: number;
+  verificationInstruction: string;
+  metadata: any;
+  createdAt: Date;
+}
+
+interface ZkBadge {
+  id: number;
+  name: string;
+  description: string;
+  ritualId: number;
+  imageUrl: string | null;
+  requiredProofs: number;
+  creatorId: number;
+  metadata: any;
+  createdAt: Date;
+}
+
+interface ZkBadgeAward {
+  id: number;
+  userId: number;
+  badgeId: number;
+  awardedAt: Date;
+  proofCount: number;
+  publiclyVisible: boolean;
+}
+
+/**
+ * Custom hook for managing Zero-Knowledge Engagement Protocol
+ * Provides access to identities, groups, rituals, badges, and functionality
+ * to create proofs and manage badge visibility.
+ */
 export function useEncryptedComms() {
-  const { lastMessage, isConnected, sendMessage: sendWebSocketMessage } = useWebSocket();
+  const { isAuthenticated } = useAuth();
   const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState('identities');
 
-  // Query for initial messages data
-  const { data, isLoading, error } = useQuery<Message[]>({
-    queryKey: ['/api/messages'],
-    retry: false,
-    staleTime: 10000 // 10 seconds
+  // Fetch user's ZK identities
+  const {
+    data: identities = [],
+    isLoading: isLoadingIdentities,
+    isError: isIdentitiesError,
+  } = useQuery({
+    queryKey: ['/api/zk/identities'],
+    enabled: isAuthenticated,
   });
 
-  // Update messages when receiving websocket messages
-  useEffect(() => {
-    if (lastMessage && lastMessage.type === 'message') {
-      queryClient.setQueryData(['/api/messages'], (oldData: Message[] = []) => {
-        const newMessage = lastMessage.data;
-        // Check if message already exists to prevent duplicates
-        const exists = oldData.some(msg => msg.id === newMessage.id);
-        if (exists) return oldData;
-        return [...oldData, newMessage];
-      });
-    }
-  }, [lastMessage, queryClient]);
+  // Fetch agent groups
+  const {
+    data: groups = [],
+    isLoading: isLoadingGroups,
+    isError: isGroupsError,
+  } = useQuery({
+    queryKey: ['/api/zk/groups'],
+    enabled: isAuthenticated,
+  });
 
-  // Mutation for sending new message
-  const sendMessageMutation = useMutation({
-    mutationFn: async (content: string) => {
-      const response = await apiRequest('POST', '/api/messages', { content });
-      return response.json();
+  // Fetch engagement rituals
+  const {
+    data: rituals = [],
+    isLoading: isLoadingRituals,
+    isError: isRitualsError,
+  } = useQuery({
+    queryKey: ['/api/zk/rituals'],
+    enabled: isAuthenticated,
+  });
+
+  // Fetch badges
+  const {
+    data: badges = [],
+    isLoading: isLoadingBadges,
+    isError: isBadgesError,
+  } = useQuery({
+    queryKey: ['/api/zk/badges'],
+    enabled: isAuthenticated,
+  });
+
+  // Fetch badge awards
+  const {
+    data: awards = [],
+    isLoading: isLoadingAwards,
+    isError: isAwardsError,
+  } = useQuery({
+    queryKey: ['/api/zk/awards'],
+    enabled: isAuthenticated,
+  });
+
+  // Create a new ZK identity
+  const createIdentityMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest('/api/zk/identities', 'POST');
     },
-    onSuccess: (newMessage) => {
-      queryClient.setQueryData(['/api/messages'], (oldData: Message[] = []) => {
-        return [...oldData, newMessage];
-      });
-      
-      // Also send through WebSocket for real-time delivery to other clients
-      if (isConnected) {
-        sendWebSocketMessage({
-          type: 'message',
-          data: newMessage
-        });
-      }
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/zk/identities'] });
     },
   });
 
-  const sendMessage = useCallback((content: string) => {
-    sendMessageMutation.mutate(content);
-  }, [sendMessageMutation]);
+  // Generate a proof for an engagement ritual
+  const generateProofMutation = useMutation({
+    mutationFn: async ({ identityId, ritualId }: { identityId: number; ritualId: number }) => {
+      return apiRequest('/api/zk/proofs', 'POST', { identityId, ritualId });
+    },
+    onSuccess: () => {
+      // Invalidate both proofs and badges, as a new proof might earn a badge
+      queryClient.invalidateQueries({ queryKey: ['/api/zk/proofs'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/zk/awards'] });
+    },
+  });
+
+  // Toggle badge visibility
+  const toggleBadgeVisibilityMutation = useMutation({
+    mutationFn: async ({ awardId, isVisible }: { awardId: number; isVisible: boolean }) => {
+      return apiRequest(`/api/zk/awards/${awardId}`, 'PATCH', { publiclyVisible: isVisible });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/zk/awards'] });
+    },
+  });
+
+  // Create identity function
+  const createIdentity = async () => {
+    return createIdentityMutation.mutateAsync();
+  };
+
+  // Generate proof function
+  const generateProof = async (identityId: number, ritualId: number) => {
+    return generateProofMutation.mutateAsync({ identityId, ritualId });
+  };
+
+  // Toggle badge visibility function
+  const toggleBadgeVisibility = async (awardId: number, isVisible: boolean) => {
+    return toggleBadgeVisibilityMutation.mutateAsync({ awardId, isVisible });
+  };
+
+  const isLoading =
+    isLoadingIdentities ||
+    isLoadingGroups ||
+    isLoadingRituals ||
+    isLoadingBadges ||
+    isLoadingAwards ||
+    createIdentityMutation.isPending ||
+    generateProofMutation.isPending ||
+    toggleBadgeVisibilityMutation.isPending;
+
+  const isError =
+    isIdentitiesError ||
+    isGroupsError ||
+    isRitualsError ||
+    isBadgesError ||
+    isAwardsError;
 
   return {
-    messages: data || [],
-    sendMessage,
-    isLoading: isLoading || sendMessageMutation.isPending,
-    error: error || sendMessageMutation.error
+    // Data
+    identities,
+    groups,
+    rituals,
+    badges,
+    awards,
+    
+    // UI state
+    activeTab,
+    setActiveTab,
+    
+    // Loading and error states
+    isLoading,
+    isError,
+    
+    // Actions
+    createIdentity,
+    generateProof,
+    toggleBadgeVisibility,
   };
 }

@@ -1,15 +1,15 @@
 import React from "react";
 
 interface VoynichGlyphProps {
-  symbol: string;
-  color: "phosphor" | "amber" | "static" | "danger";
+  symbol?: string;
+  color?: "phosphor" | "amber" | "static" | "danger";
   size?: "sm" | "md" | "lg";
   className?: string;
 }
 
 const VoynichGlyph: React.FC<VoynichGlyphProps> = ({ 
-  symbol, 
-  color, 
+  symbol = "◊", 
+  color = "phosphor", 
   size = "md",
   className = ""
 }) => {

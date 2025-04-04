@@ -5,7 +5,15 @@ import {
   objectives, type Objective, type InsertObjective,
   developmentPlans, type DevelopmentPlan, type InsertDevelopmentPlan,
   fieldOperations, type FieldOperation, type InsertFieldOperation,
-  messages, type Message, type InsertMessage
+  messages, type Message, type InsertMessage,
+  // ZK Engagement Protocol types
+  zkIdentities, type ZkIdentity, type InsertZkIdentity,
+  zkAgentGroups, type ZkAgentGroup, type InsertZkAgentGroup,
+  zkGroupMemberships, type ZkGroupMembership, type InsertZkGroupMembership,
+  zkEngagementRituals, type ZkEngagementRitual, type InsertZkEngagementRitual,
+  zkProofSubmissions, type ZkProofSubmission, type InsertZkProofSubmission,
+  zkBadges, type ZkBadge, type InsertZkBadge,
+  zkBadgeAwards, type ZkBadgeAward, type InsertZkBadgeAward
 } from "@shared/schema";
 
 // Storage interface with all required CRUD operations
@@ -52,6 +60,50 @@ export interface IStorage {
   // Messages
   getMessages(): Promise<Message[]>;
   addMessage(message: { senderId: number, content: string, isClassified: boolean }): Promise<Message>;
+  
+  // ZK Identity operations
+  getZkIdentities(userId?: number): Promise<ZkIdentity[]>;
+  getZkIdentity(id: number): Promise<ZkIdentity | undefined>;
+  getZkIdentityByCommitment(commitment: string): Promise<ZkIdentity | undefined>;
+  createZkIdentity(identity: InsertZkIdentity): Promise<ZkIdentity>;
+  updateZkIdentity(id: number, updates: Partial<InsertZkIdentity>): Promise<ZkIdentity | undefined>;
+  
+  // ZK Agent Group operations
+  getZkAgentGroups(): Promise<ZkAgentGroup[]>;
+  getZkAgentGroup(id: number): Promise<ZkAgentGroup | undefined>;
+  createZkAgentGroup(group: InsertZkAgentGroup): Promise<ZkAgentGroup>;
+  updateZkAgentGroup(id: number, updates: Partial<InsertZkAgentGroup>): Promise<ZkAgentGroup | undefined>;
+  
+  // ZK Group Membership operations
+  getZkGroupMemberships(groupId?: number, identityId?: number): Promise<ZkGroupMembership[]>;
+  getZkGroupMembership(id: number): Promise<ZkGroupMembership | undefined>;
+  createZkGroupMembership(membership: InsertZkGroupMembership): Promise<ZkGroupMembership>;
+  updateZkGroupMembership(id: number, active: boolean): Promise<ZkGroupMembership | undefined>;
+  
+  // ZK Engagement Ritual operations
+  getZkEngagementRituals(groupId?: number): Promise<ZkEngagementRitual[]>;
+  getZkEngagementRitual(id: number): Promise<ZkEngagementRitual | undefined>;
+  createZkEngagementRitual(ritual: InsertZkEngagementRitual): Promise<ZkEngagementRitual>;
+  updateZkEngagementRitual(id: number, updates: Partial<InsertZkEngagementRitual>): Promise<ZkEngagementRitual | undefined>;
+  
+  // ZK Proof Submission operations
+  getZkProofSubmissions(ritualId?: number, groupId?: number): Promise<ZkProofSubmission[]>;
+  getZkProofSubmission(id: number): Promise<ZkProofSubmission | undefined>;
+  getZkProofSubmissionByNullifierHash(nullifierHash: string): Promise<ZkProofSubmission | undefined>;
+  createZkProofSubmission(submission: InsertZkProofSubmission): Promise<ZkProofSubmission>;
+  verifyZkProofSubmission(id: number, verified: boolean): Promise<ZkProofSubmission | undefined>;
+  
+  // ZK Badge operations
+  getZkBadges(ritualId?: number): Promise<ZkBadge[]>;
+  getZkBadge(id: number): Promise<ZkBadge | undefined>;
+  createZkBadge(badge: InsertZkBadge): Promise<ZkBadge>;
+  updateZkBadge(id: number, updates: Partial<InsertZkBadge>): Promise<ZkBadge | undefined>;
+  
+  // ZK Badge Award operations
+  getZkBadgeAwards(userId?: number, badgeId?: number): Promise<ZkBadgeAward[]>;
+  getZkBadgeAward(id: number): Promise<ZkBadgeAward | undefined>;
+  createZkBadgeAward(award: InsertZkBadgeAward): Promise<ZkBadgeAward>;
+  updateZkBadgeAward(id: number, updates: Partial<InsertZkBadgeAward>): Promise<ZkBadgeAward | undefined>;
 }
 
 export class MemStorage implements IStorage {
@@ -63,6 +115,15 @@ export class MemStorage implements IStorage {
   private fieldOperationsList: Map<number, FieldOperation>;
   private messagesList: Map<number, Message>;
   
+  // ZK-related storage maps
+  private zkIdentitiesList: Map<number, ZkIdentity>;
+  private zkAgentGroupsList: Map<number, ZkAgentGroup>;
+  private zkGroupMembershipsList: Map<number, ZkGroupMembership>;
+  private zkEngagementRitualsList: Map<number, ZkEngagementRitual>;
+  private zkProofSubmissionsList: Map<number, ZkProofSubmission>;
+  private zkBadgesList: Map<number, ZkBadge>;
+  private zkBadgeAwardsList: Map<number, ZkBadgeAward>;
+  
   private userId: number;
   private teamMemberId: number;
   private opLogId: number;
@@ -70,6 +131,15 @@ export class MemStorage implements IStorage {
   private devPlanId: number;
   private fieldOpId: number;
   private messageId: number;
+  
+  // ZK-related IDs
+  private zkIdentityId: number;
+  private zkAgentGroupId: number;
+  private zkGroupMembershipId: number;
+  private zkEngagementRitualId: number;
+  private zkProofSubmissionId: number;
+  private zkBadgeId: number;
+  private zkBadgeAwardId: number;
 
   constructor() {
     this.users = new Map();
@@ -80,6 +150,15 @@ export class MemStorage implements IStorage {
     this.fieldOperationsList = new Map();
     this.messagesList = new Map();
     
+    // Initialize ZK-related storage maps
+    this.zkIdentitiesList = new Map();
+    this.zkAgentGroupsList = new Map();
+    this.zkGroupMembershipsList = new Map();
+    this.zkEngagementRitualsList = new Map();
+    this.zkProofSubmissionsList = new Map();
+    this.zkBadgesList = new Map();
+    this.zkBadgeAwardsList = new Map();
+    
     this.userId = 1;
     this.teamMemberId = 1;
     this.opLogId = 1;
@@ -87,6 +166,15 @@ export class MemStorage implements IStorage {
     this.devPlanId = 1;
     this.fieldOpId = 1;
     this.messageId = 1;
+    
+    // Initialize ZK-related IDs
+    this.zkIdentityId = 1;
+    this.zkAgentGroupId = 1;
+    this.zkGroupMembershipId = 1;
+    this.zkEngagementRitualId = 1;
+    this.zkProofSubmissionId = 1;
+    this.zkBadgeId = 1;
+    this.zkBadgeAwardId = 1;
     
     // Add some initial data
     this.initializeData();
@@ -576,6 +664,409 @@ export class MemStorage implements IStorage {
   
   async deleteFieldOperation(id: number): Promise<boolean> {
     return this.fieldOperationsList.delete(id);
+  }
+
+  // ZK Identity operations
+  private createZkIdentityInternal(insertIdentity: InsertZkIdentity): ZkIdentity {
+    const id = this.zkIdentityId++;
+    const createdAt = new Date();
+    const updatedAt = new Date();
+    
+    const identity: ZkIdentity = {
+      id,
+      userId: insertIdentity.userId,
+      identityCommitment: insertIdentity.identityCommitment,
+      trapdoor: insertIdentity.trapdoor,
+      nullifier: insertIdentity.nullifier,
+      enabled: insertIdentity.enabled ?? true,
+      createdAt,
+      updatedAt
+    };
+    
+    this.zkIdentitiesList.set(id, identity);
+    return identity;
+  }
+  
+  async getZkIdentities(userId?: number): Promise<ZkIdentity[]> {
+    const identities = Array.from(this.zkIdentitiesList.values());
+    if (userId) {
+      return identities.filter(identity => identity.userId === userId);
+    }
+    return identities;
+  }
+  
+  async getZkIdentity(id: number): Promise<ZkIdentity | undefined> {
+    return this.zkIdentitiesList.get(id);
+  }
+  
+  async getZkIdentityByCommitment(commitment: string): Promise<ZkIdentity | undefined> {
+    return Array.from(this.zkIdentitiesList.values()).find(
+      identity => identity.identityCommitment === commitment
+    );
+  }
+  
+  async createZkIdentity(identity: InsertZkIdentity): Promise<ZkIdentity> {
+    return this.createZkIdentityInternal(identity);
+  }
+  
+  async updateZkIdentity(id: number, updates: Partial<InsertZkIdentity>): Promise<ZkIdentity | undefined> {
+    const identity = this.zkIdentitiesList.get(id);
+    if (!identity) return undefined;
+    
+    const updatedIdentity = { 
+      ...identity, 
+      ...updates,
+      updatedAt: new Date()
+    };
+    
+    this.zkIdentitiesList.set(id, updatedIdentity);
+    return updatedIdentity;
+  }
+
+  // ZK Agent Group operations
+  private createZkAgentGroupInternal(insertGroup: InsertZkAgentGroup): ZkAgentGroup {
+    const id = this.zkAgentGroupId++;
+    const createdAt = new Date();
+    const updatedAt = new Date();
+    const memberCount = 0;
+    
+    const group: ZkAgentGroup = {
+      id,
+      name: insertGroup.name,
+      description: insertGroup.description,
+      root: insertGroup.root,
+      depth: insertGroup.depth ?? 20,
+      adminId: insertGroup.adminId,
+      groupType: insertGroup.groupType ?? "OPERATIONAL",
+      memberCount,
+      createdAt,
+      updatedAt
+    };
+    
+    this.zkAgentGroupsList.set(id, group);
+    return group;
+  }
+  
+  async getZkAgentGroups(): Promise<ZkAgentGroup[]> {
+    return Array.from(this.zkAgentGroupsList.values());
+  }
+  
+  async getZkAgentGroup(id: number): Promise<ZkAgentGroup | undefined> {
+    return this.zkAgentGroupsList.get(id);
+  }
+  
+  async createZkAgentGroup(group: InsertZkAgentGroup): Promise<ZkAgentGroup> {
+    return this.createZkAgentGroupInternal(group);
+  }
+  
+  async updateZkAgentGroup(id: number, updates: Partial<InsertZkAgentGroup>): Promise<ZkAgentGroup | undefined> {
+    const group = this.zkAgentGroupsList.get(id);
+    if (!group) return undefined;
+    
+    const updatedGroup = { 
+      ...group, 
+      ...updates,
+      updatedAt: new Date()
+    };
+    
+    this.zkAgentGroupsList.set(id, updatedGroup);
+    return updatedGroup;
+  }
+
+  // ZK Group Membership operations
+  private createZkGroupMembershipInternal(insertMembership: InsertZkGroupMembership): ZkGroupMembership {
+    const id = this.zkGroupMembershipId++;
+    const createdAt = new Date();
+    
+    const membership: ZkGroupMembership = {
+      id,
+      groupId: insertMembership.groupId,
+      identityId: insertMembership.identityId,
+      active: insertMembership.active ?? true,
+      index: insertMembership.index,
+      createdAt
+    };
+    
+    this.zkGroupMembershipsList.set(id, membership);
+    
+    // Update group member count
+    const group = this.zkAgentGroupsList.get(insertMembership.groupId);
+    if (group) {
+      const updatedGroup = { 
+        ...group, 
+        memberCount: group.memberCount + 1,
+        updatedAt: new Date()
+      };
+      this.zkAgentGroupsList.set(group.id, updatedGroup);
+    }
+    
+    return membership;
+  }
+  
+  async getZkGroupMemberships(groupId?: number, identityId?: number): Promise<ZkGroupMembership[]> {
+    let memberships = Array.from(this.zkGroupMembershipsList.values());
+    
+    if (groupId) {
+      memberships = memberships.filter(membership => membership.groupId === groupId);
+    }
+    
+    if (identityId) {
+      memberships = memberships.filter(membership => membership.identityId === identityId);
+    }
+    
+    return memberships;
+  }
+  
+  async getZkGroupMembership(id: number): Promise<ZkGroupMembership | undefined> {
+    return this.zkGroupMembershipsList.get(id);
+  }
+  
+  async createZkGroupMembership(membership: InsertZkGroupMembership): Promise<ZkGroupMembership> {
+    return this.createZkGroupMembershipInternal(membership);
+  }
+  
+  async updateZkGroupMembership(id: number, active: boolean): Promise<ZkGroupMembership | undefined> {
+    const membership = this.zkGroupMembershipsList.get(id);
+    if (!membership) return undefined;
+    
+    const updatedMembership = { ...membership, active };
+    this.zkGroupMembershipsList.set(id, updatedMembership);
+    
+    // Update group member count if deactivating
+    if (!active && membership.active) {
+      const group = this.zkAgentGroupsList.get(membership.groupId);
+      if (group && group.memberCount > 0) {
+        const updatedGroup = { 
+          ...group, 
+          memberCount: group.memberCount - 1,
+          updatedAt: new Date()
+        };
+        this.zkAgentGroupsList.set(group.id, updatedGroup);
+      }
+    }
+    
+    return updatedMembership;
+  }
+  
+  // ZK Engagement Ritual operations
+  private createZkEngagementRitualInternal(insertRitual: InsertZkEngagementRitual): ZkEngagementRitual {
+    const id = this.zkEngagementRitualId++;
+    const createdAt = new Date();
+    const updatedAt = new Date();
+    
+    const ritual: ZkEngagementRitual = {
+      id,
+      name: insertRitual.name,
+      description: insertRitual.description,
+      verificationCircuit: insertRitual.verificationCircuit,
+      groupId: insertRitual.groupId,
+      frequency: insertRitual.frequency ?? "DAILY",
+      challenge: insertRitual.challenge ?? null,
+      requireLocation: insertRitual.requireLocation ?? false,
+      requireTime: insertRitual.requireTime ?? true,
+      privacyLevel: insertRitual.privacyLevel ?? "HIGH",
+      createdAt,
+      updatedAt
+    };
+    
+    this.zkEngagementRitualsList.set(id, ritual);
+    return ritual;
+  }
+  
+  async getZkEngagementRituals(groupId?: number): Promise<ZkEngagementRitual[]> {
+    const rituals = Array.from(this.zkEngagementRitualsList.values());
+    if (groupId) {
+      return rituals.filter(ritual => ritual.groupId === groupId);
+    }
+    return rituals;
+  }
+  
+  async getZkEngagementRitual(id: number): Promise<ZkEngagementRitual | undefined> {
+    return this.zkEngagementRitualsList.get(id);
+  }
+  
+  async createZkEngagementRitual(ritual: InsertZkEngagementRitual): Promise<ZkEngagementRitual> {
+    return this.createZkEngagementRitualInternal(ritual);
+  }
+  
+  async updateZkEngagementRitual(id: number, updates: Partial<InsertZkEngagementRitual>): Promise<ZkEngagementRitual | undefined> {
+    const ritual = this.zkEngagementRitualsList.get(id);
+    if (!ritual) return undefined;
+    
+    const updatedRitual = { 
+      ...ritual, 
+      ...updates,
+      updatedAt: new Date()
+    };
+    
+    this.zkEngagementRitualsList.set(id, updatedRitual);
+    return updatedRitual;
+  }
+  
+  // ZK Proof Submission operations
+  private createZkProofSubmissionInternal(insertSubmission: InsertZkProofSubmission): ZkProofSubmission {
+    const id = this.zkProofSubmissionId++;
+    const timestamp = new Date();
+    const verified = false;
+    const verifiedAt = null;
+    
+    const submission: ZkProofSubmission = {
+      id,
+      ritualId: insertSubmission.ritualId,
+      groupId: insertSubmission.groupId,
+      proof: insertSubmission.proof,
+      publicSignals: insertSubmission.publicSignals,
+      nullifierHash: insertSubmission.nullifierHash,
+      timestamp,
+      verified,
+      verifiedAt,
+      verifierChallengeHash: insertSubmission.verifierChallengeHash ?? null,
+      metadata: insertSubmission.metadata ?? null
+    };
+    
+    this.zkProofSubmissionsList.set(id, submission);
+    return submission;
+  }
+  
+  async getZkProofSubmissions(ritualId?: number, groupId?: number): Promise<ZkProofSubmission[]> {
+    let submissions = Array.from(this.zkProofSubmissionsList.values())
+      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+    
+    if (ritualId) {
+      submissions = submissions.filter(submission => submission.ritualId === ritualId);
+    }
+    
+    if (groupId) {
+      submissions = submissions.filter(submission => submission.groupId === groupId);
+    }
+    
+    return submissions;
+  }
+  
+  async getZkProofSubmission(id: number): Promise<ZkProofSubmission | undefined> {
+    return this.zkProofSubmissionsList.get(id);
+  }
+  
+  async getZkProofSubmissionByNullifierHash(nullifierHash: string): Promise<ZkProofSubmission | undefined> {
+    return Array.from(this.zkProofSubmissionsList.values()).find(
+      submission => submission.nullifierHash === nullifierHash
+    );
+  }
+  
+  async createZkProofSubmission(submission: InsertZkProofSubmission): Promise<ZkProofSubmission> {
+    return this.createZkProofSubmissionInternal(submission);
+  }
+  
+  async verifyZkProofSubmission(id: number, verified: boolean): Promise<ZkProofSubmission | undefined> {
+    const submission = this.zkProofSubmissionsList.get(id);
+    if (!submission) return undefined;
+    
+    const verifiedAt = verified ? new Date() : null;
+    
+    const updatedSubmission = { 
+      ...submission, 
+      verified, 
+      verifiedAt 
+    };
+    
+    this.zkProofSubmissionsList.set(id, updatedSubmission);
+    return updatedSubmission;
+  }
+  
+  // ZK Badge operations
+  private createZkBadgeInternal(insertBadge: InsertZkBadge): ZkBadge {
+    const id = this.zkBadgeId++;
+    const createdAt = new Date();
+    
+    const badge: ZkBadge = {
+      id,
+      name: insertBadge.name,
+      description: insertBadge.description,
+      imageUrl: insertBadge.imageUrl,
+      ritualId: insertBadge.ritualId ?? null,
+      requiredProofs: insertBadge.requiredProofs ?? 1,
+      rarity: insertBadge.rarity ?? "COMMON",
+      metadata: insertBadge.metadata ?? null,
+      createdAt
+    };
+    
+    this.zkBadgesList.set(id, badge);
+    return badge;
+  }
+  
+  async getZkBadges(ritualId?: number): Promise<ZkBadge[]> {
+    const badges = Array.from(this.zkBadgesList.values());
+    if (ritualId) {
+      return badges.filter(badge => badge.ritualId === ritualId);
+    }
+    return badges;
+  }
+  
+  async getZkBadge(id: number): Promise<ZkBadge | undefined> {
+    return this.zkBadgesList.get(id);
+  }
+  
+  async createZkBadge(badge: InsertZkBadge): Promise<ZkBadge> {
+    return this.createZkBadgeInternal(badge);
+  }
+  
+  async updateZkBadge(id: number, updates: Partial<InsertZkBadge>): Promise<ZkBadge | undefined> {
+    const badge = this.zkBadgesList.get(id);
+    if (!badge) return undefined;
+    
+    const updatedBadge = { ...badge, ...updates };
+    this.zkBadgesList.set(id, updatedBadge);
+    return updatedBadge;
+  }
+  
+  // ZK Badge Award operations
+  private createZkBadgeAwardInternal(insertAward: InsertZkBadgeAward): ZkBadgeAward {
+    const id = this.zkBadgeAwardId++;
+    const awardedAt = new Date();
+    
+    const award: ZkBadgeAward = {
+      id,
+      badgeId: insertAward.badgeId,
+      userId: insertAward.userId,
+      proofCount: insertAward.proofCount ?? 1,
+      publiclyVisible: insertAward.publiclyVisible ?? true,
+      awardedAt
+    };
+    
+    this.zkBadgeAwardsList.set(id, award);
+    return award;
+  }
+  
+  async getZkBadgeAwards(userId?: number, badgeId?: number): Promise<ZkBadgeAward[]> {
+    let awards = Array.from(this.zkBadgeAwardsList.values())
+      .sort((a, b) => b.awardedAt.getTime() - a.awardedAt.getTime());
+    
+    if (userId) {
+      awards = awards.filter(award => award.userId === userId);
+    }
+    
+    if (badgeId) {
+      awards = awards.filter(award => award.badgeId === badgeId);
+    }
+    
+    return awards;
+  }
+  
+  async getZkBadgeAward(id: number): Promise<ZkBadgeAward | undefined> {
+    return this.zkBadgeAwardsList.get(id);
+  }
+  
+  async createZkBadgeAward(award: InsertZkBadgeAward): Promise<ZkBadgeAward> {
+    return this.createZkBadgeAwardInternal(award);
+  }
+  
+  async updateZkBadgeAward(id: number, updates: Partial<InsertZkBadgeAward>): Promise<ZkBadgeAward | undefined> {
+    const award = this.zkBadgeAwardsList.get(id);
+    if (!award) return undefined;
+    
+    const updatedAward = { ...award, ...updates };
+    this.zkBadgeAwardsList.set(id, updatedAward);
+    return updatedAward;
   }
 }
 
