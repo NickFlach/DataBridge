@@ -5,6 +5,7 @@ import { WebSocketServer, WebSocket } from "ws";
 import { getSystemMetrics } from "./metrics";
 import { z } from "zod";
 import { User, insertTeamMemberSchema, insertDevelopmentPlanSchema, insertFieldOperationSchema } from "@shared/schema";
+import { registerNigelRoutes, processNigelQuery } from "./nigelService";
 
 // Extend Express Request type to include user
 declare global {
@@ -884,6 +885,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ message: error.errors[0].message });
       }
       res.status(500).json({ message: "Failed to send message" });
+    }
+  });
+  
+  // Nigel AI Agent API
+  app.post('/api/nigel/query', authenticate, async (req: Request, res: Response) => {
+    try {
+      const schema = z.object({
+        query: z.string().min(1),
+        context: z.enum(['operations', 'career', 'technical']).optional()
+      });
+      
+      const { query, context } = schema.parse(req.body);
+      
+      if (!req.user) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+      
+      const response = await processNigelQuery(query, req.user.id, context);
+      
+      // Add to operation logs when Nigel is consulted
+      await storage.addOperationLog({
+        operatorId: req.user.id,
+        message: `Consulted Nigel AI: "${query.substring(0, 50)}${query.length > 50 ? '...' : ''}"`,
+        isAlert: false
+      });
+      
+      // Broadcast to keep operations feed updated
+      broadcast({
+        type: "operation",
+        data: await storage.getOperationLogs()
+      });
+      
+      res.json({ response });
+    } catch (error) {
+      console.error('Error in Nigel query endpoint:', error);
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: error.errors[0].message });
+      }
+      res.status(500).json({ message: "Failed to process Nigel query" });
     }
   });
 

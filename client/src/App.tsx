@@ -6,6 +6,7 @@ import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/Dashboard";
 import TeamManagement from "@/pages/TeamManagement";
 import AuthScreen from "./components/AuthScreen";
+import NigelAI from "./components/NigelAI";
 import { useState, useEffect } from "react";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { WebSocketProvider } from "./context/WebSocketContext";
@@ -70,11 +71,15 @@ function Router() {
   // If authenticated, show the app routes with user data available
   console.log("Rendering app routes, authenticated as:", user?.username, "with role:", user?.role);
   return (
-    <Switch>
-      <Route path="/" component={Dashboard} />
-      <Route path="/team" component={TeamManagement} />
-      <Route component={NotFound} />
-    </Switch>
+    <>
+      <Switch>
+        <Route path="/" component={Dashboard} />
+        <Route path="/team" component={TeamManagement} />
+        <Route component={NotFound} />
+      </Switch>
+      {/* Nigel AI assistant is available on all authenticated pages */}
+      <NigelAI />
+    </>
   );
 }
 
