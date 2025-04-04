@@ -355,6 +355,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Operation not permitted" });
       }
       
+      console.log("Team member update request:", req.body);
+      
       const id = parseInt(req.params.id);
       if (isNaN(id)) {
         return res.status(400).json({ message: "Invalid team member ID" });
@@ -364,6 +366,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!teamMember) {
         return res.status(404).json({ message: "Team member not found" });
       }
+      
+      console.log("Found team member:", teamMember);
       
       const schema = z.object({
         role: z.string().optional(),
@@ -379,6 +383,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       
       const updates = schema.parse(req.body);
+      console.log("Validated updates:", updates);
       
       // Update the team member
       const updatedTeamMember = await storage.updateTeamMember(id, {
@@ -393,13 +398,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         activeDeployment: updates.activeDeployment
       });
       
+      console.log("Team member updated:", updatedTeamMember);
+      
       // If access code is updated, update the user as well
       if (updates.accessCode && teamMember?.userId) {
+        console.log("Updating access code for user ID:", teamMember.userId);
         const user = await storage.getUser(teamMember.userId);
         if (user) {
-          await storage.updateUser(user.id, {
-            accessCode: updates.accessCode
-          });
+          console.log("Found user for access code update:", user.id);
+          try {
+            const updatedUser = await storage.updateUser(user.id, {
+              accessCode: updates.accessCode
+            });
+            console.log("User access code updated:", updatedUser);
+          } catch (userUpdateError) {
+            console.error("Error updating user access code:", userUpdateError);
+            throw userUpdateError;
+          }
+        } else {
+          console.error("User not found for team member userId:", teamMember.userId);
         }
       }
       
@@ -418,10 +435,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json(updatedTeamMember);
     } catch (error) {
+      console.error("Error updating team member:", error);
       if (error instanceof z.ZodError) {
         return res.status(400).json({ message: error.errors[0].message });
       }
-      res.status(500).json({ message: "Failed to update team member" });
+      res.status(500).json({ message: "Failed to update team member", error: (error as Error).message });
     }
   });
   
@@ -1483,13 +1501,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
         rarity: "COMMON" // Default rarity
       });
       
-      // Get the ritual for logging
-      const ritual = await storage.getZkEngagementRitual(badge.ritualId);
+      // Get the ritual for logging if ritualId exists
+      let ritualName = 'Unknown';
+      if (badge.ritualId !== null && badge.ritualId !== undefined) {
+        const ritual = await storage.getZkEngagementRitual(badge.ritualId);
+        ritualName = ritual?.name || 'Unknown';
+      }
       
       // Add operation log
       await storage.addOperationLog({
         operatorId: req.user.id,
-        message: `Created new badge: ${badge.name} for ritual ${ritual?.name || 'Unknown'}`,
+        message: `Created new badge: ${badge.name} for ritual ${ritualName}`,
         isAlert: false
       });
       

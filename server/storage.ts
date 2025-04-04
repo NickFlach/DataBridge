@@ -28,6 +28,7 @@ export interface IStorage {
   getUserByUsername(username: string): Promise<User | undefined>;
   getUserByAccessCode(accessCode: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
+  updateUser(id: number, updates: Partial<InsertUser>): Promise<User | undefined>;
   
   // Team members operations
   getAllTeamMembers(): Promise<TeamMember[]>;
@@ -1236,6 +1237,14 @@ export class DrizzleStorage implements IStorage {
 
   async createUser(user: InsertUser): Promise<User> {
     const results = await db.insert(users).values(user).returning();
+    return results[0];
+  }
+
+  async updateUser(id: number, updates: Partial<InsertUser>): Promise<User | undefined> {
+    const results = await db.update(users)
+      .set(updates)
+      .where(eq(users.id, id))
+      .returning();
     return results[0];
   }
 
