@@ -1,13 +1,12 @@
-import OpenAI from 'openai';
+// Removed direct OpenAI import since we're using modelRouter
 import { storage } from './storage';
 import { TeamMember, DevelopmentPlan, FieldOperation, OperationLog, User } from '../shared/schema';
 import { Request, Response } from 'express';
 import { nigelAgent, AgentContext } from './agent';
 
-// Initialize OpenAI with API key from environment variables
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
+// We now use the modelRouter for OpenAI requests, which handles
+// initialization, error handling, and fallbacks for us
+import { modelRouter } from './agent/modelRouter';
 
 // Nigel's configuration
 const NIGEL_SYSTEM_PROMPT = `You are Nigel, an advanced AI agent integrated into the VANGUARD intelligence system.
@@ -165,23 +164,18 @@ export async function processNigelQuery(
             ? `[USER: ${user.username}, ROLE: ${teamMember.role}, CLEARANCE: ${teamMember.clearanceLevel || 'STANDARD'}]`
             : `[USER: ${user.username}, ROLE: ${user.role}]`;
           
-          // Try to call OpenAI API as fallback
-          console.log('Attempting to use OpenAI API as fallback');
-          const chatCompletion = await openai.chat.completions.create({
-            model: 'gpt-3.5-turbo-instruct',
-            messages: [
-              { role: 'system', content: NIGEL_SYSTEM_PROMPT },
-              { role: 'user', content: `${userContext}\n\n${contextData ? contextData + '\n\n' : ''}QUERY: ${query}` }
-            ],
-            temperature: 0.7,
-            max_tokens: 500,
-          });
+          // Use ModelRouter as fallback
+          console.log('Attempting to use ModelRouter as fallback');
+          const userMessage = `${userContext}\n\n${contextData ? contextData + '\n\n' : ''}QUERY: ${query}`;
           
-          response = chatCompletion.choices[0]?.message?.content || 'Unable to process your request at this time.';
-          console.log('OpenAI fallback response received successfully');
+          response = await modelRouter.processQuery(
+            userMessage, 
+            NIGEL_SYSTEM_PROMPT
+          );
+          console.log('ModelRouter fallback response received successfully');
           
         } catch (apiError) {
-          console.error('OpenAI API error, using hardcoded fallback:', apiError);
+          console.error('ModelRouter error, using hardcoded fallback:', apiError);
           // Use hardcoded fallback responses as last resort
           response = generateFallbackResponse(query, user, teamMember, context);
           console.log('Using hardcoded fallback response');

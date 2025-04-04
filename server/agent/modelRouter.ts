@@ -29,14 +29,14 @@ export class ModelRouter {
       'query': [
         {
           provider: 'openai',
-          model: 'gpt-3.5-turbo',
+          model: 'gpt-3.5-turbo-0125', // Updated to latest available model
           temperature: 0.7,
           maxTokens: 500,
           priority: 1
         },
         {
           provider: 'openai',
-          model: 'gpt-3.5-turbo-instruct',
+          model: 'gpt-3.5-turbo', // Fallback to base model
           temperature: 0.7,
           maxTokens: 500,
           priority: 2
@@ -54,17 +54,24 @@ export class ModelRouter {
       'insight': [
         {
           provider: 'openai',
-          model: 'gpt-3.5-turbo',
+          model: 'gpt-3.5-turbo-0125', // Updated to latest available model
           temperature: 0.3,
           maxTokens: 200,
           priority: 1
+        },
+        {
+          provider: 'openai',
+          model: 'gpt-3.5-turbo', // Fallback to base model
+          temperature: 0.3,
+          maxTokens: 200,
+          priority: 2
         },
         {
           provider: 'local',
           model: 'fallback',
           temperature: 0.2,
           maxTokens: 150,
-          priority: 2
+          priority: 3
         }
       ],
       
@@ -72,26 +79,41 @@ export class ModelRouter {
       'summarize': [
         {
           provider: 'openai',
-          model: 'gpt-3.5-turbo',
+          model: 'gpt-3.5-turbo-0125', // Updated to latest available model
           temperature: 0.2,
           maxTokens: 150,
           priority: 1
+        },
+        {
+          provider: 'openai',
+          model: 'gpt-3.5-turbo', // Fallback to base model
+          temperature: 0.2,
+          maxTokens: 150,
+          priority: 2
         },
         {
           provider: 'local',
           model: 'fallback',
           temperature: 0.1,
           maxTokens: 100,
-          priority: 2
+          priority: 3
         }
       ]
     };
     
     // Initialize OpenAI
     if (process.env.OPENAI_API_KEY) {
-      this.openai = new OpenAI({
-        apiKey: process.env.OPENAI_API_KEY
-      });
+      console.log("OpenAI API key found in environment, initializing OpenAI client");
+      try {
+        this.openai = new OpenAI({
+          apiKey: process.env.OPENAI_API_KEY
+        });
+        console.log("OpenAI client initialized successfully");
+      } catch (error) {
+        console.error("Error initializing OpenAI client:", error);
+      }
+    } else {
+      console.warn("No OpenAI API key found in environment, running in local mode only");
     }
   }
   
@@ -199,6 +221,7 @@ export class ModelRouter {
     additionalContext?: string
   ): Promise<string> {
     if (!this.openai) {
+      console.error('OpenAI client not initialized. Falling back to local response.');
       throw new Error('OpenAI API not initialized');
     }
     
@@ -206,17 +229,43 @@ export class ModelRouter {
       ? `${additionalContext}\n\n${query}`
       : query;
     
-    const response = await this.openai.chat.completions.create({
-      model: modelConfig.model,
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userContent }
-      ],
-      temperature: modelConfig.temperature,
-      max_tokens: modelConfig.maxTokens,
-    });
+    console.log(`Calling OpenAI API with model: ${modelConfig.model}`);
     
-    return response.choices[0]?.message?.content || 'No response generated.';
+    try {
+      const response = await this.openai.chat.completions.create({
+        model: modelConfig.model,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userContent }
+        ],
+        temperature: modelConfig.temperature,
+        max_tokens: modelConfig.maxTokens,
+      });
+      
+      console.log(`OpenAI API response successful`);
+      return response.choices[0]?.message?.content || 'No response generated.';
+    } catch (error: any) {
+      console.error(`OpenAI API error:`, error);
+      
+      // Check if it's an API key issue
+      if (error.message && (
+          error.message.includes('API key') || 
+          error.message.includes('authentication') || 
+          error.message.includes('401') ||
+          error.message.includes('403'))) {
+        console.error('Authentication error with OpenAI API. Please check your API key.');
+      }
+      
+      // Check if it's a model availability issue
+      if (error.message && (
+          error.message.includes('model') || 
+          error.message.includes('not found') ||
+          error.message.includes('404'))) {
+        console.error(`Model ${modelConfig.model} not available. Consider trying a different model.`);
+      }
+      
+      throw error;
+    }
   }
   
   /**
