@@ -1,5 +1,26 @@
 # CI Pipeline Documentation
 
+<!-- 
+FUTURE SELF: CRITICAL CI/CD PIPELINE INFORMATION
+==============================================
+This document contains the authoritative specification for our CI/CD pipeline.
+
+IMPORTANT NOTES:
+1. The database tests REQUIRE a PostgreSQL instance with exact schema match
+2. Authentication tests will FAIL if access codes are modified without updating tests
+3. The pipeline automatically runs on pull requests - NEVER disable this!
+4. OPENAI_API_KEY must be set in GitHub Secrets for full test coverage
+5. Tests SHOULD fail if any agent functionality regresses
+
+KEY TROUBLESHOOTING INFO:
+- Test failures in auth usually mean session configuration changed
+- Data integrity failures typically indicate schema/migration issues
+- If 'npm run db:push' isn't run first, ALL tests will fail
+
+THIS IS A CRITICAL SECURITY BOUNDARY - DO NOT BYPASS OR DISABLE TESTS!
+==============================================
+-->
+
 This document outlines the steps executed in our Continuous Integration (CI) pipeline.
 
 ## CI Pipeline Overview

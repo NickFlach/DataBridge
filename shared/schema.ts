@@ -89,7 +89,11 @@ export const developmentPlans = pgTable("development_plans", {
   skillCategory: text("skill_category").notNull(),
   priority: text("priority").notNull().default("MEDIUM"),
   feedback: text("feedback"),
-  completionPercentage: integer("completion_percentage").notNull().default(0)
+  completionPercentage: integer("completion_percentage").notNull().default(0),
+  // Zero-Knowledge Engagement Verification fields
+  proofId: integer("proof_id").references(() => zkProofSubmissions.id),
+  engagementHash: text("engagement_hash"), // Stores hash of engagement proof
+  verificationStatus: text("verification_status") // Status of verification (PENDING, VERIFIED, REJECTED)
 });
 
 export const insertDevelopmentPlanSchema = createInsertSchema(developmentPlans).pick({
@@ -102,7 +106,10 @@ export const insertDevelopmentPlanSchema = createInsertSchema(developmentPlans).
   skillCategory: true,
   priority: true,
   feedback: true,
-  completionPercentage: true
+  completionPercentage: true,
+  proofId: true,
+  engagementHash: true,
+  verificationStatus: true
 });
 
 // Field Operations table for tracking agent deployments
@@ -116,7 +123,11 @@ export const fieldOperations = pgTable("field_operations", {
   endDate: timestamp("end_date"),
   status: text("status").notNull().default("ACTIVE"),
   securityLevel: text("security_level").notNull().default("LEVEL_3"),
-  notes: text("notes")
+  notes: text("notes"),
+  // Zero-Knowledge Engagement Verification fields
+  proofId: integer("proof_id").references(() => zkProofSubmissions.id),
+  engagementHash: text("engagement_hash"), // Stores hash of engagement proof
+  verificationStatus: text("verification_status") // Status of verification (PENDING, VERIFIED, REJECTED)
 });
 
 export const insertFieldOperationSchema = createInsertSchema(fieldOperations).pick({
@@ -128,7 +139,10 @@ export const insertFieldOperationSchema = createInsertSchema(fieldOperations).pi
   endDate: true,
   status: true,
   securityLevel: true,
-  notes: true
+  notes: true,
+  proofId: true,
+  engagementHash: true,
+  verificationStatus: true
 });
 
 // Messages table

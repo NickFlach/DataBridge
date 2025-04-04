@@ -5,6 +5,31 @@ import MemoryStore from 'memorystore';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import { storage } from '../storage';
 
+/**
+ * FUTURE SELF NOTICE:
+ * 
+ * Authentication Test Suite Details
+ * ================================
+ * These tests verify the core authentication system with critical security paths:
+ * 
+ * 1. Login verification with access code (military-grade auth model)
+ * 2. Session persistence and validation
+ * 3. Auth state checking for protected endpoints
+ * 
+ * SECURITY REQUIREMENTS:
+ * - Access codes MUST be unique across the system
+ * - Session cookies MUST be HttpOnly and ideally Secure=true in production
+ * - No authentication bypasses should EVER be permitted, even in testing
+ * 
+ * MODIFICATION GUIDELINES:
+ * If enhancing the auth system, ensure tests match the exact behavior and edge cases.
+ * Authentication is a CRITICAL security boundary - all tests must pass 100%.
+ * 
+ * WARNING: The current auth system uses access codes rather than passwords
+ * to mimic military-style authentication protocols. If moving to a 
+ * conventional password+2FA system, these tests will need significant updates.
+ */
+
 // Extend express-session types
 declare module 'express-session' {
   interface SessionData {

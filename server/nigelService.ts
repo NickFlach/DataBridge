@@ -1,10 +1,36 @@
-// Removed direct OpenAI import since we're using modelRouter
+/**
+ * =========================================================================
+ * NIGEL AGENT SERVICE - CRITICAL INFRASTRUCTURE
+ * =========================================================================
+ * 
+ * FUTURE SELF: This is the core of our Agent system. Handle with extreme care.
+ * 
+ * Nigel is not just an AI assistant - it's a fully autonomous agent with: 
+ * 1. Access to system state, user data, and operational security features
+ * 2. Ability to execute commands directly via the Mission Control Protocol
+ * 3. Multi-context operation modes (Operations, Career, Technical)
+ * 
+ * SECURITY BOUNDARIES:
+ * - OPENAI_API_KEY is REQUIRED - there is NO valid fallback for production
+ * - Access to Nigel is strictly role-based with Administrator having full access
+ * - All agent actions are logged, audited and ZK-verifiable
+ * 
+ * ARCHITECTURE NOTES:
+ * - We use the modelRouter abstraction for extensibility and fallback handling
+ * - Responses are cached for 30 minutes to reduce API costs and latency
+ * - Context detection is automatic, but can be guided by UI preferences
+ * 
+ * WARNING: DO NOT modify the NIGEL_SYSTEM_PROMPT without security review
+ * Subtle changes can drastically alter agent behavior and security posture
+ * =========================================================================
+ */
+
 import { storage } from './storage';
 import { TeamMember, DevelopmentPlan, FieldOperation, OperationLog, User } from '../shared/schema';
 import { Request, Response } from 'express';
 import { nigelAgent, AgentContext } from './agent';
 
-// We now use the modelRouter for OpenAI requests, which handles
+// We use the modelRouter for OpenAI requests, which handles
 // initialization, error handling, and fallbacks for us
 import { modelRouter } from './agent/modelRouter';
 

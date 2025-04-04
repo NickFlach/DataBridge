@@ -1199,6 +1199,97 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Engagement verification endpoint
+  app.post('/api/zk/verify-engagement', authenticate, async (req: Request, res: Response) => {
+    try {
+      if (!req.user) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+      
+      // Import the ZK engagement service
+      const { completeEngagementVerification } = await import('./zkEngagementService');
+      
+      const schema = z.object({
+        identityId: z.number().or(z.string().transform(val => parseInt(val))),
+        ritualId: z.number().or(z.string().transform(val => parseInt(val))),
+        targetType: z.enum(['operation', 'development']),
+        targetId: z.number().or(z.string().transform(val => parseInt(val))),
+        challengeResponse: z.string().optional()
+      });
+      
+      const { 
+        identityId, 
+        ritualId, 
+        targetType,
+        targetId,
+        challengeResponse
+      } = schema.parse(req.body);
+      
+      // Get the identity to verify it belongs to the user
+      const identity = await storage.getZkIdentity(identityId);
+      if (!identity || identity.userId !== req.user.id) {
+        return res.status(403).json({ message: "You don't have permission to use this identity" });
+      }
+      
+      // Get the ritual to verify it exists
+      const ritual = await storage.getZkEngagementRitual(ritualId);
+      if (!ritual) {
+        return res.status(404).json({ message: "Engagement ritual not found" });
+      }
+      
+      // Get the target entity (field operation or development plan)
+      let targetEntity;
+      if (targetType === 'operation') {
+        targetEntity = await storage.getFieldOperation(targetId);
+      } else {
+        targetEntity = await storage.getDevelopmentPlan(targetId);
+      }
+      
+      if (!targetEntity) {
+        return res.status(404).json({ 
+          message: targetType === 'operation' 
+            ? "Field operation not found" 
+            : "Development plan not found" 
+        });
+      }
+      
+      // Verify target entity belongs to user's team
+      const userTeamMember = await storage.getTeamMemberByUserId(req.user.id);
+      if (!userTeamMember) {
+        return res.status(403).json({ message: "You must be part of a team" });
+      }
+      
+      if (targetEntity.teamMemberId !== userTeamMember.id) {
+        return res.status(403).json({ 
+          message: "You can only verify engagement for your own activities" 
+        });
+      }
+      
+      // Perform the full engagement verification flow
+      const proofId = await completeEngagementVerification(
+        identityId,
+        ritualId,
+        targetType,
+        targetId,
+        challengeResponse
+      );
+      
+      if (!proofId) {
+        return res.status(500).json({ message: "Failed to verify engagement" });
+      }
+      
+      // Return the proof ID
+      res.json({
+        success: true,
+        proofId,
+        message: "Engagement verification successful"
+      });
+    } catch (error) {
+      console.error("Error verifying engagement:", error);
+      res.status(500).json({ message: "Failed to verify engagement" });
+    }
+  });
+  
   // Proof submission management
   app.post('/api/zk/proofs', authenticate, async (req: Request, res: Response) => {
     try {

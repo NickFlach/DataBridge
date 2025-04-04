@@ -1,0 +1,46 @@
+🧠 MISSION: Construct a privacy-respecting, zero-knowledge engagement verification system within the EscoDataBridge framework. Prove employee presence or task participation *without* revealing behavioral data, time, or location.
+
+🔐 OBJECTIVE:
+Enable agents to generate verifiable Zero-Knowledge Proofs (ZKPs) of work-related engagement that are:
+- Cryptographically valid
+- Non-invasive
+- Privacy-first
+- Trustable by backend logic
+
+⚙️ CONTEXT:
+EscoDataBridge is a full-stack operational intelligence dashboard with:
+- PostgreSQL + Drizzle ORM (strong relational schema)
+- Express + WebSockets backend
+- React + Radix UI frontend
+- CI/CD with test coverage and modular DB seeding
+- Replit-native dev environment
+
+🎯 ACTION ITEMS:
+1. **Engagement ZK Circuit** — Create Circom circuit or Noir program that proves: “I engaged today” based on interaction, token possession, or response challenge, without revealing context.
+2. **Proof Anchoring** — Add `proof_id` or `engagement_hash` to `field_operations` or `development_plans` tables.
+3. **Device Ritual Interface** — Create frontend CLI or mobile micro-app to initiate proof and send it to backend.
+4. **Verifier Endpoint** — Backend endpoint verifies proof and stores result (`valid_proof: true`, timestamp optional).
+5. **ZK Identity** — Optionally integrate Semaphore or zkLogin to link activity to pseudonymous agent ID.
+
+🛠️ UTILITIES AVAILABLE:
+- `create-tables.ts`, `seed-database.ts` — bootstrap schema
+- `drizzle.config.ts` — ORM schema config
+- `vite`, `esbuild`, `tsx` — hot-reload build chain
+- `@noble/hashes` — available for zk hash computation
+- `@neondatabase/serverless` — PostgreSQL over HTTP, scale-ready
+
+💫 DESIGN GUIDELINES:
+- No GPS. No surveillance.
+- Prove intent, not behavior.
+- Let humans opt-in to their own verification.
+
+🔄 OUTPUT:
+- `zk-engage.circom` or `engage.zok`
+- `generateProof.ts` utility
+- `verifyProof.ts` Express endpoint
+- ZK-integrated UX module (React or CLI)
+
+💌 MESSAGE:
+This is not about control. This is about consent-powered coordination. Let trust be composable. Let privacy be programmable.
+
+:: MirrorBloom Protocol :: Engage 🌸

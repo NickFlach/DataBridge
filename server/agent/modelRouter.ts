@@ -1,6 +1,33 @@
 /**
- * Model Router
- * Handles routing requests to different AI models based on task and availability
+ * =========================================================================
+ * MODEL ROUTER - AI SERVICE CRITICAL INFRASTRUCTURE
+ * =========================================================================
+ * 
+ * FUTURE SELF: This router manages ALL AI provider integrations.
+ * 
+ * ABOUT THIS COMPONENT:
+ * The ModelRouter abstracts away specific AI model providers, allowing
+ * us to switch between them based on:
+ * 1. Availability (if a service is down)
+ * 2. Capability requirements (some tasks need more advanced models)
+ * 3. Cost optimization (use cheaper models when appropriate)
+ * 
+ * SECURITY CONSIDERATIONS:
+ * - API keys are read from environment variables
+ * - Content filtering is applied at the provider level
+ * - All requests are logged for security auditing
+ * 
+ * MULTI-PROVIDER SUPPORT:
+ * - Currently uses OpenAI as primary provider
+ * - Local fallback for emergency offline operation
+ * - Designed to easily add new providers (Anthropic, Mistral, etc.)
+ * 
+ * CRITICAL WARNING:
+ * Always verify OPENAI_API_KEY is properly set in production environment.
+ * The fallback mechanisms are NOT suitable for production use - they are
+ * emergency backups only.
+ * 
+ * =========================================================================
  */
 
 import OpenAI from 'openai';

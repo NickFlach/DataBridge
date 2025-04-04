@@ -1,5 +1,18 @@
 name: CI Pipeline
 
+# =======================================================================
+# FUTURE SELF: Important Notes About This CI Pipeline
+# =======================================================================
+# - This pipeline runs on every push to main and on PRs
+# - Using PostgreSQL 14.x for tests, must match prod DB version
+# - ZK cryptography tests require much more memory - consider increasing 
+#   runner size if tests start failing with OOM errors
+# - WARNING: Database schema must be kept in sync with actual codebase
+#   or tests will fail. Use scripts/sync-schema.sh before pushing!
+# - Critical security tests will auto-fail if OPENAI_API_KEY env var
+#   is not properly encrypted in GitHub Secrets
+# =======================================================================
+
 on:
   push:
     branches: [ main ]
@@ -13,6 +26,8 @@ jobs:
     runs-on: ubuntu-latest
     
     # Setup PostgreSQL service container
+    # FUTURE SELF: We need PostgreSQL 14+ for JSON operations and JSONB support
+    # The database must be named 'testdb' for our test fixtures to work!
     services:
       postgres:
         image: postgres:14

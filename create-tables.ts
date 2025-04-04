@@ -43,7 +43,10 @@ async function createTables() {
         status TEXT NOT NULL,
         completion_percentage INTEGER NOT NULL,
         start_date TIMESTAMP NOT NULL,
-        target_date TIMESTAMP NOT NULL
+        target_date TIMESTAMP NOT NULL,
+        proof_id INTEGER REFERENCES zk_proof_submissions(id),
+        engagement_hash TEXT, -- Stores hash of engagement proof
+        verification_status TEXT -- Status of verification (PENDING, VERIFIED, REJECTED)
       );
       
       -- Field operations
@@ -57,7 +60,10 @@ async function createTables() {
         security_level TEXT NOT NULL,
         start_date TIMESTAMP NOT NULL,
         end_date TIMESTAMP,
-        notes TEXT
+        notes TEXT,
+        proof_id INTEGER REFERENCES zk_proof_submissions(id),
+        engagement_hash TEXT, -- Stores hash of engagement proof
+        verification_status TEXT -- Status of verification (PENDING, VERIFIED, REJECTED)
       );
       
       -- Objectives
@@ -127,12 +133,20 @@ async function createTables() {
         group_id INTEGER NOT NULL REFERENCES zk_agent_groups(id),
         name TEXT NOT NULL,
         description TEXT NOT NULL,
-        start_date TIMESTAMP NOT NULL,
+        verification_circuit TEXT NOT NULL, -- Type of ZK circuit to use
+        start_date TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         end_date TIMESTAMP,
-        verification_threshold INTEGER NOT NULL,
+        verification_threshold INTEGER NOT NULL DEFAULT 1,
+        challenge TEXT, -- Optional additional challenge data
+        require_location BOOLEAN NOT NULL DEFAULT FALSE,
+        require_time BOOLEAN NOT NULL DEFAULT TRUE,
+        privacy_level TEXT NOT NULL DEFAULT 'HIGH',
+        frequency TEXT NOT NULL DEFAULT 'DAILY',
         active BOOLEAN NOT NULL DEFAULT TRUE,
         metadata JSONB,
-        ritual_type TEXT NOT NULL
+        ritual_type TEXT NOT NULL DEFAULT 'ENGAGEMENT',
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
       );
       
       -- ZK Proof Submissions
