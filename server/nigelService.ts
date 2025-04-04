@@ -1,7 +1,8 @@
 import OpenAI from 'openai';
 import { storage } from './storage';
-import { TeamMember, DevelopmentPlan, FieldOperation, OperationLog } from '../shared/schema';
+import { TeamMember, DevelopmentPlan, FieldOperation, OperationLog, User } from '../shared/schema';
 import { Request, Response } from 'express';
+import { nigelAgent, AgentContext } from './agent';
 
 // Initialize OpenAI with API key from environment variables
 const openai = new OpenAI({
@@ -9,7 +10,7 @@ const openai = new OpenAI({
 });
 
 // Nigel's configuration
-const NIGEL_SYSTEM_PROMPT = `You are Nigel, an advanced AI assistant integrated into the VANGUARD intelligence system.
+const NIGEL_SYSTEM_PROMPT = `You are Nigel, an advanced AI agent integrated into the VANGUARD intelligence system.
 Your primary functions are:
 
 1. OPERATIONS MANAGEMENT: Provide strategic oversight for field operations, resource allocation, and mission prioritization.
@@ -102,14 +103,16 @@ function generateFallbackResponse(
 
 /**
  * Process a query through Nigel
+ * This function now uses the Agent Framework as the primary engine
+ * but falls back to legacy methods if needed
  */
 export async function processNigelQuery(
   query: string, 
   userId: number, 
-  context?: 'operations' | 'career' | 'technical'
+  context?: AgentContext
 ): Promise<string> {
   try {
-    // Check cache first
+    // Check cache first for efficiency
     const cachedResponse = responseCache.find(
       item => item.query === query && (Date.now() - item.timestamp) < CACHE_TTL
     );
@@ -118,58 +121,75 @@ export async function processNigelQuery(
       return cachedResponse.response;
     }
     
-    // Get user information
-    const user = await storage.getUser(userId);
-    if (!user) {
-      throw new Error('User not found');
-    }
-    
-    // Get team member information
-    const teamMember = await storage.getTeamMemberByUserId(userId);
-    
     let response: string;
     
     try {
-      // Build context based on the query type
-      let contextData = '';
+      // Try to use the Agent Framework first (new MCP architecture)
+      console.log(`Processing query through Nigel Agent Framework: "${query.substring(0, 50)}..."`)
+      response = await nigelAgent.processQuery(query, userId, context);
+      console.log('Agent response received successfully');
+    } catch (agentError) {
+      console.error('Agent framework error, using legacy method:', agentError);
       
-      if (context === 'operations') {
-        const operations = await storage.getFieldOperations();
-        const operationLogs = await storage.getOperationLogs();
-        contextData = `FIELD OPERATIONS DATA:\n${JSON.stringify(operations)}\n\nOPERATION LOGS:\n${JSON.stringify(operationLogs)}`;
-      } else if (context === 'career') {
-        if (teamMember) {
-          const developmentPlans = await storage.getDevelopmentPlans(teamMember.id);
-          contextData = `DEVELOPMENT PLANS:\n${JSON.stringify(developmentPlans)}`;
+      // Fall back to legacy method if agent framework fails
+      try {
+        // Get user information
+        const user = await storage.getUser(userId);
+        if (!user) {
+          throw new Error('User not found');
         }
-      } else if (context === 'technical') {
-        // For technical queries, we provide system status information
-        contextData = `SYSTEM STATUS: All systems operational\nCORE SERVICES: ONLINE\nSECURITY PROTOCOLS: ACTIVE`;
+        
+        // Get team member information
+        const teamMember = await storage.getTeamMemberByUserId(userId);
+        
+        try {
+          // Build context based on the query type
+          let contextData = '';
+          
+          if (context === 'operations') {
+            const operations = await storage.getFieldOperations();
+            const operationLogs = await storage.getOperationLogs();
+            contextData = `FIELD OPERATIONS DATA:\n${JSON.stringify(operations)}\n\nOPERATION LOGS:\n${JSON.stringify(operationLogs)}`;
+          } else if (context === 'career') {
+            if (teamMember) {
+              const developmentPlans = await storage.getDevelopmentPlans(teamMember.id);
+              contextData = `DEVELOPMENT PLANS:\n${JSON.stringify(developmentPlans)}`;
+            }
+          } else if (context === 'technical') {
+            // For technical queries, we provide system status information
+            contextData = `SYSTEM STATUS: All systems operational\nCORE SERVICES: ONLINE\nSECURITY PROTOCOLS: ACTIVE`;
+          }
+          
+          // Create the user-specific message
+          const userContext = teamMember 
+            ? `[USER: ${user.username}, ROLE: ${teamMember.role}, CLEARANCE: ${teamMember.clearanceLevel || 'STANDARD'}]`
+            : `[USER: ${user.username}, ROLE: ${user.role}]`;
+          
+          // Try to call OpenAI API as fallback
+          console.log('Attempting to use OpenAI API as fallback');
+          const chatCompletion = await openai.chat.completions.create({
+            model: 'gpt-3.5-turbo-instruct',
+            messages: [
+              { role: 'system', content: NIGEL_SYSTEM_PROMPT },
+              { role: 'user', content: `${userContext}\n\n${contextData ? contextData + '\n\n' : ''}QUERY: ${query}` }
+            ],
+            temperature: 0.7,
+            max_tokens: 500,
+          });
+          
+          response = chatCompletion.choices[0]?.message?.content || 'Unable to process your request at this time.';
+          console.log('OpenAI fallback response received successfully');
+          
+        } catch (apiError) {
+          console.error('OpenAI API error, using hardcoded fallback:', apiError);
+          // Use hardcoded fallback responses as last resort
+          response = generateFallbackResponse(query, user, teamMember, context);
+          console.log('Using hardcoded fallback response');
+        }
+      } catch (fallbackError) {
+        console.error('Complete fallback error:', fallbackError);
+        response = 'I am currently experiencing technical difficulties. Please try again shortly.';
       }
-      
-      // Create the user-specific message
-      const userContext = teamMember 
-        ? `[USER: ${user.username}, ROLE: ${teamMember.role}, CLEARANCE: ${teamMember.clearanceLevel || 'STANDARD'}]`
-        : `[USER: ${user.username}, ROLE: ${user.role}]`;
-      
-      // Try to call OpenAI API
-      const chatCompletion = await openai.chat.completions.create({
-        model: 'gpt-3.5-turbo-instruct', // Using instruct model which should be available on most tiers
-        messages: [
-          { role: 'system', content: NIGEL_SYSTEM_PROMPT },
-          { role: 'user', content: `${userContext}\n\n${contextData ? contextData + '\n\n' : ''}QUERY: ${query}` }
-        ],
-        temperature: 0.7,
-        max_tokens: 500,
-      });
-      
-      // Extract the response from OpenAI
-      response = chatCompletion.choices[0]?.message?.content || 'Unable to process your request at this time.';
-      
-    } catch (apiError) {
-      console.error('OpenAI API error, using fallback response:', apiError);
-      // Use fallback responses if OpenAI API is unavailable
-      response = generateFallbackResponse(query, user, teamMember, context);
     }
     
     // Cache the response
