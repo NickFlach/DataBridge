@@ -147,16 +147,14 @@ export default function EncryptedComms() {
   };
 
   return (
-    <Card className="w-full">
-      <CardHeader className="space-y-1 flex flex-row items-center justify-between">
-        <div>
-          <CardTitle className="text-2xl font-bold tracking-tight">Encrypted Communications</CardTitle>
-          <CardDescription>
-            Securely verify engagement without revealing sensitive information
-          </CardDescription>
+    <div className="bg-obsidian-light rounded-sm border border-obsidian-light overflow-hidden flex flex-col">
+      <div className="p-3 border-b border-obsidian flex items-center justify-between">
+        <div className="flex items-center space-x-2">
+          <VoynichGlyph symbol="⌘" color="phosphor" />
+          <h2 className="text-phosphor font-alien text-sm">ENCRYPTED COMMS</h2>
         </div>
-        <VoynichGlyph size="lg" />
-      </CardHeader>
+      </div>
+      <div className="p-3 flex-grow overflow-y-auto">
       
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <TabsList className="grid grid-cols-4 w-full">
@@ -351,6 +349,7 @@ export default function EncryptedComms() {
           )}
         </TabsContent>
       </Tabs>
-    </Card>
+      </div>
+    </div>
   );
 }

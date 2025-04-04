@@ -81,13 +81,24 @@ const MainInterface = () => {
       </header>
       
       {/* Main Dashboard */}
-      <div className="grid grid-cols-12 gap-3 p-3 h-[calc(100vh-64px)]">
-        <LiveOpsFeed />
-        <SystemVitalSigns />
-        <TeamStatusSync />
-        <MissionObjectives />
-        <EncryptedComms />
-        <SituationalMap />
+      <div className="grid grid-cols-12 gap-3 p-3 h-[calc(100vh-64px)] overflow-y-auto">
+        {/* Left Column */}
+        <div className="col-span-12 lg:col-span-3 grid grid-cols-1 gap-3 auto-rows-min">
+          <LiveOpsFeed />
+          <TeamStatusSync />
+        </div>
+        
+        {/* Middle Column */}
+        <div className="col-span-12 lg:col-span-6 grid grid-cols-1 gap-3 auto-rows-min">
+          <SystemVitalSigns />
+          <SituationalMap />
+          <EncryptedComms />
+        </div>
+        
+        {/* Right Column */}
+        <div className="col-span-12 lg:col-span-3 grid grid-cols-1 gap-3 auto-rows-min">
+          <MissionObjectives />
+        </div>
       </div>
 
       {/* Classified Mode Overlay */}

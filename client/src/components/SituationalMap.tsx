@@ -28,7 +28,7 @@ const SituationalMap = () => {
 
   return (
     <motion.div 
-      className="col-span-12 lg:col-span-6 bg-obsidian-light rounded-sm border border-obsidian-light overflow-hidden flex flex-col"
+      className="bg-obsidian-light rounded-sm border border-obsidian-light overflow-hidden flex flex-col"
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.5, delay: 0.5 }}
