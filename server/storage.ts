@@ -204,21 +204,18 @@ export class MemStorage implements IStorage {
   private initializeData() {
     // Create sample users
     const admin = this.createUserInternal({
-      username: "admin",
       password: "admin123",
       accessCode: "admin",
       role: "Administrator"
     });
     
     const analyst = this.createUserInternal({
-      username: "analyst",
       password: "analyst123",
       accessCode: "5678",
       role: "Analyst"
     });
     
     const operator = this.createUserInternal({
-      username: "operator",
       password: "operator123",
       accessCode: "9012",
       role: "Operator"
@@ -380,7 +377,6 @@ export class MemStorage implements IStorage {
     const role = insertUser.role === undefined ? null : insertUser.role;
     const user: User = { 
       id,
-      username: insertUser.username,
       password: insertUser.password,
       accessCode: insertUser.accessCode,
       role
@@ -479,10 +475,10 @@ export class MemStorage implements IStorage {
     return this.users.get(id);
   }
 
+  // This method is deprecated and will be removed as username is being phased out
   async getUserByUsername(username: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.username === username,
-    );
+    // Return undefined since username field no longer exists
+    return undefined;
   }
   
   async getUserByAccessCode(accessCode: string): Promise<User | undefined> {
@@ -1225,9 +1221,10 @@ export class DrizzleStorage implements IStorage {
     return results[0];
   }
 
+  // This method is deprecated and will be removed as username is being phased out
   async getUserByUsername(username: string): Promise<User | undefined> {
-    const results = await db.select().from(users).where(eq(users.username, username));
-    return results[0];
+    // Return undefined since username field no longer exists
+    return undefined;
   }
 
   async getUserByAccessCode(accessCode: string): Promise<User | undefined> {

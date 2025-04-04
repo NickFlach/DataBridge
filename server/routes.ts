@@ -66,7 +66,7 @@ const authenticate = async (req: Request, res: Response, next: NextFunction) => 
   }
   
   req.user = user;
-  console.log("Authentication successful for user:", user.username);
+  console.log("Authentication successful for user ID:", user.id);
   next();
 };
 
@@ -124,12 +124,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const teamMember = await storage.getTeamMemberByUserId(user.id);
       const codeName = teamMember ? teamMember.codeName : null;
       
-      console.log("User authenticated:", user.username, "with ID:", user.id, "and codename:", codeName);
+      console.log("User authenticated with ID:", user.id, "and codename:", codeName);
       
       // Return user info (excluding sensitive data) and include codename
       return res.json({
         id: user.id,
-        username: user.username,
         role: user.role,
         codeName: codeName
       });
@@ -184,14 +183,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const teamMember = await storage.getTeamMemberByUserId(user.id);
       const codeName = teamMember ? teamMember.codeName : null;
       
-      console.log("Auth check successful for user:", user.username, "with codename:", codeName);
+      console.log("Auth check successful for user ID:", user.id, "with codename:", codeName);
       
       // Return user info including codename
       return res.json({
         authenticated: true,
         user: {
           id: user.id,
-          username: user.username,
           role: user.role,
           codeName: codeName
         }
@@ -275,7 +273,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Define validation schema with more detailed error messages
       const schema = z.object({
-        username: z.string().min(3, "Username must be at least 3 characters"),
         accessCode: z.string().min(4, "Access code must be at least 4 characters"),
         role: z.string().min(1, "Role is required"),
         status: z.string().optional(),
@@ -299,14 +296,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const { 
-        username, accessCode, role, status, initials, color,
+        accessCode, role, status, initials, color,
         codeName, clearanceLevel, specialization, fieldExperience, activeDeployment 
       } = validData.data;
       
       // First create the user
       const newUser = await storage.createUser({
-        username,
-        password: username, // Set default password same as username
+        password: codeName, // Set default password to codeName
         accessCode,
         role
       });
@@ -330,7 +326,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Add operation log
       await storage.addOperationLog({
         operatorId: req.user.id,
-        message: `Added new team member: ${username}${codeName ? ` (${codeName})` : ''}`,
+        message: `Added new team member: ${codeName}`,
         isAlert: false
       });
       

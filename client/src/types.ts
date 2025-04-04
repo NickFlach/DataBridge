@@ -1,7 +1,6 @@
 // Define types for our frontend application
 export interface User {
   id: number;
-  username: string;
   role: string | null;
   codeName?: string | null;
   accessCode?: string;

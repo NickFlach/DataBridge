@@ -88,7 +88,6 @@ import {
 
 // Schema for adding a new team member
 const teamMemberSchema = z.object({
-  username: z.string().min(3, { message: "Username must be at least 3 characters" }),
   accessCode: z.string().min(4, { message: "Access code must be at least 4 characters" }),
   role: z.string().min(1, { message: "Role is required" }),
   initials: z.string().min(1, { message: "Initials are required" }).max(3, { message: "Initials cannot exceed 3 characters" }),
@@ -206,7 +205,7 @@ const TeamManagement = () => {
 
   // Mutation for assigning a mission
   const assignMissionMutation = useMutation({
-    mutationFn: (data: { title: string, description: string, assignedTo: string, priority: string }) => 
+    mutationFn: (data: { title: string, description: string, assignedToId: number, priority: string }) => 
       apiRequest('POST', '/api/objectives', data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/objectives'] });
@@ -240,7 +239,6 @@ const TeamManagement = () => {
   const addForm = useForm<TeamMemberFormValues>({
     resolver: zodResolver(teamMemberSchema),
     defaultValues: {
-      username: '',
       accessCode: '',
       role: 'Operator',
       initials: '',
@@ -258,7 +256,6 @@ const TeamManagement = () => {
   const editForm = useForm<TeamMemberFormValues>({
     resolver: zodResolver(teamMemberSchema.partial()),
     defaultValues: {
-      username: '',
       accessCode: '',
       role: '',
       initials: '',
@@ -320,7 +317,7 @@ const TeamManagement = () => {
       assignMissionMutation.mutate({
         title: data.title,
         description: data.description,
-        assignedTo: selectedMember.username,
+        assignedToId: selectedMember.id,
         priority: data.priority
       });
     }
@@ -330,7 +327,6 @@ const TeamManagement = () => {
   useEffect(() => {
     if (isAddDialogOpen) {
       addForm.reset({
-        username: '',
         accessCode: '',
         role: 'Operator',
         initials: '',
@@ -349,14 +345,13 @@ const TeamManagement = () => {
   useEffect(() => {
     if (isEditDialogOpen && selectedMember) {
       editForm.reset({
-        username: selectedMember.username,
         role: selectedMember.role,
         initials: selectedMember.initials,
         color: selectedMember.color,
         status: selectedMember.status,
-        codeName: selectedMember.codeName,
+        codeName: selectedMember.codeName || '',
         clearanceLevel: selectedMember.clearanceLevel,
-        specialization: selectedMember.specialization,
+        specialization: selectedMember.specialization || '',
         fieldExperience: selectedMember.fieldExperience,
         activeDeployment: selectedMember.activeDeployment
       });
@@ -446,7 +441,7 @@ const TeamManagement = () => {
         
         <div className="flex items-center space-x-2 font-mono text-xs">
           <div className="text-static-dark">
-            <span className="text-phosphor">USER:</span> <span className="text-amber">{user?.username}</span>
+            <span className="text-phosphor">USER:</span> <span className="text-amber">{user?.codeName || user?.accessCode}</span>
           </div>
           <Badge className="bg-phosphor text-[8px] ml-2">{user?.role}</Badge>
         </div>
@@ -493,25 +488,7 @@ const TeamManagement = () => {
                 
                 <Form {...addForm}>
                   <form onSubmit={addForm.handleSubmit(handleAddSubmit)} className="space-y-5">
-                    <div className="grid grid-cols-2 gap-4">
-                      <FormField
-                        control={addForm.control}
-                        name="username"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel className="text-static">Username</FormLabel>
-                            <FormControl>
-                              <Input 
-                                className="bg-obsidian-light border-phosphor/50 text-phosphor" 
-                                placeholder="Enter username" 
-                                {...field} 
-                              />
-                            </FormControl>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      
+                    <div className="grid grid-cols-1 gap-4">                   
                       <FormField
                         control={addForm.control}
                         name="accessCode"
@@ -788,7 +765,7 @@ const TeamManagement = () => {
                               <span className={`text-${member.color} text-sm font-mono`}>{member.initials}</span>
                             </div>
                             <div>
-                              <div className="text-sm font-mono text-static">{member.username}</div>
+                              <div className="text-sm font-mono text-static">{member.codeName || member.initials}</div>
                               <div className="flex items-center mt-1">
                                 <span className="text-xs font-mono text-static-dark mr-2">{member.role}</span>
                                 
@@ -924,7 +901,7 @@ const TeamManagement = () => {
                           </div>
                           
                           <h2 className="text-xl font-mono text-phosphor mt-4 flex items-center">
-                            {selectedMember.username}
+                            {selectedMember.codeName || selectedMember.initials}
                           </h2>
                           
                           <div className="text-sm mt-2">
@@ -1214,7 +1191,7 @@ const TeamManagement = () => {
                                     <span>Field Operation Report</span>
                                   </DialogTitle>
                                   <DialogDescription className="text-static">
-                                    Field intelligence report for Agent {selectedMember.codeName || selectedMember.username}
+                                    Field intelligence report for Agent {selectedMember.codeName || selectedMember.initials}
                                   </DialogDescription>
                                 </DialogHeader>
                                 
@@ -1295,7 +1272,7 @@ const TeamManagement = () => {
                                     <span>Agent Performance Review</span>
                                   </DialogTitle>
                                   <DialogDescription className="text-static-dark">
-                                    Quarterly assessment for Agent {selectedMember.codeName || selectedMember.username}
+                                    Quarterly assessment for Agent {selectedMember.codeName || selectedMember.initials}
                                   </DialogDescription>
                                 </DialogHeader>
                                 
@@ -1378,7 +1355,7 @@ const TeamManagement = () => {
                                   <div className="bg-obsidian-dark/80 p-3 rounded-sm border border-obsidian-light/20">
                                     <h4 className="text-sm text-static font-mono mb-2">REVIEWER COMMENTS</h4>
                                     <p className="text-static-dark text-xs">
-                                      Agent {selectedMember.codeName || selectedMember.username} continues to exceed expectations in mission execution and tactical assessments. Notable improvement in resource utilization this quarter. Recommend focused development in team leadership skills to maximize potential for command roles. Eligible for immediate security clearance review.
+                                      Agent {selectedMember.codeName || selectedMember.initials} continues to exceed expectations in mission execution and tactical assessments. Notable improvement in resource utilization this quarter. Recommend focused development in team leadership skills to maximize potential for command roles. Eligible for immediate security clearance review.
                                     </p>
                                   </div>
                                   
@@ -1406,7 +1383,7 @@ const TeamManagement = () => {
                                     <span>Security Clearance Audit</span>
                                   </DialogTitle>
                                   <DialogDescription className="text-static-dark">
-                                    Comprehensive security assessment for {selectedMember.username} ({selectedMember.codeName})
+                                    Comprehensive security assessment for {selectedMember.codeName || selectedMember.initials}
                                   </DialogDescription>
                                 </DialogHeader>
                                 
@@ -1541,7 +1518,7 @@ const TeamManagement = () => {
                                     <span>Individual Development Plan (IDP)</span>
                                   </DialogTitle>
                                   <DialogDescription className="text-static-dark">
-                                    Career progression and skill development plan for {selectedMember.username}
+                                    Career progression and skill development plan for {selectedMember.codeName || selectedMember.initials}
                                   </DialogDescription>
                                 </DialogHeader>
                                 
@@ -1552,7 +1529,7 @@ const TeamManagement = () => {
                                         <span className={`text-${selectedMember.color} text-xl font-mono`}>{selectedMember.initials}</span>
                                       </div>
                                       <div>
-                                        <h3 className="text-phosphor font-mono">{selectedMember.username}</h3>
+                                        <h3 className="text-phosphor font-mono">{selectedMember.codeName || selectedMember.initials}</h3>
                                         <div className="text-static-dark text-sm">{selectedMember.role} • {selectedMember.specialization}</div>
                                       </div>
                                     </div>
@@ -1857,9 +1834,9 @@ const TeamManagement = () => {
                           <div className="w-6 h-6 border-2 border-phosphor border-t-transparent rounded-full animate-spin"></div>
                         </div>
                       ) : (
-                        objectives.filter(obj => obj.assignedTo === selectedMember.username).length > 0 ? (
+                        objectives.filter(obj => obj.assignedToId === selectedMember.id).length > 0 ? (
                           objectives
-                            .filter(obj => obj.assignedTo === selectedMember.username)
+                            .filter(obj => obj.assignedToId === selectedMember.id)
                             .map(objective => (
                               <div 
                                 key={objective.id}
@@ -2056,7 +2033,7 @@ const TeamManagement = () => {
                             
                             <div className="flex items-start justify-end">
                               <div className="bg-phosphor/10 p-2 rounded-sm max-w-[80%]">
-                                <div className="text-xs text-static-dark mb-1">{selectedMember.username} - 4:35 PM</div>
+                                <div className="text-xs text-static-dark mb-1">{selectedMember.codeName || selectedMember.initials} - 4:35 PM</div>
                                 <p className="text-xs text-phosphor">Phase 1 complete. Proceeding to extraction point.</p>
                               </div>
                               <div className="w-8 h-8 rounded-full bg-obsidian-light flex items-center justify-center ml-2 mt-1">
