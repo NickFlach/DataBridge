@@ -1137,20 +1137,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
         name: z.string().min(1, "Ritual name is required"),
         description: z.string().min(1, "Description is required"),
         groupId: z.number().or(z.string().transform(val => parseInt(val))),
-        startDate: z.string().transform(date => new Date(date)),
-        endDate: z.string().optional().transform(date => date ? new Date(date) : null),
-        requiredProofCount: z.number().optional().default(1),
-        verificationInstruction: z.string().min(1, "Verification instructions are required"),
-        metadata: z.record(z.any()).optional()
+        verificationCircuit: z.string().min(1, "Verification circuit is required"), // Added required field for circuit
+        frequency: z.enum(["DAILY", "WEEKLY", "MONTHLY", "ONCE"]).optional().default("DAILY"),
+        challenge: z.string().min(1, "Challenge is required"),
+        requireLocation: z.boolean().optional().default(false),
+        requireTime: z.boolean().optional().default(true),
+        privacyLevel: z.enum(["HIGH", "MEDIUM", "LOW"]).optional().default("HIGH"),
+        // Store these fields in metadata
+        metadata: z.object({
+          startDate: z.string().optional(),
+          endDate: z.string().optional(),
+          requiredProofCount: z.number().optional().default(1),
+          verificationInstruction: z.string().optional()
+        }).optional().default({})
       });
       
       const validData = schema.parse(req.body);
       
-      // Create the engagement ritual
+      // Create the engagement ritual with the schema that matches our database
       const ritual = await zkService.createEngagementRitual({
-        ...validData,
-        status: "ACTIVE",
-        creatorId: req.user.id
+        name: validData.name,
+        description: validData.description,
+        verificationCircuit: validData.verificationCircuit,
+        groupId: validData.groupId,
+        frequency: validData.frequency,
+        challenge: validData.challenge,
+        requireLocation: validData.requireLocation,
+        requireTime: validData.requireTime,
+        privacyLevel: validData.privacyLevel
       });
       
       // Get the associated group
@@ -1340,7 +1354,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         id: proof.id,
         ritualId: proof.ritualId,
         verified: proof.verified,
-        createdAt: proof.createdAt,
+        timestamp: proof.timestamp,
         message: "Proof submitted successfully"
       });
     } catch (error) {
@@ -1401,10 +1415,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const validData = schema.parse(req.body);
       
-      // Create the badge
+      // Create the badge with only the fields from our schema
       const badge = await zkService.createBadge({
-        ...validData,
-        creatorId: req.user.id
+        name: validData.name,
+        description: validData.description,
+        imageUrl: validData.imageUrl || "", // Use empty string instead of null
+        ritualId: validData.ritualId || 0, // Use 0 as a fallback to prevent null
+        requiredProofs: validData.requiredProofs,
+        metadata: validData.metadata || {}, // Use empty object as fallback
+        rarity: "COMMON" // Default rarity
       });
       
       // Get the ritual for logging

@@ -217,9 +217,15 @@ export default function useEncryptedComms() {
       return;
     }
     
-    if (!socket || typeof socket.emit !== 'function') {
-      console.error('WebSocket not initialized or missing emit method');
-      throw new Error('Secure messaging connection unavailable');
+    // Check socket more gracefully
+    if (!socket) {
+      console.debug('WebSocket not initialized yet');
+      throw new Error('Secure messaging connection unavailable - please try again');
+    }
+    
+    if (typeof socket.emit !== 'function') {
+      console.debug('WebSocket missing emit method');
+      throw new Error('Secure messaging protocol incompatible - please reload');
     }
     
     try {
@@ -272,8 +278,15 @@ export default function useEncryptedComms() {
     
   // WebSocket event listener for new encrypted messages
   useEffect(() => {
-    if (!socket || typeof socket.on !== 'function') {
-      console.warn('WebSocket not available or missing on/off methods');
+    // Don't show the console warning when socket is null during initial render
+    // Only log if socket exists but is missing expected methods
+    if (socket && (typeof socket.on !== 'function' || typeof socket.off !== 'function')) {
+      console.debug('WebSocket instance missing required on/off methods');
+      return;
+    }
+    
+    // If socket is null, just return without any warning
+    if (!socket) {
       return;
     }
     
