@@ -345,6 +345,7 @@ const TeamManagement = () => {
   useEffect(() => {
     if (isEditDialogOpen && selectedMember) {
       editForm.reset({
+        accessCode: selectedMember.accessCode || '',
         role: selectedMember.role,
         initials: selectedMember.initials,
         color: selectedMember.color,
@@ -2053,7 +2054,7 @@ const TeamManagement = () => {
                             
                             <div className="flex items-start justify-end">
                               <div className="bg-phosphor/10 p-2 rounded-sm max-w-[80%]">
-                                <div className="text-xs text-static-dark mb-1">{selectedMember.username} - 4:45 PM</div>
+                                <div className="text-xs text-static-dark mb-1">{selectedMember.codeName || selectedMember.initials} - 4:45 PM</div>
                                 <p className="text-xs text-phosphor">Package secured. Moving to rendezvous point Delta.</p>
                               </div>
                               <div className="w-8 h-8 rounded-full bg-obsidian-light flex items-center justify-center ml-2 mt-1">
@@ -2073,7 +2074,7 @@ const TeamManagement = () => {
                             
                             <div className="flex items-start justify-end">
                               <div className="bg-amber/10 p-2 rounded-sm max-w-[80%]">
-                                <div className="text-xs text-static-dark mb-1">{selectedMember.username} - 4:50 PM</div>
+                                <div className="text-xs text-static-dark mb-1">{selectedMember.codeName || selectedMember.initials} - 4:50 PM</div>
                                 <p className="text-xs text-amber">Understood. Changing route to Echo. Detecting hostile activity in vicinity.</p>
                               </div>
                               <div className="w-8 h-8 rounded-full bg-obsidian-light flex items-center justify-center ml-2 mt-1">
@@ -2093,7 +2094,7 @@ const TeamManagement = () => {
                             
                             <div className="flex items-start justify-end">
                               <div className="bg-danger/10 p-2 rounded-sm max-w-[80%]">
-                                <div className="text-xs text-static-dark mb-1">{selectedMember.username} - 5:01 PM</div>
+                                <div className="text-xs text-static-dark mb-1">{selectedMember.codeName || selectedMember.initials} - 5:01 PM</div>
                                 <p className="text-xs text-danger">Contact made with support team. Proceeding to extraction. Mission success.</p>
                               </div>
                               <div className="w-8 h-8 rounded-full bg-obsidian-light flex items-center justify-center ml-2 mt-1">
@@ -2162,14 +2163,14 @@ const TeamManagement = () => {
                 <div className="grid grid-cols-2 gap-4">
                   <FormField
                     control={editForm.control}
-                    name="username"
+                    name="accessCode"
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel className="text-static">Username</FormLabel>
+                        <FormLabel className="text-static">Access Code</FormLabel>
                         <FormControl>
                           <Input 
                             className="bg-obsidian-light border-phosphor/50 text-phosphor" 
-                            placeholder="Enter username" 
+                            placeholder="Enter access code" 
                             {...field} 
                           />
                         </FormControl>
@@ -2410,7 +2411,7 @@ const TeamManagement = () => {
               <AlertTriangle className="h-5 w-5 mr-2" /> Remove Agent From System
             </AlertDialogTitle>
             <AlertDialogDescription className="text-static">
-              This action will permanently remove {selectedMember?.username} from the system. This action cannot be undone.
+              This action will permanently remove {selectedMember?.codeName || selectedMember?.initials} from the system. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2 sm:gap-0">
@@ -2438,7 +2439,7 @@ const TeamManagement = () => {
               <span>Assign New Mission</span>
             </DialogTitle>
             <DialogDescription className="text-static">
-              Create a new mission assignment for {selectedMember?.username}
+              Create a new mission assignment for {selectedMember?.codeName || selectedMember?.initials}
             </DialogDescription>
           </DialogHeader>
           
