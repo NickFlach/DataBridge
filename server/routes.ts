@@ -120,13 +120,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // @ts-ignore - We know session exists and we're setting userId
       req.session.userId = user.id;
       
-      console.log("User authenticated:", user.username, "with ID:", user.id);
+      // Find team member associated with this user to get codename
+      const teamMember = await storage.getTeamMemberByUserId(user.id);
+      const codeName = teamMember ? teamMember.codeName : null;
       
-      // Return user info (excluding sensitive data)
+      console.log("User authenticated:", user.username, "with ID:", user.id, "and codename:", codeName);
+      
+      // Return user info (excluding sensitive data) and include codename
       return res.json({
         id: user.id,
         username: user.username,
-        role: user.role
+        role: user.role,
+        codeName: codeName
       });
     } catch (error) {
       if (error instanceof z.ZodError) {
@@ -175,15 +180,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
       
-      console.log("Auth check successful for user:", user.username);
+      // Find team member to get codename
+      const teamMember = await storage.getTeamMemberByUserId(user.id);
+      const codeName = teamMember ? teamMember.codeName : null;
       
-      // Return user info
+      console.log("Auth check successful for user:", user.username, "with codename:", codeName);
+      
+      // Return user info including codename
       return res.json({
         authenticated: true,
         user: {
           id: user.id,
           username: user.username,
-          role: user.role
+          role: user.role,
+          codeName: codeName
         }
       });
     } catch (error) {
@@ -195,6 +205,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Users API for access code management (admin only)
+  app.get('/api/users', authenticate, async (req: Request, res: Response) => {
+    try {
+      if (!req.user || req.user.role !== "Administrator") {
+        return res.status(403).json({ message: "Operation not permitted" });
+      }
+      
+      const users = await storage.getAllUsers();
+      
+      // Mask access codes for security in the response
+      const sanitizedUsers = users.map(user => ({
+        ...user,
+        password: undefined, // Don't send passwords at all
+        accessCode: "******" // Mask actual access codes
+      }));
+      
+      res.json(sanitizedUsers);
+    } catch (error) {
+      res.status(500).json({ message: "Failed to fetch users" });
+    }
+  });
+
   // System metrics API
   app.get('/api/metrics', authenticate, async (req, res) => {
     try {

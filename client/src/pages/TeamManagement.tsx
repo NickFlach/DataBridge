@@ -12,6 +12,7 @@ import * as z from "zod";
 import { useToast } from "@/hooks/use-toast";
 import VoynichGlyph from "@/components/VoynichGlyph";
 import { Link, useLocation } from "wouter";
+import AccessCodeManager from "@/components/AccessCodeManager";
 
 // UI Components
 import {
@@ -470,7 +471,9 @@ const TeamManagement = () => {
             <h2 className="text-phosphor font-alien text-2xl">MISSION CONTROL CENTER</h2>
           </div>
           
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center space-x-3">
+            {user?.role === "Administrator" && <AccessCodeManager />}
+            
             <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
               <DialogTrigger asChild>
                 <Button variant="outline" className="border-phosphor text-phosphor hover:bg-phosphor hover:bg-opacity-10">
