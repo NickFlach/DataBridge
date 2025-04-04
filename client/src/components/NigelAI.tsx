@@ -8,13 +8,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+// Removed Select components as we no longer need context selection
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -37,11 +31,12 @@ const NigelAI: React.FC = () => {
   const [isOpen, setIsOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [isLoading, setIsLoading] = useState(false);
-  const [context, setContext] = useState<NigelContextType>('operations');
+  // Track client-side detected context for UI highlighting
+  const [detectedContext, setDetectedContext] = useState<NigelContextType>('operations');
   const [conversation, setConversation] = useState<NigelMessage[]>([
     {
       role: 'assistant',
-      content: 'I am Nigel, your operational AI assistant. How may I assist you today?',
+      content: 'I am Nigel, your AI agent with automatic context detection. How may I assist you today?',
       timestamp: new Date(),
     },
   ]);
@@ -49,6 +44,60 @@ const NigelAI: React.FC = () => {
   const { user } = useAuth();
   const { toast } = useToast();
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  
+  // Simple client-side context detection for UI indicators
+  useEffect(() => {
+    if (!query.trim()) return;
+    
+    const lowerQuery = query.toLowerCase();
+    
+    // Operations keywords
+    const operationsKeywords = [
+      'mission', 'operation', 'field', 'deploy', 'status', 'intelligence',
+      'security', 'clearance', 'threat', 'briefing', 'objective', 'situation',
+      'report', 'assignment', 'team status', 'classified'
+    ];
+    
+    // Career keywords
+    const careerKeywords = [
+      'career', 'development', 'promotion', 'skill', 'training', 'certification',
+      'advancement', 'evaluation', 'performance', 'growth', 'mentor', 'learn',
+      'improvement', 'feedback', 'assessment', 'career path'
+    ];
+    
+    // Technical keywords
+    const technicalKeywords = [
+      'system', 'technical', 'network', 'error', 'configuration', 'protocol',
+      'software', 'hardware', 'update', 'maintenance', 'security protocol',
+      'encryption', 'decrypt', 'fix', 'repair', 'not working'
+    ];
+    
+    // Count matches for each category
+    let operationsScore = 0;
+    let careerScore = 0;
+    let technicalScore = 0;
+    
+    operationsKeywords.forEach(keyword => {
+      if (lowerQuery.includes(keyword)) operationsScore++;
+    });
+    
+    careerKeywords.forEach(keyword => {
+      if (lowerQuery.includes(keyword)) careerScore++;
+    });
+    
+    technicalKeywords.forEach(keyword => {
+      if (lowerQuery.includes(keyword)) technicalScore++;
+    });
+    
+    // Set the context with the highest score
+    if (careerScore > operationsScore && careerScore > technicalScore) {
+      setDetectedContext('career');
+    } else if (technicalScore > operationsScore && technicalScore > careerScore) {
+      setDetectedContext('technical');
+    } else {
+      setDetectedContext('operations');
+    }
+  }, [query]);
   
   // Auto scroll to bottom when conversation updates
   useEffect(() => {
@@ -58,12 +107,11 @@ const NigelAI: React.FC = () => {
   const handleSendQuery = async () => {
     if (!query.trim()) return;
     
-    // Add user message to conversation
+    // Add user message to conversation - context is now auto-detected on server
     const userMessage: NigelMessage = {
       role: 'user',
       content: query,
       timestamp: new Date(),
-      context,
     };
     
     setConversation(prev => [...prev, userMessage]);
@@ -77,7 +125,7 @@ const NigelAI: React.FC = () => {
         },
         body: JSON.stringify({
           query,
-          context,
+          // No longer need to send context - it's auto-detected
         }),
       });
       
@@ -92,7 +140,7 @@ const NigelAI: React.FC = () => {
         role: 'assistant',
         content: data.response,
         timestamp: new Date(),
-        context,
+        // Context is auto-detected and not returned currently
       };
       
       setConversation(prev => [...prev, assistantMessage]);
@@ -142,7 +190,7 @@ const NigelAI: React.FC = () => {
     setConversation([
       {
         role: 'assistant',
-        content: 'I am Nigel, your operational AI assistant. How may I assist you today?',
+        content: 'I am Nigel, your AI agent with automatic context detection. How may I assist you today?',
         timestamp: new Date(),
       },
     ]);
@@ -164,41 +212,53 @@ const NigelAI: React.FC = () => {
           <DialogHeader>
             <DialogTitle className="flex items-center text-phosphor">
               <Bot className="mr-2 h-5 w-5" />
-              <span>NIGEL AI ASSISTANT</span>
-              <Badge className="ml-2 bg-phosphor text-black text-xs">v1.0</Badge>
+              <span>NIGEL AI AGENT</span>
+              <Badge className="ml-2 bg-phosphor text-black text-xs">v2.0</Badge>
             </DialogTitle>
             <DialogDescription className="text-static-dark">
-              Your personal operations manager, career development coach, and technical guru.
+              Your autonomous agent with automatic context detection capabilities.
             </DialogDescription>
+            <div className="flex gap-2 mt-2">
+              <Badge 
+                variant={detectedContext === 'operations' ? 'default' : 'outline'} 
+                className={`flex items-center ${
+                  detectedContext === 'operations' 
+                    ? 'bg-amber/20 border border-amber text-amber' 
+                    : 'bg-obsidian-dark border-amber text-amber'
+                }`}
+              >
+                <Server className="h-3.5 w-3.5 mr-1" />
+                Operations
+              </Badge>
+              <Badge 
+                variant={detectedContext === 'career' ? 'default' : 'outline'} 
+                className={`flex items-center ${
+                  detectedContext === 'career' 
+                    ? 'bg-phosphor/20 border border-phosphor text-phosphor' 
+                    : 'bg-obsidian-dark border-phosphor text-phosphor'
+                }`}
+              >
+                <Award className="h-3.5 w-3.5 mr-1" />
+                Career
+              </Badge>
+              <Badge 
+                variant={detectedContext === 'technical' ? 'default' : 'outline'} 
+                className={`flex items-center ${
+                  detectedContext === 'technical' 
+                    ? 'bg-static/20 border border-static text-static' 
+                    : 'bg-obsidian-dark border-static text-static'
+                }`}
+              >
+                <Zap className="h-3.5 w-3.5 mr-1" />
+                Technical
+              </Badge>
+              <div className="text-xs text-static-dark flex items-center ml-auto">
+                {query.trim() ? 'Auto-detected context' : 'Context detection ready'}
+              </div>
+            </div>
           </DialogHeader>
           
-          <div className="flex gap-2 mb-4">
-            <Select value={context} onValueChange={(value: NigelContextType) => setContext(value)}>
-              <SelectTrigger className="bg-obsidian-dark border-obsidian-light text-static">
-                <SelectValue placeholder="Select Context" />
-              </SelectTrigger>
-              <SelectContent className="bg-obsidian border-obsidian-light">
-                <SelectItem value="operations" className="text-amber">
-                  <div className="flex items-center">
-                    <Server className="mr-2 h-4 w-4" />
-                    Operations Management
-                  </div>
-                </SelectItem>
-                <SelectItem value="career" className="text-phosphor">
-                  <div className="flex items-center">
-                    <Award className="mr-2 h-4 w-4" />
-                    Career Development
-                  </div>
-                </SelectItem>
-                <SelectItem value="technical" className="text-static">
-                  <div className="flex items-center">
-                    <Zap className="mr-2 h-4 w-4" />
-                    Technical Support
-                  </div>
-                </SelectItem>
-              </SelectContent>
-            </Select>
-            
+          <div className="flex justify-end mb-4">
             <Button 
               variant="outline" 
               size="icon" 

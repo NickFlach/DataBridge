@@ -133,44 +133,131 @@ export class NigelAgent {
   
   /**
    * Determine the most appropriate context based on query content
+   * Enhanced with phrase detection and conversational context
    */
   private determineContext(query: string): AgentContext {
     const lowerQuery = query.toLowerCase();
     
-    // Operations keywords
+    // Operations keywords and phrases
     const operationsKeywords = [
       'mission', 'operation', 'field', 'deploy', 'status', 'intelligence',
-      'security', 'clearance', 'threat', 'briefing', 'objective'
+      'security', 'clearance', 'threat', 'briefing', 'objective', 'situation',
+      'report', 'assignment', 'team status', 'surveillance', 'confidential',
+      'classified', 'target', 'agent', 'operative', 'dispatch', 'alert'
     ];
     
-    // Career keywords
+    // Career keywords and phrases
     const careerKeywords = [
       'career', 'development', 'promotion', 'skill', 'training', 'certification',
-      'advancement', 'evaluation', 'performance', 'growth', 'mentor'
+      'advancement', 'evaluation', 'performance', 'growth', 'mentor', 'learn',
+      'improve', 'professional', 'goals', 'progress', 'feedback', 'assessment',
+      'career path', 'trajectory', 'educational', 'qualification', 'competency',
+      'leadership', 'management', 'coaching', 'development plan', 'learning plan',
+      'review', 'appraisal', 'promotion', 'how am i doing', 'better at'
     ];
     
-    // Technical keywords
+    // Technical keywords and phrases
     const technicalKeywords = [
       'system', 'technical', 'network', 'error', 'configuration', 'protocol',
-      'software', 'hardware', 'update', 'maintenance', 'security protocol'
+      'software', 'hardware', 'update', 'maintenance', 'security protocol',
+      'encryption', 'decrypt', 'device', 'equipment', 'technology', 'bandwidth',
+      'server', 'database', 'infrastructure', 'fix', 'repair', 'diagnose',
+      'bug', 'issue', 'troubleshoot', 'debug', 'connectivity', 'access',
+      'login', 'credentials', 'authentication', 'code', 'program', 'setup',
+      'install', 'not working', 'broken', 'malfunction'
     ];
     
-    // Count matches for each category
+    // Context detection with weighted scoring
+    // Weight words that are more distinctive of each domain higher
+    // Give extra weight to multi-word phrases that strongly indicate domain
+    
+    // Count matches for each category with weighting
     let operationsScore = 0;
     let careerScore = 0;
     let technicalScore = 0;
     
+    // Generic greeting detection - will use conversation history or default to operations
+    if (/^(hi|hello|hey|greetings|good (morning|afternoon|evening))[\s\W]*$/i.test(query.trim())) {
+      // Check recent conversations to maintain context
+      if (this.memory.conversations.length > 0) {
+        const recentConversations = this.memory.conversations
+          .sort((a, b) => b.timestamp - a.timestamp)
+          .slice(0, 5);
+          
+        // Count context types in recent conversations
+        const contextCounts: Record<AgentContext, number> = {
+          'operations': 0,
+          'career': 0,
+          'technical': 0
+        };
+        
+        recentConversations.forEach(conv => {
+          contextCounts[conv.context]++;
+        });
+        
+        // Find the most common context
+        let maxCount = 0;
+        let dominantContext: AgentContext = 'operations';
+        
+        Object.entries(contextCounts).forEach(([context, count]) => {
+          if (count > maxCount) {
+            maxCount = count;
+            dominantContext = context as AgentContext;
+          }
+        });
+        
+        console.log(`Greeting detected, using context from conversation history: ${dominantContext}`);
+        return dominantContext;
+      }
+      
+      console.log('Greeting detected, no conversation history, defaulting to operations');
+      return 'operations';
+    }
+    
+    // Look for multi-word phrases first (stronger indicators)
+    const multiWordPhrases = [
+      {context: 'operations', phrase: 'field operation', weight: 3},
+      {context: 'operations', phrase: 'security breach', weight: 3},
+      {context: 'operations', phrase: 'threat assessment', weight: 3},
+      {context: 'operations', phrase: 'mission briefing', weight: 3},
+      {context: 'career', phrase: 'career path', weight: 3},
+      {context: 'career', phrase: 'professional development', weight: 3},
+      {context: 'career', phrase: 'performance review', weight: 3},
+      {context: 'career', phrase: 'skill assessment', weight: 3},
+      {context: 'technical', phrase: 'system error', weight: 3},
+      {context: 'technical', phrase: 'network configuration', weight: 3},
+      {context: 'technical', phrase: 'security protocol', weight: 3},
+      {context: 'technical', phrase: 'technical support', weight: 3}
+    ];
+    
+    // Check for phrases
+    multiWordPhrases.forEach(item => {
+      if (lowerQuery.includes(item.phrase)) {
+        if (item.context === 'operations') operationsScore += item.weight;
+        else if (item.context === 'career') careerScore += item.weight;
+        else if (item.context === 'technical') technicalScore += item.weight;
+      }
+    });
+    
+    // Check individual keywords with weighting
     operationsKeywords.forEach(keyword => {
-      if (lowerQuery.includes(keyword)) operationsScore++;
+      // Apply word boundary check for more accurate matching
+      const regex = new RegExp(`\\b${keyword}\\b`, 'i');
+      if (regex.test(lowerQuery)) operationsScore++;
     });
     
     careerKeywords.forEach(keyword => {
-      if (lowerQuery.includes(keyword)) careerScore++;
+      const regex = new RegExp(`\\b${keyword}\\b`, 'i');
+      if (regex.test(lowerQuery)) careerScore++;
     });
     
     technicalKeywords.forEach(keyword => {
-      if (lowerQuery.includes(keyword)) technicalScore++;
+      const regex = new RegExp(`\\b${keyword}\\b`, 'i');
+      if (regex.test(lowerQuery)) technicalScore++;
     });
+    
+    // Log scores for debugging
+    console.log(`Context detection scores - Operations: ${operationsScore}, Career: ${careerScore}, Technical: ${technicalScore}`);
     
     // Return the context with the highest score, defaulting to operations
     if (careerScore > operationsScore && careerScore > technicalScore) {

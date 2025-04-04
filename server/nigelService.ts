@@ -34,13 +34,68 @@ const responseCache: CacheItem[] = [];
 const CACHE_TTL = 30 * 60 * 1000; // 30 minutes
 
 /**
+ * Determine the most appropriate context based on query content
+ * This is a simplified version of the context detection in nigelAgent
+ */
+function determineContext(query: string): AgentContext {
+  const lowerQuery = query.toLowerCase();
+  
+  // Operations keywords
+  const operationsKeywords = [
+    'mission', 'operation', 'field', 'deploy', 'status', 'intelligence',
+    'security', 'clearance', 'threat', 'briefing', 'objective', 'situation',
+    'report', 'assignment', 'team status', 'classified'
+  ];
+  
+  // Career keywords
+  const careerKeywords = [
+    'career', 'development', 'promotion', 'skill', 'training', 'certification',
+    'advancement', 'evaluation', 'performance', 'growth', 'mentor', 'learn',
+    'improvement', 'feedback', 'assessment', 'career path'
+  ];
+  
+  // Technical keywords
+  const technicalKeywords = [
+    'system', 'technical', 'network', 'error', 'configuration', 'protocol',
+    'software', 'hardware', 'update', 'maintenance', 'security protocol',
+    'encryption', 'decrypt', 'fix', 'repair', 'not working'
+  ];
+  
+  // Count matches for each category
+  let operationsScore = 0;
+  let careerScore = 0;
+  let technicalScore = 0;
+  
+  operationsKeywords.forEach(keyword => {
+    if (lowerQuery.includes(keyword)) operationsScore++;
+  });
+  
+  careerKeywords.forEach(keyword => {
+    if (lowerQuery.includes(keyword)) careerScore++;
+  });
+  
+  technicalKeywords.forEach(keyword => {
+    if (lowerQuery.includes(keyword)) technicalScore++;
+  });
+  
+  // Return the context with the highest score, defaulting to operations
+  if (careerScore > operationsScore && careerScore > technicalScore) {
+    return 'career';
+  } else if (technicalScore > operationsScore && technicalScore > careerScore) {
+    return 'technical';
+  } else {
+    return 'operations';
+  }
+}
+
+/**
  * Generate a fallback response when OpenAI API is not available
  */
 function generateFallbackResponse(
   query: string, 
   user: User, 
   teamMember: TeamMember | undefined, 
-  context?: 'operations' | 'career' | 'technical'
+  context: AgentContext
 ): string {
   // Convert query to lowercase for easier matching
   const lowerQuery = query.toLowerCase();
@@ -103,12 +158,11 @@ function generateFallbackResponse(
 /**
  * Process a query through Nigel
  * This function now uses the Agent Framework as the primary engine
- * but falls back to legacy methods if needed
+ * with automatic context detection and fallback mechanisms
  */
 export async function processNigelQuery(
   query: string, 
-  userId: number, 
-  context?: AgentContext
+  userId: number
 ): Promise<string> {
   try {
     // Check cache first for efficiency
@@ -123,9 +177,9 @@ export async function processNigelQuery(
     let response: string;
     
     try {
-      // Try to use the Agent Framework first (new MCP architecture)
+      // Try to use the Agent Framework first (new MCP architecture) with automatic context detection
       console.log(`Processing query through Nigel Agent Framework: "${query.substring(0, 50)}..."`)
-      response = await nigelAgent.processQuery(query, userId, context);
+      response = await nigelAgent.processQuery(query, userId);
       console.log('Agent response received successfully');
     } catch (agentError) {
       console.error('Agent framework error, using legacy method:', agentError);
@@ -142,19 +196,23 @@ export async function processNigelQuery(
         const teamMember = await storage.getTeamMemberByUserId(userId);
         
         try {
-          // Build context based on the query type
+          // Auto-detect context using our context detection logic
+          const detectedContext = determineContext(query);
+          console.log(`Auto-detected context: ${detectedContext}`);
+          
+          // Build context based on the detected context
           let contextData = '';
           
-          if (context === 'operations') {
+          if (detectedContext === 'operations') {
             const operations = await storage.getFieldOperations();
             const operationLogs = await storage.getOperationLogs();
             contextData = `FIELD OPERATIONS DATA:\n${JSON.stringify(operations)}\n\nOPERATION LOGS:\n${JSON.stringify(operationLogs)}`;
-          } else if (context === 'career') {
+          } else if (detectedContext === 'career') {
             if (teamMember) {
               const developmentPlans = await storage.getDevelopmentPlans(teamMember.id);
               contextData = `DEVELOPMENT PLANS:\n${JSON.stringify(developmentPlans)}`;
             }
-          } else if (context === 'technical') {
+          } else if (detectedContext === 'technical') {
             // For technical queries, we provide system status information
             contextData = `SYSTEM STATUS: All systems operational\nCORE SERVICES: ONLINE\nSECURITY PROTOCOLS: ACTIVE`;
           }
@@ -177,8 +235,9 @@ export async function processNigelQuery(
         } catch (apiError) {
           console.error('ModelRouter error, using hardcoded fallback:', apiError);
           // Use hardcoded fallback responses as last resort
-          response = generateFallbackResponse(query, user, teamMember, context);
-          console.log('Using hardcoded fallback response');
+          const detectedContext = determineContext(query);
+          response = generateFallbackResponse(query, user, teamMember, detectedContext);
+          console.log('Using hardcoded fallback response with auto-detected context');
         }
       } catch (fallbackError) {
         console.error('Complete fallback error:', fallbackError);
@@ -209,7 +268,7 @@ export async function processNigelQuery(
  * Create Nigel's API endpoint handlers
  */
 export function registerNigelRoutes(req: Request, res: Response) {
-  const { query, context } = req.body;
+  const { query } = req.body;
   const userId = req.user?.id;
   
   if (!userId) {
@@ -220,7 +279,8 @@ export function registerNigelRoutes(req: Request, res: Response) {
     return res.status(400).json({ message: 'Query is required' });
   }
   
-  processNigelQuery(query, userId, context)
+  // Context parameter has been removed - we now auto-detect context
+  processNigelQuery(query, userId)
     .then(response => {
       res.json({ response });
     })
