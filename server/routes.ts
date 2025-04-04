@@ -495,14 +495,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const schema = z.object({
+        title: z.string().optional(), // Add title field to match client request
         description: z.string().min(1),
         priority: z.string(),
-        assignedTo: z.string().min(1)
+        assignedTo: z.string().min(1) // Client sends username string
       });
       
+      // Validate the request data
       const validatedData = schema.parse(req.body);
+      
+      // Find the user ID for the assigned username
+      const users = await storage.getAllUsers();
+      const assignedUser = users.find(user => user.username === validatedData.assignedTo);
+      
+      if (!assignedUser) {
+        return res.status(400).json({ 
+          message: "Invalid objective data", 
+          error: `User ${validatedData.assignedTo} not found` 
+        });
+      }
+      
+      // Create objective with the correct schema format
       const objective = await storage.createObjective({
-        ...validatedData,
+        description: validatedData.description,
+        priority: validatedData.priority,
+        assignedToId: assignedUser.id, // Use the found user ID
         progress: 0 // New objectives start at 0% progress
       });
       

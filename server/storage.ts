@@ -23,6 +23,7 @@ import { db } from './db';
 // Storage interface with all required CRUD operations
 export interface IStorage {
   // User operations
+  getAllUsers(): Promise<User[]>;
   getUser(id: number): Promise<User | undefined>;
   getUserByUsername(username: string): Promise<User | undefined>;
   getUserByAccessCode(accessCode: string): Promise<User | undefined>;
@@ -468,6 +469,10 @@ export class MemStorage implements IStorage {
   }
 
   // User operations
+  async getAllUsers(): Promise<User[]> {
+    return Array.from(this.users.values());
+  }
+  
   async getUser(id: number): Promise<User | undefined> {
     return this.users.get(id);
   }
@@ -1194,6 +1199,10 @@ export class MemStorage implements IStorage {
 
 export class DrizzleStorage implements IStorage {
   // User operations
+  async getAllUsers(): Promise<User[]> {
+    return await db.select().from(users);
+  }
+  
   async getUser(id: number): Promise<User | undefined> {
     const results = await db.select().from(users).where(eq(users.id, id));
     return results[0];
