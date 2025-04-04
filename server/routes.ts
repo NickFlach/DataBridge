@@ -903,16 +903,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const schema = z.object({
         query: z.string().min(1),
+        // Context is now optional as we auto-detect it
         context: z.enum(['operations', 'career', 'technical']).optional()
       });
       
-      const { query, context } = schema.parse(req.body);
+      const { query } = schema.parse(req.body);
       
       if (!req.user) {
         return res.status(401).json({ message: "Authentication required" });
       }
       
-      const response = await processNigelQuery(query, req.user.id, context);
+      // We no longer pass context since it's auto-detected
+      const response = await processNigelQuery(query, req.user.id);
       
       // Add to operation logs when Nigel is consulted
       await storage.addOperationLog({

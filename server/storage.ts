@@ -17,6 +17,8 @@ import {
   // Encrypted communication
   encryptedMessages, type EncryptedMessage, type InsertEncryptedMessage
 } from "@shared/schema";
+import { eq, and, desc, isNull, or } from 'drizzle-orm';
+import { db } from './db';
 
 // Storage interface with all required CRUD operations
 export interface IStorage {
@@ -1124,4 +1126,475 @@ export class MemStorage implements IStorage {
   }
 }
 
-export const storage = new MemStorage();
+
+
+export class DrizzleStorage implements IStorage {
+  // User operations
+  async getUser(id: number): Promise<User | undefined> {
+    const results = await db.select().from(users).where(eq(users.id, id));
+    return results[0];
+  }
+
+  async getUserByUsername(username: string): Promise<User | undefined> {
+    const results = await db.select().from(users).where(eq(users.username, username));
+    return results[0];
+  }
+
+  async getUserByAccessCode(accessCode: string): Promise<User | undefined> {
+    const results = await db.select().from(users).where(eq(users.accessCode, accessCode));
+    return results[0];
+  }
+
+  async createUser(user: InsertUser): Promise<User> {
+    const results = await db.insert(users).values(user).returning();
+    return results[0];
+  }
+
+  // Team members operations
+  async getAllTeamMembers(): Promise<TeamMember[]> {
+    return await db.select().from(teamMembers);
+  }
+
+  async getTeamMember(id: number): Promise<TeamMember | undefined> {
+    const results = await db.select().from(teamMembers).where(eq(teamMembers.id, id));
+    return results[0];
+  }
+
+  async getTeamMemberByUserId(userId: number): Promise<TeamMember | undefined> {
+    const results = await db.select().from(teamMembers).where(eq(teamMembers.userId, userId));
+    return results[0];
+  }
+
+  async createTeamMember(member: InsertTeamMember): Promise<TeamMember> {
+    const results = await db.insert(teamMembers).values(member).returning();
+    return results[0];
+  }
+
+  async updateTeamMemberStatus(id: number, status: string): Promise<TeamMember | undefined> {
+    const results = await db.update(teamMembers)
+      .set({ status })
+      .where(eq(teamMembers.id, id))
+      .returning();
+    return results[0];
+  }
+
+  async updateTeamMember(id: number, updates: Partial<InsertTeamMember>): Promise<TeamMember | undefined> {
+    const results = await db.update(teamMembers)
+      .set(updates)
+      .where(eq(teamMembers.id, id))
+      .returning();
+    return results[0];
+  }
+
+  async deleteTeamMember(id: number): Promise<boolean> {
+    const results = await db.delete(teamMembers).where(eq(teamMembers.id, id)).returning();
+    return results.length > 0;
+  }
+
+  // Development plans operations
+  async getDevelopmentPlans(teamMemberId?: number): Promise<DevelopmentPlan[]> {
+    if (teamMemberId) {
+      return await db.select().from(developmentPlans).where(eq(developmentPlans.teamMemberId, teamMemberId));
+    }
+    return await db.select().from(developmentPlans);
+  }
+
+  async getDevelopmentPlan(id: number): Promise<DevelopmentPlan | undefined> {
+    const results = await db.select().from(developmentPlans).where(eq(developmentPlans.id, id));
+    return results[0];
+  }
+
+  async createDevelopmentPlan(plan: InsertDevelopmentPlan): Promise<DevelopmentPlan> {
+    const results = await db.insert(developmentPlans).values(plan).returning();
+    return results[0];
+  }
+
+  async updateDevelopmentPlan(id: number, updates: Partial<InsertDevelopmentPlan>): Promise<DevelopmentPlan | undefined> {
+    const results = await db.update(developmentPlans)
+      .set(updates)
+      .where(eq(developmentPlans.id, id))
+      .returning();
+    return results[0];
+  }
+
+  async deleteDevelopmentPlan(id: number): Promise<boolean> {
+    const results = await db.delete(developmentPlans).where(eq(developmentPlans.id, id)).returning();
+    return results.length > 0;
+  }
+
+  // Field operations
+  async getFieldOperation(id: number): Promise<FieldOperation | undefined> {
+    const results = await db.select().from(fieldOperations).where(eq(fieldOperations.id, id));
+    return results[0];
+  }
+
+  async createFieldOperation(operation: InsertFieldOperation): Promise<FieldOperation> {
+    const results = await db.insert(fieldOperations).values(operation).returning();
+    return results[0];
+  }
+
+  async updateFieldOperation(id: number, updates: Partial<InsertFieldOperation>): Promise<FieldOperation | undefined> {
+    const results = await db.update(fieldOperations)
+      .set(updates)
+      .where(eq(fieldOperations.id, id))
+      .returning();
+    return results[0];
+  }
+
+  async deleteFieldOperation(id: number): Promise<boolean> {
+    const results = await db.delete(fieldOperations).where(eq(fieldOperations.id, id)).returning();
+    return results.length > 0;
+  }
+
+  // Objectives operations
+  async getObjectives(): Promise<Objective[]> {
+    return await db.select().from(objectives);
+  }
+
+  async getObjective(id: number): Promise<Objective | undefined> {
+    const results = await db.select().from(objectives).where(eq(objectives.id, id));
+    return results[0];
+  }
+
+  async createObjective(objective: InsertObjective): Promise<Objective> {
+    const results = await db.insert(objectives).values(objective).returning();
+    return results[0];
+  }
+
+  async updateObjective(id: number, updates: Partial<InsertObjective>): Promise<Objective | undefined> {
+    const results = await db.update(objectives)
+      .set(updates)
+      .where(eq(objectives.id, id))
+      .returning();
+    return results[0];
+  }
+
+  async deleteObjective(id: number): Promise<boolean> {
+    const results = await db.delete(objectives).where(eq(objectives.id, id)).returning();
+    return results.length > 0;
+  }
+
+  // Operation logs operations
+  async getOperationLogs(): Promise<OperationLog[]> {
+    return await db.select().from(operationLogs).orderBy(desc(operationLogs.id));
+  }
+
+  async getOperationLogsByOperator(operatorId: number): Promise<OperationLog[]> {
+    return await db.select().from(operationLogs)
+      .where(eq(operationLogs.operatorId, operatorId))
+      .orderBy(desc(operationLogs.id));
+  }
+
+  async createOperationLog(log: InsertOperationLog): Promise<OperationLog> {
+    const results = await db.insert(operationLogs).values(log).returning();
+    return results[0];
+  }
+
+  // Messages operations
+  async getMessages(): Promise<Message[]> {
+    return await db.select().from(messages).orderBy(desc(messages.id));
+  }
+  
+  async getMessage(id: number): Promise<Message | undefined> {
+    const results = await db.select().from(messages).where(eq(messages.id, id));
+    return results[0];
+  }
+  
+  async createMessage(message: InsertMessage): Promise<Message> {
+    const results = await db.insert(messages).values(message).returning();
+    return results[0];
+  }
+
+  // ZK Protocol implementations
+  async getZkIdentities(userId?: number): Promise<ZkIdentity[]> {
+    if (userId) {
+      return await db.select().from(zkIdentities).where(eq(zkIdentities.userId, userId));
+    }
+    return await db.select().from(zkIdentities);
+  }
+
+  async getZkIdentity(id: number): Promise<ZkIdentity | undefined> {
+    const results = await db.select().from(zkIdentities).where(eq(zkIdentities.id, id));
+    return results[0];
+  }
+
+  async getZkIdentityByCommitment(commitment: string): Promise<ZkIdentity | undefined> {
+    const results = await db.select().from(zkIdentities).where(eq(zkIdentities.identityCommitment, commitment));
+    return results[0];
+  }
+
+  async createZkIdentity(identity: InsertZkIdentity): Promise<ZkIdentity> {
+    const results = await db.insert(zkIdentities).values(identity).returning();
+    return results[0];
+  }
+
+  async getZkAgentGroups(): Promise<ZkAgentGroup[]> {
+    return await db.select().from(zkAgentGroups);
+  }
+
+  async getZkAgentGroup(id: number): Promise<ZkAgentGroup | undefined> {
+    const results = await db.select().from(zkAgentGroups).where(eq(zkAgentGroups.id, id));
+    return results[0];
+  }
+
+  async createZkAgentGroup(group: InsertZkAgentGroup): Promise<ZkAgentGroup> {
+    const results = await db.insert(zkAgentGroups).values(group).returning();
+    return results[0];
+  }
+
+  async getZkGroupMemberships(identityId?: number, groupId?: number): Promise<ZkGroupMembership[]> {
+    if (identityId && groupId) {
+      return await db.select().from(zkGroupMemberships)
+        .where(and(
+          eq(zkGroupMemberships.identityId, identityId),
+          eq(zkGroupMemberships.groupId, groupId)
+        ));
+    } else if (identityId) {
+      return await db.select().from(zkGroupMemberships)
+        .where(eq(zkGroupMemberships.identityId, identityId));
+    } else if (groupId) {
+      return await db.select().from(zkGroupMemberships)
+        .where(eq(zkGroupMemberships.groupId, groupId));
+    }
+    return await db.select().from(zkGroupMemberships);
+  }
+
+  async getZkGroupMembership(id: number): Promise<ZkGroupMembership | undefined> {
+    const results = await db.select().from(zkGroupMemberships).where(eq(zkGroupMemberships.id, id));
+    return results[0];
+  }
+
+  async createZkGroupMembership(membership: InsertZkGroupMembership): Promise<ZkGroupMembership> {
+    const results = await db.insert(zkGroupMemberships).values(membership).returning();
+    return results[0];
+  }
+
+  async getZkEngagementRituals(groupId?: number): Promise<ZkEngagementRitual[]> {
+    if (groupId) {
+      return await db.select().from(zkEngagementRituals)
+        .where(eq(zkEngagementRituals.groupId, groupId));
+    }
+    return await db.select().from(zkEngagementRituals);
+  }
+
+  async getZkEngagementRitual(id: number): Promise<ZkEngagementRitual | undefined> {
+    const results = await db.select().from(zkEngagementRituals).where(eq(zkEngagementRituals.id, id));
+    return results[0];
+  }
+
+  async createZkEngagementRitual(ritual: InsertZkEngagementRitual): Promise<ZkEngagementRitual> {
+    const results = await db.insert(zkEngagementRituals).values(ritual).returning();
+    return results[0];
+  }
+
+  async getZkProofSubmissions(ritualId?: number, groupId?: number): Promise<ZkProofSubmission[]> {
+    if (ritualId && groupId) {
+      return await db.select().from(zkProofSubmissions)
+        .where(and(
+          eq(zkProofSubmissions.ritualId, ritualId),
+          eq(zkProofSubmissions.groupId, groupId)
+        ));
+    } else if (ritualId) {
+      return await db.select().from(zkProofSubmissions)
+        .where(eq(zkProofSubmissions.ritualId, ritualId));
+    } else if (groupId) {
+      return await db.select().from(zkProofSubmissions)
+        .where(eq(zkProofSubmissions.groupId, groupId));
+    }
+    return await db.select().from(zkProofSubmissions);
+  }
+
+  async getZkProofSubmission(id: number): Promise<ZkProofSubmission | undefined> {
+    const results = await db.select().from(zkProofSubmissions).where(eq(zkProofSubmissions.id, id));
+    return results[0];
+  }
+
+  async createZkProofSubmission(proof: InsertZkProofSubmission): Promise<ZkProofSubmission> {
+    const results = await db.insert(zkProofSubmissions).values(proof).returning();
+    return results[0];
+  }
+
+  async getZkBadges(ritualId?: number): Promise<ZkBadge[]> {
+    if (ritualId) {
+      return await db.select().from(zkBadges)
+        .where(eq(zkBadges.ritualId, ritualId));
+    }
+    return await db.select().from(zkBadges);
+  }
+
+  async getZkBadge(id: number): Promise<ZkBadge | undefined> {
+    const results = await db.select().from(zkBadges).where(eq(zkBadges.id, id));
+    return results[0];
+  }
+
+  async createZkBadge(badge: InsertZkBadge): Promise<ZkBadge> {
+    const results = await db.insert(zkBadges).values(badge).returning();
+    return results[0];
+  }
+
+  async getZkBadgeAwards(userId?: number, badgeId?: number): Promise<ZkBadgeAward[]> {
+    if (userId && badgeId) {
+      return await db.select().from(zkBadgeAwards)
+        .where(and(
+          eq(zkBadgeAwards.userId, userId),
+          eq(zkBadgeAwards.badgeId, badgeId)
+        ));
+    } else if (userId) {
+      return await db.select().from(zkBadgeAwards)
+        .where(eq(zkBadgeAwards.userId, userId));
+    } else if (badgeId) {
+      return await db.select().from(zkBadgeAwards)
+        .where(eq(zkBadgeAwards.badgeId, badgeId));
+    }
+    return await db.select().from(zkBadgeAwards);
+  }
+
+  async getZkBadgeAward(id: number): Promise<ZkBadgeAward | undefined> {
+    const results = await db.select().from(zkBadgeAwards).where(eq(zkBadgeAwards.id, id));
+    return results[0];
+  }
+
+  async createZkBadgeAward(award: InsertZkBadgeAward): Promise<ZkBadgeAward> {
+    const results = await db.insert(zkBadgeAwards).values(award).returning();
+    return results[0];
+  }
+
+  async updateZkBadgeAward(id: number, updates: Partial<InsertZkBadgeAward>): Promise<ZkBadgeAward | undefined> {
+    const results = await db.update(zkBadgeAwards)
+      .set(updates)
+      .where(eq(zkBadgeAwards.id, id))
+      .returning();
+    return results[0];
+  }
+
+  // Encrypted messages
+  async createEncryptedMessage(message: InsertEncryptedMessage): Promise<EncryptedMessage> {
+    const results = await db.insert(encryptedMessages).values(message).returning();
+    return results[0];
+  }
+
+  async getEncryptedMessages(groupId?: number, senderId?: number): Promise<EncryptedMessage[]> {
+    if (groupId && senderId) {
+      return await db.select().from(encryptedMessages)
+        .where(and(
+          eq(encryptedMessages.groupId, groupId),
+          eq(encryptedMessages.senderId, senderId)
+        ))
+        .orderBy(desc(encryptedMessages.createdAt));
+    } else if (groupId) {
+      return await db.select().from(encryptedMessages)
+        .where(eq(encryptedMessages.groupId, groupId))
+        .orderBy(desc(encryptedMessages.createdAt));
+    } else if (senderId) {
+      return await db.select().from(encryptedMessages)
+        .where(eq(encryptedMessages.senderId, senderId))
+        .orderBy(desc(encryptedMessages.createdAt));
+    }
+    return await db.select().from(encryptedMessages)
+      .orderBy(desc(encryptedMessages.createdAt));
+  }
+
+  async getEncryptedMessage(id: number): Promise<EncryptedMessage | undefined> {
+    const results = await db.select().from(encryptedMessages).where(eq(encryptedMessages.id, id));
+    return results[0];
+  }
+  
+  // Additional methods required by IStorage that haven't been implemented above
+  async getFieldOperations(teamMemberId?: number): Promise<FieldOperation[]> {
+    if (teamMemberId) {
+      return await db.select().from(fieldOperations)
+        .where(eq(fieldOperations.teamMemberId, teamMemberId))
+        .orderBy(desc(fieldOperations.id));
+    }
+    return await db.select().from(fieldOperations).orderBy(desc(fieldOperations.id));
+  }
+  
+  async updateObjectiveProgress(id: number, progress: number): Promise<Objective | undefined> {
+    const results = await db.update(objectives)
+      .set({ progress })
+      .where(eq(objectives.id, id))
+      .returning();
+    return results[0];
+  }
+  
+  async addOperationLog(log: { operatorId: number; message: string; isAlert: boolean; }): Promise<OperationLog> {
+    const results = await db.insert(operationLogs).values({
+      operatorId: log.operatorId,
+      message: log.message,
+      isAlert: log.isAlert,
+      timestamp: new Date()
+    }).returning();
+    return results[0];
+  }
+  
+  async addMessage(message: { senderId: number; content: string; isClassified: boolean; }): Promise<Message> {
+    const results = await db.insert(messages).values({
+      senderId: message.senderId,
+      content: message.content,
+      isClassified: message.isClassified,
+      timestamp: new Date()
+    }).returning();
+    return results[0]; 
+  }
+  
+  async updateZkIdentity(id: number, updates: Partial<InsertZkIdentity>): Promise<ZkIdentity | undefined> {
+    const results = await db.update(zkIdentities)
+      .set(updates)
+      .where(eq(zkIdentities.id, id))
+      .returning();
+    return results[0];
+  }
+  
+  async updateZkAgentGroup(id: number, updates: Partial<InsertZkAgentGroup>): Promise<ZkAgentGroup | undefined> {
+    const results = await db.update(zkAgentGroups)
+      .set(updates)
+      .where(eq(zkAgentGroups.id, id))
+      .returning();
+    return results[0];
+  }
+  
+  async updateZkGroupMembership(id: number, active: boolean): Promise<ZkGroupMembership | undefined> {
+    const results = await db.update(zkGroupMemberships)
+      .set({ active })
+      .where(eq(zkGroupMemberships.id, id))
+      .returning();
+    return results[0];
+  }
+  
+  async updateZkEngagementRitual(id: number, updates: Partial<InsertZkEngagementRitual>): Promise<ZkEngagementRitual | undefined> {
+    const results = await db.update(zkEngagementRituals)
+      .set(updates)
+      .where(eq(zkEngagementRituals.id, id))
+      .returning();
+    return results[0];
+  }
+  
+  async getZkProofSubmissionByNullifierHash(nullifierHash: string): Promise<ZkProofSubmission | undefined> {
+    const results = await db.select().from(zkProofSubmissions)
+      .where(eq(zkProofSubmissions.nullifierHash, nullifierHash));
+    return results[0];
+  }
+  
+  async verifyZkProofSubmission(id: number, verified: boolean): Promise<ZkProofSubmission | undefined> {
+    const results = await db.update(zkProofSubmissions)
+      .set({ verified })
+      .where(eq(zkProofSubmissions.id, id))
+      .returning();
+    return results[0];
+  }
+  
+  async updateZkBadge(id: number, updates: Partial<InsertZkBadge>): Promise<ZkBadge | undefined> {
+    const results = await db.update(zkBadges)
+      .set(updates)
+      .where(eq(zkBadges.id, id))
+      .returning();
+    return results[0];
+  }
+}
+
+// Initialize storage with Drizzle ORM using the PostgreSQL database
+// This will persist data across server restarts
+export const storage = new DrizzleStorage();
+
+// If you need to revert to MemStorage for any reason, use this line instead:
+// export const storage = new MemStorage();

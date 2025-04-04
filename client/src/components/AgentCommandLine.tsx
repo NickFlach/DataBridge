@@ -115,8 +115,8 @@ const AgentCommandLine: React.FC = () => {
           'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-          query: input.trim(),
-          context: activeContext
+          query: input.trim()
+          // Context parameter removed as it's auto-detected on the server
         })
       });
       
@@ -160,14 +160,14 @@ const AgentCommandLine: React.FC = () => {
     }
   };
 
-  // Change agent context
+  // Change agent context (UI only - the server will auto-detect context from query content)
   const handleContextChange = (context: AgentContext) => {
     setActiveContext(context);
     
     // Add a context change message
     const contextMessage: CommandMessage = {
       id: generateId(),
-      content: `Switching to ${context.toUpperCase()} context. How may I assist you?`,
+      content: `Switching to ${context.toUpperCase()} preference. I'll still auto-detect context from your queries, but will prioritize this domain when appropriate. How may I assist you?`,
       sender: 'agent',
       timestamp: new Date(),
       context
