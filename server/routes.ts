@@ -505,8 +505,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validatedData = schema.parse(req.body);
       
       // Find the user ID for the assigned username
-      const users = await storage.getAllUsers();
-      const assignedUser = users.find(user => user.username === validatedData.assignedTo);
+      // Use getUserByUsername from the storage interface instead of getAllUsers
+      const assignedUser = await storage.getUserByUsername(validatedData.assignedTo);
       
       if (!assignedUser) {
         return res.status(400).json({ 
