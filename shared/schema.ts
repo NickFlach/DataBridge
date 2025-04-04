@@ -191,17 +191,16 @@ export const zkIdentities = pgTable("zk_identities", {
   identityCommitment: text("identity_commitment").notNull().unique(),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
-  trapdoor: text("trapdoor").notNull(),
-  nullifier: text("nullifier").notNull(),
   enabled: boolean("enabled").notNull().default(true)
+  // Note: trapdoor and nullifier are not stored in the database for security reasons
+  // They are private components that should remain with the user
 });
 
 export const insertZkIdentitySchema = createInsertSchema(zkIdentities).pick({
   userId: true,
   identityCommitment: true,
-  trapdoor: true,
-  nullifier: true,
-  enabled: true
+  enabled: true,
+  createdAt: true
 });
 
 // ZK Agent Groups table (groups of agents who can prove membership)

@@ -699,15 +699,13 @@ export class MemStorage implements IStorage {
   // ZK Identity operations
   private createZkIdentityInternal(insertIdentity: InsertZkIdentity): ZkIdentity {
     const id = this.zkIdentityId++;
-    const createdAt = new Date();
+    const createdAt = insertIdentity.createdAt || new Date();
     const updatedAt = new Date();
     
     const identity: ZkIdentity = {
       id,
       userId: insertIdentity.userId,
       identityCommitment: insertIdentity.identityCommitment,
-      trapdoor: insertIdentity.trapdoor,
-      nullifier: insertIdentity.nullifier,
       enabled: insertIdentity.enabled ?? true,
       createdAt,
       updatedAt
@@ -1148,17 +1146,20 @@ export class MemStorage implements IStorage {
   // Encrypted Messages operations
   private createEncryptedMessageInternal(insertMessage: InsertEncryptedMessage): EncryptedMessage {
     const id = this.encryptedMessageId++;
-    const timestamp = new Date();
+    const createdAt = new Date();
     
     const message: EncryptedMessage = {
       id,
       groupId: insertMessage.groupId,
       senderId: insertMessage.senderId,
       encryptedContent: insertMessage.encryptedContent,
-      senderCommitment: insertMessage.senderCommitment,
-      timestamp,
-      nullifierHash: insertMessage.nullifierHash,
-      zkProof: insertMessage.zkProof,
+      iv: insertMessage.iv,
+      ephemPublicKey: insertMessage.ephemPublicKey,
+      mac: insertMessage.mac,
+      messageType: insertMessage.messageType || "OPERATIONAL",
+      threadId: insertMessage.threadId || null,
+      priority: insertMessage.priority || "MEDIUM",
+      createdAt
     };
     
     this.encryptedMessagesList.set(id, message);
@@ -1167,7 +1168,7 @@ export class MemStorage implements IStorage {
   
   async getEncryptedMessages(groupId?: number, senderId?: number): Promise<EncryptedMessage[]> {
     const messages = Array.from(this.encryptedMessagesList.values())
-      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
     
     if (groupId && senderId) {
       return messages.filter(msg => msg.groupId === groupId && msg.senderId === senderId);

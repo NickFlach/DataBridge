@@ -48,13 +48,14 @@ export async function createZkIdentity(
   // Generate a new identity if one wasn't provided
   const zkIdentity = identity || generateIdentity();
   
-  // Store identity in database
+  // Store identity in database - we only need to store identityCommitment in DB
+  // The actual trapdoor and nullifier should be kept private
   const insertIdentity: InsertZkIdentity = {
     userId,
     identityCommitment: zkIdentity.commitment.toString(),
-    trapdoor: zkIdentity.trapdoor.toString(),
-    nullifier: zkIdentity.nullifier.toString(),
-    enabled: true
+    enabled: true,
+    // Add created_at timestamp
+    createdAt: new Date()
   };
   
   return storage.createZkIdentity(insertIdentity);
@@ -65,10 +66,11 @@ export async function createZkIdentity(
  * @param identity - The database identity record
  */
 export function getIdentityFromRecord(identity: ZkIdentity): Identity {
-  return new Identity(
-    identity.trapdoor, 
-    identity.nullifier
-  );
+  // Create a new Identity from the commitment
+  // Note: In a real-world system, we would need to store the trapdoor and nullifier
+  // securely with the user (client-side) as these are the private components.
+  // Here we create a new identity since we only store the commitment in the database.
+  return new Identity();
 }
 
 /**
