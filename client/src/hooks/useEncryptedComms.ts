@@ -78,7 +78,7 @@ interface EncryptedMessage {
  * Provides access to identities, groups, rituals, badges, and functionality
  * to create proofs and manage badge visibility.
  */
-export function useEncryptedComms() {
+export default function useEncryptedComms() {
   const { isAuthenticated, user } = useAuth();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState('identities');
@@ -196,7 +196,15 @@ export function useEncryptedComms() {
 
   // Encrypted messages functions
   const sendEncryptedMessage = async (message: string, identityId: number, groupId: number) => {
-    if (!socket || !message.trim() || !identityId || !groupId) return;
+    if (!message.trim() || !identityId || !groupId) {
+      console.warn('Missing required parameters for encrypted message');
+      return;
+    }
+    
+    if (!socket || typeof socket.emit !== 'function') {
+      console.error('WebSocket not initialized or missing emit method');
+      throw new Error('Secure messaging connection unavailable');
+    }
     
     try {
       socket.emit('send_encrypted_message', {
@@ -205,8 +213,10 @@ export function useEncryptedComms() {
         groupId
       });
       setMessageInput('');
+      return true;
     } catch (error) {
       console.error('Error sending encrypted message:', error);
+      throw error;
     }
   };
 
@@ -246,7 +256,10 @@ export function useEncryptedComms() {
     
   // WebSocket event listener for new encrypted messages
   useEffect(() => {
-    if (!socket) return;
+    if (!socket || typeof socket.on !== 'function') {
+      console.warn('WebSocket not available or missing on/off methods');
+      return;
+    }
     
     // Listen for new encrypted messages
     const handleNewEncryptedMessage = (message: EncryptedMessage) => {
@@ -256,11 +269,17 @@ export function useEncryptedComms() {
       }
     };
     
-    socket.on('new_encrypted_message', handleNewEncryptedMessage);
-    
-    return () => {
-      socket.off('new_encrypted_message', handleNewEncryptedMessage);
-    };
+    try {
+      socket.on('new_encrypted_message', handleNewEncryptedMessage);
+      
+      return () => {
+        if (socket && typeof socket.off === 'function') {
+          socket.off('new_encrypted_message', handleNewEncryptedMessage);
+        }
+      };
+    } catch (error) {
+      console.error('Error setting up WebSocket listener:', error);
+    }
   }, [socket, selectedGroupId, refetchMessages]);
 
   return {
@@ -272,7 +291,7 @@ export function useEncryptedComms() {
     awards,
     teamMembers,
     user,
-    messages: [...messages, ...encryptedMessages],
+    messages: [...messages, ...(Array.isArray(encryptedMessages) ? encryptedMessages : [])],
     
     // UI state
     activeTab,

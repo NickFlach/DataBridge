@@ -142,3 +142,8 @@ export function subscribeToConnectionState(callback: (isConnected: boolean) => v
 export function isWebSocketConnected() {
   return socket && socket.readyState === WebSocket.OPEN;
 }
+
+// Add function to get the socket instance
+export function getWebSocketInstance() {
+  return socket;
+}

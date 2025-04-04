@@ -1,5 +1,5 @@
 import { createContext, useContext, useCallback, useState, useEffect, ReactNode, useRef } from "react";
-import { connectWebSocket, disconnectWebSocket, subscribeToMessages, subscribeToConnectionState, sendWebSocketMessage } from "@/lib/websocket";
+import { connectWebSocket, disconnectWebSocket, subscribeToMessages, subscribeToConnectionState, sendWebSocketMessage, getWebSocketInstance } from "@/lib/websocket";
 import { WebSocketMessage } from "@/types";
 import { useToast } from "@/hooks/use-toast";
 
@@ -9,6 +9,7 @@ interface WebSocketContextType {
   disconnect: () => void;
   sendMessage: (message: any) => boolean;
   lastMessage: WebSocketMessage | null;
+  socket: any;
 }
 
 export const WebSocketContext = createContext<WebSocketContextType>({
@@ -17,6 +18,7 @@ export const WebSocketContext = createContext<WebSocketContextType>({
   disconnect: () => {},
   sendMessage: () => false,
   lastMessage: null,
+  socket: null,
 });
 
 export const useWebSocket = () => useContext(WebSocketContext);
@@ -28,6 +30,7 @@ interface WebSocketProviderProps {
 export const WebSocketProvider = ({ children }: WebSocketProviderProps) => {
   const [isConnected, setIsConnected] = useState<boolean>(false);
   const [lastMessage, setLastMessage] = useState<WebSocketMessage | null>(null);
+  const [socket, setSocket] = useState<any>(null);
   const { toast } = useToast();
 
   // Handle incoming messages
@@ -128,9 +131,14 @@ export const WebSocketProvider = ({ children }: WebSocketProviderProps) => {
       }
     };
   }, [handleMessage, handleConnectionChange]);
+  
+  // Update socket reference whenever the connection changes
+  useEffect(() => {
+    setSocket(getWebSocketInstance());
+  }, [isConnected]);
 
   return (
-    <WebSocketContext.Provider value={{ isConnected, connect, disconnect, sendMessage, lastMessage }}>
+    <WebSocketContext.Provider value={{ isConnected, connect, disconnect, sendMessage, lastMessage, socket }}>
       {children}
     </WebSocketContext.Provider>
   );

@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import VoynichGlyph from './VoynichGlyph';
-import { useEncryptedComms } from '@/hooks/useEncryptedComms';
+import useEncryptedComms from '@/hooks/useEncryptedComms';
 
 // Types for the component
 interface ZkIdentity {
@@ -72,6 +72,8 @@ interface ZkBadgeAward {
  */
 export default function EncryptedComms() {
   const { toast } = useToast();
+  const [selectedIdentityId, setSelectedIdentityId] = useState<number | string>('');
+  const [connectionError, setConnectionError] = useState<string | null>(null);
   const {
     identities,
     groups,
@@ -80,12 +82,19 @@ export default function EncryptedComms() {
     awards,
     teamMembers,
     user,
+    messages,
     activeTab,
     setActiveTab,
+    messageInput,
+    setMessageInput,
+    selectedGroupId,
+    setSelectedGroupId,
     isLoading,
     createIdentity,
     generateProof,
-    toggleBadgeVisibility
+    toggleBadgeVisibility,
+    sendEncryptedMessage,
+    refetchMessages
   } = useEncryptedComms() as {
     identities: ZkIdentity[];
     groups: ZkAgentGroup[];
@@ -94,12 +103,19 @@ export default function EncryptedComms() {
     awards: ZkBadgeAward[];
     teamMembers: any[];
     user: any;
+    messages: any[];
     activeTab: string;
     setActiveTab: (tab: string) => void;
+    messageInput: string;
+    setMessageInput: (input: string) => void;
+    selectedGroupId: number | null;
+    setSelectedGroupId: (id: number | null) => void;
     isLoading: boolean;
     createIdentity: (codeName?: string) => Promise<any>;
     generateProof: (identityId: number, ritualId: number) => Promise<any>;
     toggleBadgeVisibility: (awardId: number, isVisible: boolean) => Promise<any>;
+    sendEncryptedMessage: (message: string, identityId: number, groupId: number) => Promise<void>;
+    refetchMessages: () => void;
   };
 
   // Function to generate a random codename
@@ -185,6 +201,50 @@ export default function EncryptedComms() {
       });
     }
   };
+  
+  const handleSendMessage = async () => {
+    if (!messageInput.trim() || !selectedIdentityId || !selectedGroupId) return;
+    
+    try {
+      // Reset connection error if it exists
+      if (connectionError) {
+        setConnectionError(null);
+      }
+      
+      await sendEncryptedMessage(
+        messageInput, 
+        typeof selectedIdentityId === 'string' ? parseInt(selectedIdentityId) : selectedIdentityId, 
+        selectedGroupId
+      );
+      
+      // Clear the input field after sending
+      setMessageInput('');
+      
+      // Refresh messages
+      refetchMessages();
+      
+      toast({
+        title: "Message Transmitted",
+        description: "Your encrypted message has been securely transmitted.",
+        className: "bg-black border border-phosphor text-phosphor font-mono",
+        duration: 3000
+      });
+    } catch (error: any) {
+      console.error("Error sending message:", error);
+      
+      // Check if the error is specifically a connection error
+      if (error.message && error.message.includes("connection") || error.message?.includes("WebSocket")) {
+        setConnectionError("SECURE CHANNEL UNAVAILABLE: WebSocket connection failed. Verify network connectivity and try again.");
+      } else {
+        toast({
+          title: "Transmission Failed",
+          description: error.message || "Could not send your encrypted message. Please try again.",
+          variant: "destructive",
+          className: "bg-black border border-red-800 text-red-400 font-mono"
+        });
+      }
+    }
+  };
 
   return (
     <div className="bg-obsidian-light rounded-sm border border-obsidian-light overflow-hidden flex flex-col">
@@ -197,11 +257,12 @@ export default function EncryptedComms() {
       <div className="p-3 flex-grow overflow-y-auto">
       
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid grid-cols-4 w-full bg-black/30 border border-phosphor/20">
+        <TabsList className="grid grid-cols-5 w-full bg-black/30 border border-phosphor/20">
           <TabsTrigger value="identities" className="data-[state=active]:bg-black/50 data-[state=active]:text-phosphor font-mono text-xs">CODENAMES</TabsTrigger>
           <TabsTrigger value="rituals" className="data-[state=active]:bg-black/50 data-[state=active]:text-amber font-mono text-xs">PROTOCOLS</TabsTrigger>
           <TabsTrigger value="proofs" className="data-[state=active]:bg-black/50 data-[state=active]:text-phosphor font-mono text-xs">VERIFICATION</TabsTrigger>
           <TabsTrigger value="badges" className="data-[state=active]:bg-black/50 data-[state=active]:text-amber font-mono text-xs">ACCOLADES</TabsTrigger>
+          <TabsTrigger value="messaging" className="data-[state=active]:bg-black/50 data-[state=active]:text-phosphor font-mono text-xs">MESSAGING</TabsTrigger>
         </TabsList>
         
         {/* Identities Tab */}
@@ -439,6 +500,160 @@ export default function EncryptedComms() {
                   </Card>
                 );
               })}
+            </div>
+          )}
+        </TabsContent>
+        
+        {/* Encrypted Messaging Tab */}
+        <TabsContent value="messaging" className="space-y-4 p-2">
+          <h3 className="text-lg font-semibold">Cryptographically Secure Messaging</h3>
+          
+          <div className="bg-black/20 p-4 border border-phosphor/20 rounded-md mb-4">
+            <h4 className="text-phosphor font-mono text-sm mb-2">SECURE MESSAGING PROTOCOL</h4>
+            <p className="text-xs text-static mb-2">
+              This encrypted channel allows communication between agents with zero knowledge of sender identity.
+              All messages are protected with end-to-end encryption and zero-knowledge proofs.
+            </p>
+            <ul className="list-disc list-inside text-xs text-static space-y-1 ml-2">
+              <li>Messages are cryptographically secured and cannot be traced to your true identity</li>
+              <li>Only members of the selected group with valid cryptographic proofs can access messages</li>
+              <li>No records of message metadata are stored in permanent databases</li>
+            </ul>
+          </div>
+          
+          {identities.length === 0 ? (
+            <div className="text-center py-8 border border-dashed border-static-dark/30 rounded-md">
+              <VoynichGlyph symbol="ℵ" color="amber" size="lg" />
+              <div className="mt-4 text-static">
+                No cryptographic identity detected. Generate a CODENAME first to engage in secure messaging.
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-xs font-mono text-static">SELECT YOUR CODENAME:</label>
+                  <select 
+                    className="w-full bg-black/40 border border-phosphor/30 rounded p-2 text-phosphor"
+                    disabled={identities.length === 0 || isLoading}
+                    value={selectedIdentityId}
+                    onChange={(e) => setSelectedIdentityId(Number(e.target.value))}
+                  >
+                    <option value="">Select a codename...</option>
+                    {identities.map(identity => (
+                      <option key={identity.id} value={identity.id}>
+                        {(() => {
+                          const teamMember = teamMembers.find(tm => tm.userId === identity.userId);
+                          return teamMember?.codeName || `SIGMA-${identity.id.toString().padStart(4, '0')}`;
+                        })()}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                
+                <div className="space-y-2">
+                  <label className="text-xs font-mono text-static">SELECT TARGET GROUP:</label>
+                  <select 
+                    className="w-full bg-black/40 border border-phosphor/30 rounded p-2 text-phosphor"
+                    disabled={groups.length === 0 || isLoading}
+                    value={selectedGroupId || ''}
+                    onChange={(e) => setSelectedGroupId(e.target.value ? Number(e.target.value) : null)}
+                  >
+                    <option value="">Select a group...</option>
+                    {groups.map(group => (
+                      <option key={group.id} value={group.id}>
+                        {group.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              
+              {/* Message display area */}
+              <div className="bg-black/30 border border-static-dark/30 rounded-md h-64 overflow-y-auto p-3">
+                <div className="flex flex-col space-y-2">
+                  {connectionError ? (
+                    <div className="bg-red-900/30 border border-red-800/50 text-red-400 p-2 rounded text-xs font-mono text-center">
+                      {connectionError}
+                      <div className="mt-2">
+                        <Button 
+                          size="sm" 
+                          variant="outline" 
+                          className="border-amber text-amber text-xs hover:bg-amber hover:text-black"
+                          onClick={() => {
+                            setConnectionError(null);
+                            // Attempt to reconnect by refreshing data
+                            refetchMessages();
+                          }}
+                        >
+                          RETRY CONNECTION
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="text-center text-xs text-static-dark py-2">
+                      {messages.length === 0 
+                        ? "---- SECURE COMMUNICATIONS CHANNEL READY ----" 
+                        : "---- SECURE COMMUNICATIONS CHANNEL ESTABLISHED ----"}
+                    </div>
+                  )}
+                  
+                  {messages.length === 0 && !selectedGroupId ? (
+                    <div className="text-center text-xs text-static-dark py-4">
+                      Select a codename and a target group to begin secure communications
+                    </div>
+                  ) : messages.length === 0 && selectedGroupId ? (
+                    <div className="text-center text-xs text-static-dark py-4">
+                      No encrypted communications have been recorded for this channel
+                    </div>
+                  ) : (
+                    messages.map((message, index) => {
+                      // Determine if the message is from the current user or another agent
+                      const isSentByCurrentIdentity = message.senderId === selectedIdentityId;
+                      const senderName = isSentByCurrentIdentity 
+                        ? "YOU" 
+                        : message.senderCodename || `AGENT-${message.senderId.toString().padStart(4, '0')}`;
+                      
+                      return (
+                        <div 
+                          key={index} 
+                          className={`${isSentByCurrentIdentity ? "ml-auto bg-phosphor/20 text-phosphor" : "mr-auto bg-black/50 text-amber"} max-w-[80%] p-2 rounded text-xs font-mono`}
+                        >
+                          <div className="text-static-dark text-[10px] mb-1">
+                            {senderName} • {new Date(message.timestamp || message.createdAt).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                          </div>
+                          {message.content || message.decryptedContent || message.encryptedContent}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+              
+              {/* Message input */}
+              <div className="flex space-x-2">
+                <input
+                  type="text"
+                  placeholder="Enter encrypted message..."
+                  className="flex-grow bg-black/40 border border-phosphor/30 rounded p-2 text-phosphor"
+                  value={messageInput}
+                  onChange={(e) => setMessageInput(e.target.value)}
+                  disabled={!selectedIdentityId || !selectedGroupId || isLoading}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && messageInput.trim()) {
+                      handleSendMessage();
+                    }
+                  }}
+                />
+                <Button 
+                  variant="outline" 
+                  className="border-phosphor text-phosphor hover:bg-phosphor hover:text-black"
+                  disabled={!messageInput.trim() || !selectedIdentityId || !selectedGroupId || isLoading}
+                  onClick={handleSendMessage}
+                >
+                  TRANSMIT
+                </Button>
+              </div>
             </div>
           )}
         </TabsContent>
