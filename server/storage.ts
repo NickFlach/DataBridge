@@ -205,7 +205,7 @@ export class MemStorage implements IStorage {
     const admin = this.createUserInternal({
       username: "admin",
       password: "admin123",
-      accessCode: "1234",
+      accessCode: "admin",
       role: "Administrator"
     });
     
@@ -492,6 +492,15 @@ export class MemStorage implements IStorage {
 
   async createUser(insertUser: InsertUser): Promise<User> {
     return this.createUserInternal(insertUser);
+  }
+  
+  async updateUser(id: number, updates: Partial<InsertUser>): Promise<User | undefined> {
+    const user = this.users.get(id);
+    if (!user) return undefined;
+    
+    const updatedUser = { ...user, ...updates };
+    this.users.set(id, updatedUser);
+    return updatedUser;
   }
   
   // Team member operations

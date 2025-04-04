@@ -102,7 +102,7 @@ const AuthScreen = () => {
             onKeyDown={handleKeyDown}
           />
           {error && <p className="text-danger text-xs mt-1 text-left">{error}</p>}
-          <p className="text-phosphor text-xs mt-1 text-left">Default admin access code: 1234</p>
+          <p className="text-phosphor text-xs mt-1 text-left">Default admin access code: admin</p>
           <p className="text-phosphor text-xs mt-1 text-left">Other access codes: 5678 (analyst), 9012 (operator)</p>
         </motion.div>
         

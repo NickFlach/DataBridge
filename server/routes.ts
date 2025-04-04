@@ -397,8 +397,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (updates.accessCode && teamMember?.userId) {
         const user = await storage.getUser(teamMember.userId);
         if (user) {
-          await storage.createUser({
-            ...user,
+          await storage.updateUser(user.id, {
             accessCode: updates.accessCode
           });
         }
