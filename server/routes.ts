@@ -385,7 +385,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const updates = schema.parse(req.body);
       console.log("Validated updates:", updates);
       
-      // Update the team member
+      // If access code is provided, update the user first
+      if (updates.accessCode && teamMember?.userId) {
+        const user = await storage.getUser(teamMember.userId);
+        if (user) {
+          await storage.updateUser(user.id, {
+            accessCode: updates.accessCode
+          });
+        }
+      }
+      
+      // Update the team member (excluding accessCode since it's handled separately)
       const updatedTeamMember = await storage.updateTeamMember(id, {
         role: updates.role,
         status: updates.status,
