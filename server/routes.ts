@@ -228,15 +228,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Operation not permitted" });
       }
       
-      const schema = insertTeamMemberSchema.extend({
-        username: z.string().min(1),
-        accessCode: z.string().min(4)
+      console.log("Team member creation request body:", req.body);
+      
+      // Define validation schema with more detailed error messages
+      const schema = z.object({
+        username: z.string().min(3, "Username must be at least 3 characters"),
+        accessCode: z.string().min(4, "Access code must be at least 4 characters"),
+        role: z.string().min(1, "Role is required"),
+        status: z.string().optional(),
+        initials: z.string().min(1, "Initials are required"),
+        color: z.string().min(1, "Color is required"),
+        codeName: z.string().min(3, "Code name must be at least 3 characters"),
+        clearanceLevel: z.string().min(1, "Clearance level is required"),
+        specialization: z.string().min(3, "Specialization must be at least 3 characters"),
+        fieldExperience: z.number().or(z.string().transform(val => parseInt(val, 10))).default(0),
+        activeDeployment: z.boolean().or(z.string().transform(val => val === 'true')).default(false)
       });
+      
+      // Validate request body
+      const validData = schema.safeParse(req.body);
+      
+      if (!validData.success) {
+        console.error("Validation error:", validData.error);
+        return res.status(400).json({ 
+          message: validData.error.errors[0]?.message || "Required field missing or invalid" 
+        });
+      }
       
       const { 
         username, accessCode, role, status, initials, color,
         codeName, clearanceLevel, specialization, fieldExperience, activeDeployment 
-      } = schema.parse(req.body);
+      } = validData.data;
       
       // First create the user
       const newUser = await storage.createUser({
@@ -245,6 +267,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         accessCode,
         role
       });
+      
+      console.log("Created new user:", newUser);
       
       // Then create the team member
       const newTeamMember = await storage.createTeamMember({
@@ -256,8 +280,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
         codeName,
         clearanceLevel,
         specialization,
-        fieldExperience,
-        activeDeployment
+        fieldExperience: typeof fieldExperience === 'number' ? fieldExperience : 0,
+        activeDeployment: activeDeployment || false
       });
       
       // Add operation log
