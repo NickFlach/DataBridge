@@ -148,13 +148,19 @@ export default function useEncryptedComms() {
 
   // Create a new ZK identity
   const createIdentityMutation = useMutation({
-    mutationFn: async (data?: { codeName: string }) => {
+    mutationFn: async (data: { codeName?: string } | undefined) => {
+      // Ensure we send a properly formatted object
+      console.log("Creating identity with payload:", data);
       return apiRequest('/api/zk/identities', 'POST', data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/zk/identities'] });
       queryClient.invalidateQueries({ queryKey: ['/api/team'] }); // Refresh team members if codename was updated
     },
+    onError: (error: any) => {
+      console.error("Error creating identity:", error);
+      throw error; // Re-throw to handle in component
+    }
   });
 
   // Generate a proof for an engagement ritual
@@ -167,6 +173,10 @@ export default function useEncryptedComms() {
       queryClient.invalidateQueries({ queryKey: ['/api/zk/proofs'] });
       queryClient.invalidateQueries({ queryKey: ['/api/zk/awards'] });
     },
+    onError: (error: any) => {
+      console.error("Error generating proof:", error);
+      throw error; // Re-throw to handle in component
+    }
   });
 
   // Toggle badge visibility
@@ -181,7 +191,13 @@ export default function useEncryptedComms() {
 
   // Create identity function
   const createIdentity = async (codeName?: string) => {
-    return createIdentityMutation.mutateAsync(codeName ? { codeName } : undefined);
+    try {
+      const payload = codeName ? { codeName } : undefined;
+      return await createIdentityMutation.mutateAsync(payload);
+    } catch (error) {
+      console.error("Error in createIdentity:", error);
+      throw error; // Re-throw to be handled by the caller
+    }
   };
 
   // Generate proof function
