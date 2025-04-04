@@ -132,15 +132,12 @@ const EngagementVerifier: React.FC = () => {
       });
 
       // API call to generate and verify the proof
-      const response = await apiRequest('/api/zk/verify-engagement', {
-        method: 'POST',
-        body: JSON.stringify({
-          identityId: selectedIdentityId,
-          ritualId: selectedRitualId,
-          targetType: entityType,
-          targetId: selectedEntityId,
-          challengeResponse: challengeResponse || undefined
-        })
+      const response = await apiRequest('POST', '/api/zk/verify-engagement', {
+        identityId: selectedIdentityId,
+        ritualId: selectedRitualId,
+        targetType: entityType,
+        targetId: selectedEntityId,
+        challengeResponse: challengeResponse || undefined
       });
 
       setVerificationStatus({

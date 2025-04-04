@@ -151,7 +151,7 @@ export default function useEncryptedComms() {
     mutationFn: async (data: { codeName?: string } | undefined) => {
       // Ensure we send a properly formatted object
       console.log("Creating identity with payload:", data);
-      return apiRequest('/api/zk/identities', 'POST', data);
+      return apiRequest('POST', '/api/zk/identities', data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/zk/identities'] });
@@ -166,7 +166,7 @@ export default function useEncryptedComms() {
   // Generate a proof for an engagement ritual
   const generateProofMutation = useMutation({
     mutationFn: async ({ identityId, ritualId }: { identityId: number; ritualId: number }) => {
-      return apiRequest('/api/zk/proofs', 'POST', { identityId, ritualId });
+      return apiRequest('POST', '/api/zk/proofs', { identityId, ritualId });
     },
     onSuccess: () => {
       // Invalidate both proofs and badges, as a new proof might earn a badge
@@ -182,7 +182,7 @@ export default function useEncryptedComms() {
   // Toggle badge visibility
   const toggleBadgeVisibilityMutation = useMutation({
     mutationFn: async ({ awardId, isVisible }: { awardId: number; isVisible: boolean }) => {
-      return apiRequest(`/api/zk/awards/${awardId}`, 'PATCH', { publiclyVisible: isVisible });
+      return apiRequest('PATCH', `/api/zk/awards/${awardId}`, { publiclyVisible: isVisible });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/zk/awards'] });
@@ -246,7 +246,7 @@ export default function useEncryptedComms() {
     queryKey: ['/api/zk/messages', selectedGroupId],
     queryFn: async () => {
       if (!selectedGroupId) return [];
-      return apiRequest(`/api/zk/messages?groupId=${selectedGroupId}`, 'GET');
+      return apiRequest('GET', `/api/zk/messages?groupId=${selectedGroupId}`);
     },
     enabled: isAuthenticated && selectedGroupId !== null,
   });
