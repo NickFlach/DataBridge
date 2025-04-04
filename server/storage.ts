@@ -13,7 +13,9 @@ import {
   zkEngagementRituals, type ZkEngagementRitual, type InsertZkEngagementRitual,
   zkProofSubmissions, type ZkProofSubmission, type InsertZkProofSubmission,
   zkBadges, type ZkBadge, type InsertZkBadge,
-  zkBadgeAwards, type ZkBadgeAward, type InsertZkBadgeAward
+  zkBadgeAwards, type ZkBadgeAward, type InsertZkBadgeAward,
+  // Encrypted communication
+  encryptedMessages, type EncryptedMessage, type InsertEncryptedMessage
 } from "@shared/schema";
 
 // Storage interface with all required CRUD operations
@@ -104,6 +106,11 @@ export interface IStorage {
   getZkBadgeAward(id: number): Promise<ZkBadgeAward | undefined>;
   createZkBadgeAward(award: InsertZkBadgeAward): Promise<ZkBadgeAward>;
   updateZkBadgeAward(id: number, updates: Partial<InsertZkBadgeAward>): Promise<ZkBadgeAward | undefined>;
+  
+  // Encrypted Messages operations
+  getEncryptedMessages(groupId?: number, senderId?: number): Promise<EncryptedMessage[]>;
+  getEncryptedMessage(id: number): Promise<EncryptedMessage | undefined>;
+  createEncryptedMessage(message: InsertEncryptedMessage): Promise<EncryptedMessage>;
 }
 
 export class MemStorage implements IStorage {
@@ -123,6 +130,7 @@ export class MemStorage implements IStorage {
   private zkProofSubmissionsList: Map<number, ZkProofSubmission>;
   private zkBadgesList: Map<number, ZkBadge>;
   private zkBadgeAwardsList: Map<number, ZkBadgeAward>;
+  private encryptedMessagesList: Map<number, EncryptedMessage>;
   
   private userId: number;
   private teamMemberId: number;
@@ -140,6 +148,7 @@ export class MemStorage implements IStorage {
   private zkProofSubmissionId: number;
   private zkBadgeId: number;
   private zkBadgeAwardId: number;
+  private encryptedMessageId: number;
 
   constructor() {
     this.users = new Map();
@@ -158,6 +167,7 @@ export class MemStorage implements IStorage {
     this.zkProofSubmissionsList = new Map();
     this.zkBadgesList = new Map();
     this.zkBadgeAwardsList = new Map();
+    this.encryptedMessagesList = new Map();
     
     this.userId = 1;
     this.teamMemberId = 1;
@@ -175,6 +185,7 @@ export class MemStorage implements IStorage {
     this.zkProofSubmissionId = 1;
     this.zkBadgeId = 1;
     this.zkBadgeAwardId = 1;
+    this.encryptedMessageId = 1;
     
     // Add some initial data
     this.initializeData();
@@ -1067,6 +1078,49 @@ export class MemStorage implements IStorage {
     const updatedAward = { ...award, ...updates };
     this.zkBadgeAwardsList.set(id, updatedAward);
     return updatedAward;
+  }
+
+  // Encrypted Messages operations
+  private createEncryptedMessageInternal(insertMessage: InsertEncryptedMessage): EncryptedMessage {
+    const id = this.encryptedMessageId++;
+    const timestamp = new Date();
+    
+    const message: EncryptedMessage = {
+      id,
+      groupId: insertMessage.groupId,
+      senderId: insertMessage.senderId,
+      encryptedContent: insertMessage.encryptedContent,
+      senderCommitment: insertMessage.senderCommitment,
+      timestamp,
+      nullifierHash: insertMessage.nullifierHash,
+      zkProof: insertMessage.zkProof,
+    };
+    
+    this.encryptedMessagesList.set(id, message);
+    return message;
+  }
+  
+  async getEncryptedMessages(groupId?: number, senderId?: number): Promise<EncryptedMessage[]> {
+    const messages = Array.from(this.encryptedMessagesList.values())
+      .sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
+    
+    if (groupId && senderId) {
+      return messages.filter(msg => msg.groupId === groupId && msg.senderId === senderId);
+    } else if (groupId) {
+      return messages.filter(msg => msg.groupId === groupId);
+    } else if (senderId) {
+      return messages.filter(msg => msg.senderId === senderId);
+    }
+    
+    return messages;
+  }
+  
+  async getEncryptedMessage(id: number): Promise<EncryptedMessage | undefined> {
+    return this.encryptedMessagesList.get(id);
+  }
+  
+  async createEncryptedMessage(message: InsertEncryptedMessage): Promise<EncryptedMessage> {
+    return this.createEncryptedMessageInternal(message);
   }
 }
 

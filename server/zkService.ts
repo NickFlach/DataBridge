@@ -17,13 +17,15 @@ import {
   ZkProofSubmission, 
   ZkBadge,
   ZkBadgeAward,
+  EncryptedMessage,
   InsertZkIdentity,
   InsertZkAgentGroup,
   InsertZkGroupMembership,
   InsertZkEngagementRitual,
   InsertZkProofSubmission,
   InsertZkBadge,
-  InsertZkBadgeAward
+  InsertZkBadgeAward,
+  InsertEncryptedMessage
 } from "@shared/schema";
 
 /**
@@ -429,4 +431,72 @@ async function getUserProofCount(
   }
   
   return count;
+}
+
+/**
+ * Send an encrypted message to a group
+ * @param senderId - The identity ID of the sender
+ * @param groupId - The group ID to send to
+ * @param encryptedContent - The encrypted message content
+ * @param iv - Initialization vector
+ * @param ephemPublicKey - Ephemeral public key
+ * @param mac - Message authentication code
+ * @param messageType - Type of message (OPERATIONAL, TACTICAL, etc.)
+ * @param threadId - Optional thread ID for message threading
+ * @param priority - Message priority level
+ */
+export async function sendEncryptedMessage(
+  senderId: number,
+  groupId: number,
+  encryptedContent: string,
+  iv: string,
+  ephemPublicKey: string,
+  mac: string,
+  messageType: string = "OPERATIONAL",
+  threadId?: string,
+  priority: string = "MEDIUM"
+): Promise<EncryptedMessage | null> {
+  // Verify the sender is part of the group
+  const memberships = await storage.getZkGroupMemberships(groupId, senderId);
+  if (!memberships.length || !memberships.some(m => m.active)) {
+    console.error("Sender is not an active member of the group");
+    return null;
+  }
+  
+  // Create the message
+  const message: InsertEncryptedMessage = {
+    senderId,
+    groupId,
+    encryptedContent,
+    iv,
+    ephemPublicKey,
+    mac,
+    messageType,
+    threadId: threadId || null,
+    priority
+  };
+  
+  return storage.createEncryptedMessage(message);
+}
+
+/**
+ * Get encrypted messages for a group
+ * @param groupId - The group ID
+ * @param identityId - Optional identity ID to filter by sender
+ */
+export async function getEncryptedMessages(
+  groupId: number,
+  identityId?: number
+): Promise<EncryptedMessage[]> {
+  return storage.getEncryptedMessages(groupId, identityId);
+}
+
+/**
+ * Get a specific encrypted message
+ * @param messageId - The message ID
+ */
+export async function getEncryptedMessage(
+  messageId: number
+): Promise<EncryptedMessage | null> {
+  return storage.getEncryptedMessage(messageId) || null;
 }

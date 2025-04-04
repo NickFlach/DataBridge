@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
+import { useWebSocket } from '@/context/WebSocketContext';
 
 // Types for ZK Engagement Protocol
 interface ZkIdentity {
@@ -61,6 +62,17 @@ interface ZkBadgeAward {
   publiclyVisible: boolean;
 }
 
+interface EncryptedMessage {
+  id: number;
+  groupId: number;
+  senderId: number;
+  encryptedContent: string;
+  timestamp: Date;
+  senderCommitment: string;
+  nullifierHash: string;
+  zkProof: string;
+}
+
 /**
  * Custom hook for managing Zero-Knowledge Engagement Protocol
  * Provides access to identities, groups, rituals, badges, and functionality
@@ -70,6 +82,10 @@ export function useEncryptedComms() {
   const { isAuthenticated, user } = useAuth();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState('identities');
+  const { socket } = useWebSocket();
+  const [messages, setMessages] = useState<EncryptedMessage[]>([]);
+  const [messageInput, setMessageInput] = useState('');
+  const [selectedGroupId, setSelectedGroupId] = useState<number | null>(null);
   
   // Fetch team members to get codenames
   const {
@@ -178,6 +194,37 @@ export function useEncryptedComms() {
     return toggleBadgeVisibilityMutation.mutateAsync({ awardId, isVisible });
   };
 
+  // Encrypted messages functions
+  const sendEncryptedMessage = async (message: string, identityId: number, groupId: number) => {
+    if (!socket || !message.trim() || !identityId || !groupId) return;
+    
+    try {
+      socket.emit('send_encrypted_message', {
+        content: message,
+        identityId,
+        groupId
+      });
+      setMessageInput('');
+    } catch (error) {
+      console.error('Error sending encrypted message:', error);
+    }
+  };
+
+  // Fetch encrypted messages
+  const { 
+    data: encryptedMessages = [],
+    isLoading: isLoadingMessages,
+    isError: isMessagesError,
+    refetch: refetchMessages
+  } = useQuery({
+    queryKey: ['/api/zk/messages', selectedGroupId],
+    queryFn: async () => {
+      if (!selectedGroupId) return [];
+      return apiRequest(`/api/zk/messages?groupId=${selectedGroupId}`, 'GET');
+    },
+    enabled: isAuthenticated && selectedGroupId !== null,
+  });
+
   const isLoading =
     isLoadingIdentities ||
     isLoadingGroups ||
@@ -194,7 +241,27 @@ export function useEncryptedComms() {
     isGroupsError ||
     isRitualsError ||
     isBadgesError ||
-    isAwardsError;
+    isAwardsError ||
+    isMessagesError;
+    
+  // WebSocket event listener for new encrypted messages
+  useEffect(() => {
+    if (!socket) return;
+    
+    // Listen for new encrypted messages
+    const handleNewEncryptedMessage = (message: EncryptedMessage) => {
+      if (message.groupId === selectedGroupId) {
+        setMessages(prevMessages => [...prevMessages, message]);
+        refetchMessages();
+      }
+    };
+    
+    socket.on('new_encrypted_message', handleNewEncryptedMessage);
+    
+    return () => {
+      socket.off('new_encrypted_message', handleNewEncryptedMessage);
+    };
+  }, [socket, selectedGroupId, refetchMessages]);
 
   return {
     // Data
@@ -205,10 +272,15 @@ export function useEncryptedComms() {
     awards,
     teamMembers,
     user,
+    messages: [...messages, ...encryptedMessages],
     
     // UI state
     activeTab,
     setActiveTab,
+    messageInput,
+    setMessageInput,
+    selectedGroupId,
+    setSelectedGroupId,
     
     // Loading and error states
     isLoading,
@@ -218,5 +290,7 @@ export function useEncryptedComms() {
     createIdentity,
     generateProof,
     toggleBadgeVisibility,
+    sendEncryptedMessage,
+    refetchMessages,
   };
 }

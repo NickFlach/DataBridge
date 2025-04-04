@@ -323,6 +323,33 @@ export const insertZkBadgeAwardSchema = createInsertSchema(zkBadgeAwards).pick({
   publiclyVisible: true
 });
 
+// Encrypted Messages table for secure agent-to-agent communication
+export const encryptedMessages = pgTable("encrypted_messages", {
+  id: serial("id").primaryKey(),
+  senderId: integer("sender_id").references(() => zkIdentities.id).notNull(),
+  groupId: integer("group_id").references(() => zkAgentGroups.id).notNull(),
+  encryptedContent: text("encrypted_content").notNull(),
+  iv: text("iv").notNull(),
+  ephemPublicKey: text("ephem_public_key").notNull(),
+  mac: text("mac").notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  messageType: text("message_type").notNull().default("OPERATIONAL"),
+  threadId: text("thread_id"),
+  priority: text("priority").default("MEDIUM")
+});
+
+export const insertEncryptedMessageSchema = createInsertSchema(encryptedMessages).pick({
+  senderId: true,
+  groupId: true,
+  encryptedContent: true,
+  iv: true,
+  ephemPublicKey: true,
+  mac: true,
+  messageType: true,
+  threadId: true,
+  priority: true
+});
+
 // Types for ZK Engagement Protocol
 export type InsertZkIdentity = z.infer<typeof insertZkIdentitySchema>;
 export type ZkIdentity = typeof zkIdentities.$inferSelect;
@@ -344,3 +371,6 @@ export type ZkBadge = typeof zkBadges.$inferSelect;
 
 export type InsertZkBadgeAward = z.infer<typeof insertZkBadgeAwardSchema>;
 export type ZkBadgeAward = typeof zkBadgeAwards.$inferSelect;
+
+export type InsertEncryptedMessage = z.infer<typeof insertEncryptedMessageSchema>;
+export type EncryptedMessage = typeof encryptedMessages.$inferSelect;
