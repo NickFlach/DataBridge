@@ -142,12 +142,15 @@ export default function EncryptedComms() {
       const currentUserTeamMember = teamMembers.find(tm => tm.userId === user?.id);
       let codeName;
       
-      if (currentUserTeamMember?.codeName) {
+      // Check if codeName property exists and use it
+      if (currentUserTeamMember && 'codeName' in currentUserTeamMember && currentUserTeamMember.codeName) {
         // If the user already has a codeName, use it
         codeName = currentUserTeamMember.codeName;
+        console.log("Using existing team member codename:", codeName);
       } else {
-        // Generate a random codename
+        // Generate a random codename if no team member exists or no codeName property
         codeName = generateCodename();
+        console.log("Generated random codename:", codeName);
       }
       
       // Create identity with the codename
@@ -305,7 +308,13 @@ export default function EncryptedComms() {
                         {(() => {
                           // Find the team member with this identity's userId
                           const teamMember = teamMembers.find(tm => tm.userId === identity.userId);
-                          return teamMember?.codeName || `SIGMA-${identity.id.toString().padStart(4, '0')}`;
+                          
+                          // Explicitly check for codeName property and provide fallback
+                          const codeName = teamMember && 'codeName' in teamMember ? 
+                            teamMember.codeName : 
+                            `SIGMA-${identity.id.toString().padStart(4, '0')}`;
+                          
+                          return codeName;
                         })()}
                       </CardTitle>
                       <Badge variant={identity.enabled ? "default" : "outline"} className="bg-phosphor text-black">
@@ -400,7 +409,12 @@ export default function EncryptedComms() {
                                 {(() => {
                                   // Find the team member with this identity's userId
                                   const teamMember = teamMembers.find(tm => tm.userId === identity.userId);
-                                  return teamMember?.codeName || `SIGMA-${identity.id.toString().padStart(4, '0')}`;
+                                  // Explicitly check for codeName property and provide fallback
+                                  const codeName = teamMember && 'codeName' in teamMember ? 
+                                    teamMember.codeName : 
+                                    `SIGMA-${identity.id.toString().padStart(4, '0')}`;
+                                  
+                                  return codeName;
                                 })()}
                               </Button>
                             ))
@@ -544,7 +558,12 @@ export default function EncryptedComms() {
                       <option key={identity.id} value={identity.id}>
                         {(() => {
                           const teamMember = teamMembers.find(tm => tm.userId === identity.userId);
-                          return teamMember?.codeName || `SIGMA-${identity.id.toString().padStart(4, '0')}`;
+                          // Explicitly check for codeName property and provide fallback
+                          const codeName = teamMember && 'codeName' in teamMember ? 
+                            teamMember.codeName : 
+                            `SIGMA-${identity.id.toString().padStart(4, '0')}`;
+                          
+                          return codeName;
                         })()}
                       </option>
                     ))}
