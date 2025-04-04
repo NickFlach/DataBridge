@@ -1195,26 +1195,637 @@ const TeamManagement = () => {
                               <PlusCircle className="h-4 w-4 mr-2" /> Assign Mission
                             </Button>
                             
-                            <Button 
-                              variant="outline" 
-                              className="border-amber text-amber hover:bg-amber/10"
-                            >
-                              <FileText className="h-4 w-4 mr-2" /> Field Report
-                            </Button>
+                            <Dialog>
+                              <DialogTrigger asChild>
+                                <Button 
+                                  variant="outline" 
+                                  className="border-amber text-amber hover:bg-amber/10"
+                                >
+                                  <FileText className="h-4 w-4 mr-2" /> Field Report
+                                </Button>
+                              </DialogTrigger>
+                              <DialogContent className="bg-obsidian border-amber max-w-2xl">
+                                <DialogHeader>
+                                  <DialogTitle className="text-amber flex items-center">
+                                    <FileText className="h-5 w-5 mr-2" /> 
+                                    <span>Field Operation Report</span>
+                                  </DialogTitle>
+                                  <DialogDescription className="text-static">
+                                    Field intelligence report for Agent {selectedMember.codeName || selectedMember.username}
+                                  </DialogDescription>
+                                </DialogHeader>
+                                
+                                <div className="space-y-4">
+                                  <div className="bg-obsidian-dark/80 p-3 rounded-sm border border-obsidian-light/20">
+                                    <div className="flex justify-between items-center">
+                                      <div className="flex items-center">
+                                        <Badge variant="outline" className="border-amber text-amber">OPERATION NIGHTFALL</Badge>
+                                        <span className="ml-2 text-xs text-static-dark">Report #NF-{Math.floor(Math.random() * 9000) + 1000}</span>
+                                      </div>
+                                      <div className="text-xs text-static-dark">Date: {new Date().toLocaleDateString()}</div>
+                                    </div>
+                                    
+                                    <div className="mt-4 space-y-2">
+                                      <div>
+                                        <h4 className="text-sm text-amber font-mono">MISSION SUMMARY</h4>
+                                        <p className="text-static text-xs mt-1">Tactical extraction of intelligence assets from compromised location. Operation required covert infiltration and secure exfiltration under active threat conditions.</p>
+                                      </div>
+                                      
+                                      <div>
+                                        <h4 className="text-sm text-amber font-mono">EXECUTION DETAILS</h4>
+                                        <ul className="text-static text-xs mt-1 space-y-1">
+                                          <li>• Successful infiltration via secondary access point</li>
+                                          <li>• Assets secured at 0400 hours</li>
+                                          <li>• Hostiles encountered during extraction phase</li>
+                                          <li>• Tactical diversion deployed to enable safe exfiltration</li>
+                                          <li>• All team members successfully extracted</li>
+                                        </ul>
+                                      </div>
+                                      
+                                      <div>
+                                        <h4 className="text-sm text-amber font-mono">INTELLIGENCE ACQUIRED</h4>
+                                        <p className="text-static text-xs mt-1">
+                                          <span className="text-phosphor">CLASSIFIED</span> - Requires Level {selectedMember.clearanceLevel?.replace('LEVEL_', '')} access or higher for full report
+                                        </p>
+                                      </div>
+                                      
+                                      <div>
+                                        <h4 className="text-sm text-amber font-mono">ASSESSMENT</h4>
+                                        <div className="grid grid-cols-3 gap-2 mt-1">
+                                          <div className="p-2 bg-obsidian rounded-sm">
+                                            <div className="text-phosphor text-xs">PERFORMANCE</div>
+                                            <div className="text-lg text-phosphor">94%</div>
+                                          </div>
+                                          <div className="p-2 bg-obsidian rounded-sm">
+                                            <div className="text-amber text-xs">RISK FACTOR</div>
+                                            <div className="text-lg text-amber">MEDIUM</div>
+                                          </div>
+                                          <div className="p-2 bg-obsidian rounded-sm">
+                                            <div className="text-static text-xs">OUTCOME</div>
+                                            <div className="text-lg text-static">SUCCESS</div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                  
+                                  <div className="text-right">
+                                    <Button className="bg-amber hover:bg-amber/90 text-black">Download Full Report</Button>
+                                  </div>
+                                </div>
+                              </DialogContent>
+                            </Dialog>
                             
-                            <Button 
-                              variant="outline" 
-                              className="border-static text-static hover:bg-static/10"
-                            >
-                              <BarChart3 className="h-4 w-4 mr-2" /> Performance Review
-                            </Button>
+                            <Dialog>
+                              <DialogTrigger asChild>
+                                <Button 
+                                  variant="outline" 
+                                  className="border-static text-static hover:bg-static/10"
+                                >
+                                  <BarChart3 className="h-4 w-4 mr-2" /> Performance Review
+                                </Button>
+                              </DialogTrigger>
+                              <DialogContent className="bg-obsidian border-static max-w-2xl">
+                                <DialogHeader>
+                                  <DialogTitle className="text-static flex items-center">
+                                    <BarChart3 className="h-5 w-5 mr-2" /> 
+                                    <span>Agent Performance Review</span>
+                                  </DialogTitle>
+                                  <DialogDescription className="text-static-dark">
+                                    Quarterly assessment for Agent {selectedMember.codeName || selectedMember.username}
+                                  </DialogDescription>
+                                </DialogHeader>
+                                
+                                <div className="space-y-4">
+                                  <div className="grid grid-cols-3 gap-3">
+                                    <div className="bg-obsidian-dark/80 p-3 rounded-sm border border-obsidian-light/20">
+                                      <div className="text-static text-sm">Overall Rating</div>
+                                      <div className="text-3xl text-phosphor mt-2">9.4</div>
+                                      <div className="text-xs text-static-dark mt-1">Out of 10.0</div>
+                                    </div>
+                                    
+                                    <div className="bg-obsidian-dark/80 p-3 rounded-sm border border-obsidian-light/20">
+                                      <div className="text-static text-sm">Last Period</div>
+                                      <div className="text-3xl text-amber mt-2">9.1</div>
+                                      <div className="text-xs text-phosphor mt-1">+0.3 Improvement</div>
+                                    </div>
+                                    
+                                    <div className="bg-obsidian-dark/80 p-3 rounded-sm border border-obsidian-light/20">
+                                      <div className="text-static text-sm">Team Ranking</div>
+                                      <div className="text-3xl text-phosphor mt-2">#1</div>
+                                      <div className="text-xs text-static-dark mt-1">Top performer</div>
+                                    </div>
+                                  </div>
+                                  
+                                  <div className="bg-obsidian-dark/80 p-3 rounded-sm border border-obsidian-light/20">
+                                    <h4 className="text-sm text-static font-mono mb-3">PERFORMANCE METRICS</h4>
+                                    <div className="space-y-2">
+                                      <div>
+                                        <div className="flex justify-between text-xs">
+                                          <span className="text-static-dark">Mission Success Rate</span>
+                                          <span className="text-phosphor">97%</span>
+                                        </div>
+                                        <div className="h-1.5 w-full bg-obsidian-light overflow-hidden rounded-sm mt-1">
+                                          <div className="h-full bg-phosphor" style={{ width: '97%' }}></div>
+                                        </div>
+                                      </div>
+                                      
+                                      <div>
+                                        <div className="flex justify-between text-xs">
+                                          <span className="text-static-dark">Intelligence Quality</span>
+                                          <span className="text-phosphor">92%</span>
+                                        </div>
+                                        <div className="h-1.5 w-full bg-obsidian-light overflow-hidden rounded-sm mt-1">
+                                          <div className="h-full bg-phosphor" style={{ width: '92%' }}></div>
+                                        </div>
+                                      </div>
+                                      
+                                      <div>
+                                        <div className="flex justify-between text-xs">
+                                          <span className="text-static-dark">Protocol Adherence</span>
+                                          <span className="text-phosphor">95%</span>
+                                        </div>
+                                        <div className="h-1.5 w-full bg-obsidian-light overflow-hidden rounded-sm mt-1">
+                                          <div className="h-full bg-phosphor" style={{ width: '95%' }}></div>
+                                        </div>
+                                      </div>
+                                      
+                                      <div>
+                                        <div className="flex justify-between text-xs">
+                                          <span className="text-static-dark">Team Collaboration</span>
+                                          <span className="text-amber">88%</span>
+                                        </div>
+                                        <div className="h-1.5 w-full bg-obsidian-light overflow-hidden rounded-sm mt-1">
+                                          <div className="h-full bg-amber" style={{ width: '88%' }}></div>
+                                        </div>
+                                      </div>
+                                      
+                                      <div>
+                                        <div className="flex justify-between text-xs">
+                                          <span className="text-static-dark">Resource Utilization</span>
+                                          <span className="text-phosphor">93%</span>
+                                        </div>
+                                        <div className="h-1.5 w-full bg-obsidian-light overflow-hidden rounded-sm mt-1">
+                                          <div className="h-full bg-phosphor" style={{ width: '93%' }}></div>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                  
+                                  <div className="bg-obsidian-dark/80 p-3 rounded-sm border border-obsidian-light/20">
+                                    <h4 className="text-sm text-static font-mono mb-2">REVIEWER COMMENTS</h4>
+                                    <p className="text-static-dark text-xs">
+                                      Agent {selectedMember.codeName || selectedMember.username} continues to exceed expectations in mission execution and tactical assessments. Notable improvement in resource utilization this quarter. Recommend focused development in team leadership skills to maximize potential for command roles. Eligible for immediate security clearance review.
+                                    </p>
+                                  </div>
+                                  
+                                  <div className="flex justify-between">
+                                    <Button variant="outline" className="border-static text-static">View Full History</Button>
+                                    <Button className="bg-static hover:bg-static/90 text-black">Update IDP</Button>
+                                  </div>
+                                </div>
+                              </DialogContent>
+                            </Dialog>
                             
-                            <Button 
-                              variant="outline" 
-                              className="border-danger text-danger hover:bg-danger/10"
-                            >
-                              <AlertTriangle className="h-4 w-4 mr-2" /> Security Audit
-                            </Button>
+                            <Dialog>
+                              <DialogTrigger asChild>
+                                <Button 
+                                  variant="outline" 
+                                  className="border-danger text-danger hover:bg-danger/10"
+                                >
+                                  <AlertTriangle className="h-4 w-4 mr-2" /> Security Audit
+                                </Button>
+                              </DialogTrigger>
+                              <DialogContent className="bg-obsidian border-danger max-w-2xl">
+                                <DialogHeader>
+                                  <DialogTitle className="text-danger flex items-center">
+                                    <AlertTriangle className="h-5 w-5 mr-2" /> 
+                                    <span>Security Clearance Audit</span>
+                                  </DialogTitle>
+                                  <DialogDescription className="text-static-dark">
+                                    Comprehensive security assessment for {selectedMember.username} ({selectedMember.codeName})
+                                  </DialogDescription>
+                                </DialogHeader>
+                                
+                                <div className="space-y-4">
+                                  <div className="p-2 bg-danger/10 border border-danger/30 rounded-sm">
+                                    <div className="flex items-center text-danger">
+                                      <Lock className="h-4 w-4 mr-2" />
+                                      <span className="text-sm">LEVEL {selectedMember.clearanceLevel?.replace('LEVEL_', '')} CLEARANCE REQUIRED</span>
+                                    </div>
+                                  </div>
+                                  
+                                  <div className="bg-obsidian-dark/80 p-3 rounded-sm border border-obsidian-light/20">
+                                    <h4 className="text-sm text-danger font-mono mb-3">SECURITY VERIFICATION</h4>
+                                    <div className="grid grid-cols-2 gap-3">
+                                      <div>
+                                        <div className="text-xs text-static-dark mb-1">Biometric Match</div>
+                                        <div className="text-phosphor flex items-center">
+                                          <CheckCircle className="h-3.5 w-3.5 mr-1" /> VERIFIED
+                                        </div>
+                                      </div>
+                                      
+                                      <div>
+                                        <div className="text-xs text-static-dark mb-1">Access Logs</div>
+                                        <div className="text-phosphor flex items-center">
+                                          <CheckCircle className="h-3.5 w-3.5 mr-1" /> COMPLIANT
+                                        </div>
+                                      </div>
+                                      
+                                      <div>
+                                        <div className="text-xs text-static-dark mb-1">Background Check</div>
+                                        <div className="text-phosphor flex items-center">
+                                          <CheckCircle className="h-3.5 w-3.5 mr-1" /> VERIFIED
+                                        </div>
+                                      </div>
+                                      
+                                      <div>
+                                        <div className="text-xs text-static-dark mb-1">Threat Assessment</div>
+                                        <div className="text-amber flex items-center">
+                                          <AlertTriangle className="h-3.5 w-3.5 mr-1" /> LOW RISK
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                  
+                                  <div className="bg-obsidian-dark/80 p-3 rounded-sm border border-obsidian-light/20">
+                                    <h4 className="text-sm text-danger font-mono mb-3">ACCESS CONTROL ASSESSMENT</h4>
+                                    <div className="space-y-2">
+                                      <div className="flex justify-between text-xs">
+                                        <div className="flex items-center">
+                                          <div className="w-4 h-4 bg-obsidian-light rounded-full flex items-center justify-center">
+                                            <div className="w-2 h-2 bg-phosphor rounded-full"></div>
+                                          </div>
+                                          <span className="ml-2 text-static">Main Command Center</span>
+                                        </div>
+                                        <span className="text-phosphor">ACCESS GRANTED</span>
+                                      </div>
+                                      
+                                      <div className="flex justify-between text-xs">
+                                        <div className="flex items-center">
+                                          <div className="w-4 h-4 bg-obsidian-light rounded-full flex items-center justify-center">
+                                            <div className="w-2 h-2 bg-phosphor rounded-full"></div>
+                                          </div>
+                                          <span className="ml-2 text-static">Field Operations Database</span>
+                                        </div>
+                                        <span className="text-phosphor">ACCESS GRANTED</span>
+                                      </div>
+                                      
+                                      <div className="flex justify-between text-xs">
+                                        <div className="flex items-center">
+                                          <div className="w-4 h-4 bg-obsidian-light rounded-full flex items-center justify-center">
+                                            <div className="w-2 h-2 bg-phosphor rounded-full"></div>
+                                          </div>
+                                          <span className="ml-2 text-static">Team Communications</span>
+                                        </div>
+                                        <span className="text-phosphor">ACCESS GRANTED</span>
+                                      </div>
+                                      
+                                      <div className="flex justify-between text-xs">
+                                        <div className="flex items-center">
+                                          <div className="w-4 h-4 bg-obsidian-light rounded-full flex items-center justify-center">
+                                            <div className="w-2 h-2 bg-amber rounded-full"></div>
+                                          </div>
+                                          <span className="ml-2 text-static">Cryptographic Systems</span>
+                                        </div>
+                                        <span className="text-amber">LIMITED ACCESS</span>
+                                      </div>
+                                      
+                                      <div className="flex justify-between text-xs">
+                                        <div className="flex items-center">
+                                          <div className="w-4 h-4 bg-obsidian-light rounded-full flex items-center justify-center">
+                                            <div className="w-2 h-2 bg-danger rounded-full"></div>
+                                          </div>
+                                          <span className="ml-2 text-static">Executive Override</span>
+                                        </div>
+                                        <span className="text-danger">ACCESS RESTRICTED</span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                  
+                                  <div className="bg-obsidian-dark/80 p-3 rounded-sm border border-obsidian-light/20">
+                                    <h4 className="text-sm text-danger font-mono mb-2">CLEARANCE RECOMMENDATION</h4>
+                                    <div className="flex items-center space-x-2">
+                                      <div className="text-phosphor">MAINTAIN CURRENT CLEARANCE</div>
+                                      <Badge className="bg-phosphor text-black">APPROVED</Badge>
+                                    </div>
+                                    <p className="text-static-dark text-xs mt-2">
+                                      Next security review scheduled in 90 days. No security concerns detected in current assessment period.
+                                    </p>
+                                  </div>
+                                  
+                                  <div className="flex justify-between">
+                                    <Button variant="outline" className="border-danger text-danger">Request Escalation</Button>
+                                    <Button className="bg-danger hover:bg-danger/90 text-white">Print Audit Report</Button>
+                                  </div>
+                                </div>
+                              </DialogContent>
+                            </Dialog>
+                            
+                            <Dialog>
+                              <DialogTrigger asChild>
+                                <Button 
+                                  variant="outline" 
+                                  className="border-phosphor text-phosphor hover:bg-phosphor/10"
+                                >
+                                  <Award className="h-4 w-4 mr-2" /> Individual Development Plan
+                                </Button>
+                              </DialogTrigger>
+                              <DialogContent className="bg-obsidian border-phosphor max-w-4xl">
+                                <DialogHeader>
+                                  <DialogTitle className="text-phosphor flex items-center">
+                                    <Award className="h-5 w-5 mr-2" /> 
+                                    <span>Individual Development Plan (IDP)</span>
+                                  </DialogTitle>
+                                  <DialogDescription className="text-static-dark">
+                                    Career progression and skill development plan for {selectedMember.username}
+                                  </DialogDescription>
+                                </DialogHeader>
+                                
+                                <div className="space-y-4">
+                                  <div className="flex justify-between">
+                                    <div className="flex items-center space-x-3">
+                                      <div className="w-12 h-12 rounded-full bg-obsidian flex items-center justify-center overflow-hidden border border-obsidian-light">
+                                        <span className={`text-${selectedMember.color} text-xl font-mono`}>{selectedMember.initials}</span>
+                                      </div>
+                                      <div>
+                                        <h3 className="text-phosphor font-mono">{selectedMember.username}</h3>
+                                        <div className="text-static-dark text-sm">{selectedMember.role} • {selectedMember.specialization}</div>
+                                      </div>
+                                    </div>
+                                    
+                                    <div className="text-right">
+                                      <div className="text-static-dark text-sm">Current Level</div>
+                                      <div className="text-phosphor text-lg">SENIOR OPERATIVE</div>
+                                      <div className="text-amber text-xs">Active for {selectedMember.fieldExperience} years</div>
+                                    </div>
+                                  </div>
+                                  
+                                  <Tabs defaultValue="development">
+                                    <TabsList className="bg-obsidian-dark w-full">
+                                      <TabsTrigger value="development">Development Goals</TabsTrigger>
+                                      <TabsTrigger value="training">Training Plan</TabsTrigger>
+                                      <TabsTrigger value="career">Career Path</TabsTrigger>
+                                      <TabsTrigger value="certification">Certifications</TabsTrigger>
+                                    </TabsList>
+                                    
+                                    <TabsContent value="development" className="mt-4 space-y-4">
+                                      <div className="bg-obsidian-dark/80 p-4 rounded-sm border border-obsidian-light/20">
+                                        <div className="flex justify-between items-center mb-3">
+                                          <h4 className="text-sm text-phosphor font-mono">SHORT-TERM OBJECTIVES (0-6 MONTHS)</h4>
+                                          <Button variant="outline" size="sm" className="h-7 border-phosphor text-phosphor text-xs">
+                                            <PlusCircle className="h-3 w-3 mr-1" /> Add Objective
+                                          </Button>
+                                        </div>
+                                        
+                                        <div className="space-y-3">
+                                          <div className="p-3 bg-obsidian rounded-sm border border-obsidian-light/10">
+                                            <div className="flex justify-between items-start">
+                                              <div>
+                                                <h5 className="text-phosphor text-sm">Advanced Tactical Assessment Certification</h5>
+                                                <p className="text-static-dark text-xs mt-1">Complete advanced field assessment training and obtain Level 3 certification.</p>
+                                              </div>
+                                              <Badge className="bg-amber">IN PROGRESS</Badge>
+                                            </div>
+                                            <div className="mt-2">
+                                              <div className="flex justify-between text-xs mb-1">
+                                                <span className="text-static-dark">Progress</span>
+                                                <span className="text-static">65%</span>
+                                              </div>
+                                              <div className="h-1.5 w-full bg-obsidian-light/50 overflow-hidden rounded-sm">
+                                                <div className="h-full bg-amber" style={{ width: '65%' }}></div>
+                                              </div>
+                                            </div>
+                                          </div>
+                                          
+                                          <div className="p-3 bg-obsidian rounded-sm border border-obsidian-light/10">
+                                            <div className="flex justify-between items-start">
+                                              <div>
+                                                <h5 className="text-phosphor text-sm">Field Team Leadership</h5>
+                                                <p className="text-static-dark text-xs mt-1">Successfully lead three field operations as primary commander.</p>
+                                              </div>
+                                              <Badge className="bg-amber">IN PROGRESS</Badge>
+                                            </div>
+                                            <div className="mt-2">
+                                              <div className="flex justify-between text-xs mb-1">
+                                                <span className="text-static-dark">Progress</span>
+                                                <span className="text-static">33%</span>
+                                              </div>
+                                              <div className="h-1.5 w-full bg-obsidian-light/50 overflow-hidden rounded-sm">
+                                                <div className="h-full bg-phosphor" style={{ width: '33%' }}></div>
+                                              </div>
+                                            </div>
+                                          </div>
+                                          
+                                          <div className="p-3 bg-obsidian rounded-sm border border-obsidian-light/10">
+                                            <div className="flex justify-between items-start">
+                                              <div>
+                                                <h5 className="text-phosphor text-sm">Cryptographic Systems Proficiency</h5>
+                                                <p className="text-static-dark text-xs mt-1">Complete advanced cryptographic systems training and field application.</p>
+                                              </div>
+                                              <Badge className="bg-static-dark">PLANNED</Badge>
+                                            </div>
+                                            <div className="mt-2">
+                                              <div className="flex justify-between text-xs mb-1">
+                                                <span className="text-static-dark">Progress</span>
+                                                <span className="text-static">0%</span>
+                                              </div>
+                                              <div className="h-1.5 w-full bg-obsidian-light/50 overflow-hidden rounded-sm">
+                                                <div className="h-full bg-phosphor" style={{ width: '0%' }}></div>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                      
+                                      <div className="bg-obsidian-dark/80 p-4 rounded-sm border border-obsidian-light/20">
+                                        <div className="flex justify-between items-center mb-3">
+                                          <h4 className="text-sm text-phosphor font-mono">LONG-TERM OBJECTIVES (6-18 MONTHS)</h4>
+                                          <Button variant="outline" size="sm" className="h-7 border-phosphor text-phosphor text-xs">
+                                            <PlusCircle className="h-3 w-3 mr-1" /> Add Objective
+                                          </Button>
+                                        </div>
+                                        
+                                        <div className="space-y-3">
+                                          <div className="p-3 bg-obsidian rounded-sm border border-obsidian-light/10">
+                                            <div className="flex justify-between items-start">
+                                              <div>
+                                                <h5 className="text-phosphor text-sm">Command Track Qualification</h5>
+                                                <p className="text-static-dark text-xs mt-1">Complete command qualification assessment and strategic oversight certification.</p>
+                                              </div>
+                                              <Badge className="bg-static-dark">PLANNED</Badge>
+                                            </div>
+                                          </div>
+                                          
+                                          <div className="p-3 bg-obsidian rounded-sm border border-obsidian-light/10">
+                                            <div className="flex justify-between items-start">
+                                              <div>
+                                                <h5 className="text-phosphor text-sm">Security Clearance Advancement</h5>
+                                                <p className="text-static-dark text-xs mt-1">Qualify for and obtain Level {parseInt(selectedMember.clearanceLevel?.replace('LEVEL_', '') || '1') + 1} security clearance.</p>
+                                              </div>
+                                              <Badge className="bg-static-dark">PLANNED</Badge>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                      
+                                      <div className="flex justify-end space-x-2">
+                                        <Button variant="outline" className="border-static text-static">Print Plan</Button>
+                                        <Button className="bg-phosphor hover:bg-phosphor/90 text-black">Schedule Review</Button>
+                                      </div>
+                                    </TabsContent>
+                                    
+                                    <TabsContent value="training" className="mt-4 space-y-4">
+                                      <div className="bg-obsidian-dark/80 p-4 rounded-sm border border-obsidian-light/20">
+                                        <h4 className="text-sm text-phosphor font-mono mb-3">SCHEDULED TRAINING</h4>
+                                        <div className="space-y-3">
+                                          <div className="p-3 bg-obsidian rounded-sm border border-obsidian-light/10">
+                                            <div className="flex justify-between">
+                                              <div className="text-sm text-phosphor">Tactical Leadership Seminar</div>
+                                              <Badge className="bg-phosphor">CONFIRMED</Badge>
+                                            </div>
+                                            <p className="text-static-dark text-xs mt-1">Advanced leadership training for field operations commanders. Includes tactical decision making under pressure and team coordination.</p>
+                                            <div className="mt-2 flex justify-between text-xs text-static-dark">
+                                              <div className="flex items-center">
+                                                <Clock className="h-3 w-3 mr-1" /> 
+                                                <span>20-24 June, 2025</span>
+                                              </div>
+                                              <div>Location: HQ Training Facility</div>
+                                            </div>
+                                          </div>
+                                          
+                                          <div className="p-3 bg-obsidian rounded-sm border border-obsidian-light/10">
+                                            <div className="flex justify-between">
+                                              <div className="text-sm text-phosphor">Advanced Encryption Systems</div>
+                                              <Badge className="bg-amber">PENDING</Badge>
+                                            </div>
+                                            <p className="text-static-dark text-xs mt-1">High-level cryptographic systems training and implementation exercises. Requires security clearance verification.</p>
+                                            <div className="mt-2 flex justify-between text-xs text-static-dark">
+                                              <div className="flex items-center">
+                                                <Clock className="h-3 w-3 mr-1" /> 
+                                                <span>15-30 July, 2025</span>
+                                              </div>
+                                              <div>Location: Remote Secure Facility</div>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                      
+                                      <div className="bg-obsidian-dark/80 p-4 rounded-sm border border-obsidian-light/20">
+                                        <h4 className="text-sm text-phosphor font-mono mb-3">RECOMMENDED TRAINING</h4>
+                                        <div className="space-y-3">
+                                          <div className="p-3 bg-obsidian rounded-sm border border-obsidian-light/10">
+                                            <div className="text-sm text-phosphor">Strategic Command Operations</div>
+                                            <p className="text-static-dark text-xs mt-1">Comprehensive command-level operational strategy and execution training. Required for command track progression.</p>
+                                            <div className="mt-2 flex items-center space-x-2">
+                                              <Button variant="outline" size="sm" className="h-7 text-xs border-phosphor text-phosphor">View Details</Button>
+                                              <Button size="sm" className="h-7 text-xs bg-phosphor text-black">Request Enrollment</Button>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </TabsContent>
+                                    
+                                    <TabsContent value="career" className="mt-4">
+                                      <div className="bg-obsidian-dark/80 p-4 rounded-sm border border-obsidian-light/20">
+                                        <h4 className="text-sm text-phosphor font-mono mb-4">CAREER PROGRESSION PATH</h4>
+                                        
+                                        <div className="relative">
+                                          <div className="absolute left-4 top-0 bottom-0 w-0.5 bg-obsidian-light/20"></div>
+                                          
+                                          <div className="relative pl-10 pb-6">
+                                            <div className="absolute left-[14px] top-1 w-3 h-3 rounded-full border-2 border-phosphor bg-obsidian"></div>
+                                            <div className="bg-obsidian p-3 rounded-sm border border-obsidian-light/10">
+                                              <div className="text-sm text-phosphor">Current: Senior Operative</div>
+                                              <p className="text-static-dark text-xs mt-1">Advanced field agent with specialized expertise and independent operational capacity.</p>
+                                              <div className="mt-2 text-xs text-static">Time in role: 3 years, 2 months</div>
+                                            </div>
+                                          </div>
+                                          
+                                          <div className="relative pl-10 pb-6">
+                                            <div className="absolute left-[14px] top-1 w-3 h-3 rounded-full border-2 border-amber bg-obsidian"></div>
+                                            <div className="bg-obsidian p-3 rounded-sm border border-obsidian-light/10">
+                                              <div className="text-sm text-amber">Next: Field Commander</div>
+                                              <p className="text-static-dark text-xs mt-1">Tactical leader responsible for field team coordination and mission execution.</p>
+                                              <div className="mt-2 text-xs text-amber">Estimated timeframe: 6-9 months</div>
+                                            </div>
+                                          </div>
+                                          
+                                          <div className="relative pl-10">
+                                            <div className="absolute left-[14px] top-1 w-3 h-3 rounded-full border-2 border-static-dark bg-obsidian"></div>
+                                            <div className="bg-obsidian p-3 rounded-sm border border-obsidian-light/10">
+                                              <div className="text-sm text-static-dark">Future: Operations Director</div>
+                                              <p className="text-static-dark text-xs mt-1">Strategic oversight of multiple teams and high-level mission planning.</p>
+                                              <div className="mt-2 text-xs text-static-dark">Estimated timeframe: 2-3 years</div>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </TabsContent>
+                                    
+                                    <TabsContent value="certification" className="mt-4">
+                                      <div className="bg-obsidian-dark/80 p-4 rounded-sm border border-obsidian-light/20">
+                                        <h4 className="text-sm text-phosphor font-mono mb-3">CURRENT CERTIFICATIONS</h4>
+                                        
+                                        <div className="space-y-3">
+                                          <div className="p-3 bg-obsidian rounded-sm border border-obsidian-light/10">
+                                            <div className="flex justify-between">
+                                              <div className="text-sm text-phosphor">Field Operations Level 3</div>
+                                              <div className="text-xs text-static-dark">Issued: 2023-08-15</div>
+                                            </div>
+                                            <p className="text-static-dark text-xs mt-1">Advanced tactical operations and field deployment certification.</p>
+                                            <div className="mt-2 flex items-center space-x-1 text-xs">
+                                              <Badge variant="outline" className="border-phosphor text-phosphor">ACTIVE</Badge>
+                                              <span className="text-static-dark">Valid until: 2026-08-15</span>
+                                            </div>
+                                          </div>
+                                          
+                                          <div className="p-3 bg-obsidian rounded-sm border border-obsidian-light/10">
+                                            <div className="flex justify-between">
+                                              <div className="text-sm text-phosphor">Cryptographic Systems Level 2</div>
+                                              <div className="text-xs text-static-dark">Issued: 2024-03-10</div>
+                                            </div>
+                                            <p className="text-static-dark text-xs mt-1">Intermediate cryptographic operations and secure communications protocols.</p>
+                                            <div className="mt-2 flex items-center space-x-1 text-xs">
+                                              <Badge variant="outline" className="border-phosphor text-phosphor">ACTIVE</Badge>
+                                              <span className="text-static-dark">Valid until: 2027-03-10</span>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                      
+                                      <div className="bg-obsidian-dark/80 p-4 rounded-sm border border-obsidian-light/20 mt-4">
+                                        <h4 className="text-sm text-phosphor font-mono mb-3">CERTIFICATION TARGETS</h4>
+                                        
+                                        <div className="space-y-3">
+                                          <div className="p-3 bg-obsidian rounded-sm border border-obsidian-light/10">
+                                            <div className="flex justify-between">
+                                              <div className="text-sm text-amber">Tactical Team Leadership</div>
+                                              <Badge className="bg-amber">IN PROGRESS</Badge>
+                                            </div>
+                                            <p className="text-static-dark text-xs mt-1">Leadership certification for tactical team command and field operation coordination.</p>
+                                            <div className="mt-2 flex items-center space-x-1 text-xs">
+                                              <span className="text-static-dark">Scheduled completion: September 2025</span>
+                                            </div>
+                                          </div>
+                                          
+                                          <div className="p-3 bg-obsidian rounded-sm border border-obsidian-light/10">
+                                            <div className="flex justify-between">
+                                              <div className="text-sm text-static-dark">Advanced Strategic Planning</div>
+                                              <Badge className="bg-static-dark">SCHEDULED</Badge>
+                                            </div>
+                                            <p className="text-static-dark text-xs mt-1">High-level mission planning and strategic operation design certification.</p>
+                                            <div className="mt-2 flex items-center space-x-1 text-xs">
+                                              <span className="text-static-dark">Starts: January 2026</span>
+                                            </div>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </TabsContent>
+                                  </Tabs>
+                                </div>
+                              </DialogContent>
+                            </Dialog>
                           </div>
                         </div>
                       </div>
