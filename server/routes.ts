@@ -498,20 +498,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
         title: z.string().optional(), // Add title field to match client request
         description: z.string().min(1),
         priority: z.string(),
-        assignedTo: z.string().min(1) // Client sends username string
+        assignedTo: z.string().min(1) // Client sends codeName string now
       });
       
       // Validate the request data
       const validatedData = schema.parse(req.body);
       
-      // Find the user ID for the assigned username
-      // Use getUserByUsername from the storage interface instead of getAllUsers
-      const assignedUser = await storage.getUserByUsername(validatedData.assignedTo);
+      // Find the team member with the provided codeName
+      const teamMember = await storage.getTeamMemberByCodeName(validatedData.assignedTo);
+      
+      if (!teamMember) {
+        return res.status(400).json({ 
+          message: "Invalid objective data", 
+          error: `Team member with codename ${validatedData.assignedTo} not found` 
+        });
+      }
+      
+      // Get the user ID from the team member
+      const assignedUser = await storage.getUser(teamMember.userId);
       
       if (!assignedUser) {
         return res.status(400).json({ 
           message: "Invalid objective data", 
-          error: `User ${validatedData.assignedTo} not found` 
+          error: `User associated with codename ${validatedData.assignedTo} not found` 
         });
       }
       
@@ -519,7 +528,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const objective = await storage.createObjective({
         description: validatedData.description,
         priority: validatedData.priority,
-        assignedToId: assignedUser.id, // Use the found user ID
+        assignedToId: assignedUser.id, // Use the found user ID from team member
         progress: 0 // New objectives start at 0% progress
       });
       

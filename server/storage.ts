@@ -33,6 +33,7 @@ export interface IStorage {
   getAllTeamMembers(): Promise<TeamMember[]>;
   getTeamMember(id: number): Promise<TeamMember | undefined>;
   getTeamMemberByUserId(userId: number): Promise<TeamMember | undefined>;
+  getTeamMemberByCodeName(codeName: string): Promise<TeamMember | undefined>;
   createTeamMember(member: InsertTeamMember): Promise<TeamMember>;
   updateTeamMemberStatus(id: number, status: string): Promise<TeamMember | undefined>;
   updateTeamMember(id: number, updates: Partial<InsertTeamMember>): Promise<TeamMember | undefined>;
@@ -509,6 +510,12 @@ export class MemStorage implements IStorage {
   async getTeamMemberByUserId(userId: number): Promise<TeamMember | undefined> {
     return Array.from(this.teamMembers.values()).find(
       (member) => member.userId === userId
+    );
+  }
+  
+  async getTeamMemberByCodeName(codeName: string): Promise<TeamMember | undefined> {
+    return Array.from(this.teamMembers.values()).find(
+      (member) => member.codeName === codeName
     );
   }
 
@@ -1235,6 +1242,11 @@ export class DrizzleStorage implements IStorage {
 
   async getTeamMemberByUserId(userId: number): Promise<TeamMember | undefined> {
     const results = await db.select().from(teamMembers).where(eq(teamMembers.userId, userId));
+    return results[0];
+  }
+  
+  async getTeamMemberByCodeName(codeName: string): Promise<TeamMember | undefined> {
+    const results = await db.select().from(teamMembers).where(eq(teamMembers.codeName, codeName));
     return results[0];
   }
 
