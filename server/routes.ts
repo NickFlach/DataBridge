@@ -946,8 +946,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(401).json({ message: "Authentication required" });
       }
       
+      // Check if a codeName was provided
+      const { codeName } = req.body;
+      
       // Generate a new ZK identity for the user
       const identity = await zkService.createZkIdentity(req.user.id);
+      
+      // If a codeName was provided, also update the team member record with this codeName
+      if (codeName) {
+        // Find the team member
+        const teamMember = await storage.getTeamMemberByUserId(req.user.id);
+        
+        if (teamMember) {
+          // Update the codeName
+          await storage.updateTeamMember(teamMember.id, { codeName });
+          
+          // Add operation log
+          await storage.addOperationLog({
+            operatorId: req.user.id,
+            message: `Operator assigned CODENAME: ${codeName} with cryptographic identity protection`,
+            isAlert: false
+          });
+        }
+      }
       
       res.status(201).json(identity);
     } catch (error) {

@@ -67,9 +67,18 @@ interface ZkBadgeAward {
  * to create proofs and manage badge visibility.
  */
 export function useEncryptedComms() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState('identities');
+  
+  // Fetch team members to get codenames
+  const {
+    data: teamMembers = [],
+    isLoading: isLoadingTeamMembers,
+  } = useQuery({
+    queryKey: ['/api/team'],
+    enabled: isAuthenticated,
+  });
 
   // Fetch user's ZK identities
   const {
@@ -123,11 +132,12 @@ export function useEncryptedComms() {
 
   // Create a new ZK identity
   const createIdentityMutation = useMutation({
-    mutationFn: async () => {
-      return apiRequest('/api/zk/identities', 'POST');
+    mutationFn: async (data?: { codeName: string }) => {
+      return apiRequest('/api/zk/identities', 'POST', data);
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/zk/identities'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/team'] }); // Refresh team members if codename was updated
     },
   });
 
@@ -154,8 +164,8 @@ export function useEncryptedComms() {
   });
 
   // Create identity function
-  const createIdentity = async () => {
-    return createIdentityMutation.mutateAsync();
+  const createIdentity = async (codeName?: string) => {
+    return createIdentityMutation.mutateAsync(codeName ? { codeName } : undefined);
   };
 
   // Generate proof function
@@ -174,6 +184,7 @@ export function useEncryptedComms() {
     isLoadingRituals ||
     isLoadingBadges ||
     isLoadingAwards ||
+    isLoadingTeamMembers ||
     createIdentityMutation.isPending ||
     generateProofMutation.isPending ||
     toggleBadgeVisibilityMutation.isPending;
@@ -192,6 +203,8 @@ export function useEncryptedComms() {
     rituals,
     badges,
     awards,
+    teamMembers,
+    user,
     
     // UI state
     activeTab,
