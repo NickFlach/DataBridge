@@ -840,8 +840,8 @@ const TeamManagement = () => {
           {/* Agent Detail Panel */}
           <div className="col-span-12 lg:col-span-8">
             {selectedMember ? (
-              <div className="bg-obsidian-light/20 rounded-sm border border-obsidian-light/30 overflow-hidden h-[calc(100vh-240px)]">
-                <div className="p-3 border-b border-obsidian-light/30 flex justify-between items-center">
+              <div className="bg-obsidian-light/20 rounded-sm border border-obsidian-light/30 overflow-y-auto">
+                <div className="p-3 border-b border-obsidian-light/30 flex justify-between items-center sticky top-0 bg-obsidian-dark z-10">
                   <div className="flex items-center">
                     <UserCog className="h-4 w-4 mr-2 text-phosphor" />
                     <h3 className="text-phosphor font-mono text-sm">AGENT COMMAND CENTER</h3>
@@ -870,7 +870,7 @@ const TeamManagement = () => {
                 
                 {/* Agent Details Tabs */}
                 <Tabs value={selectedTab} onValueChange={setSelectedTab} className="w-full">
-                  <TabsList className="bg-obsidian-dark border-b border-obsidian-light/30 w-full justify-start p-0 h-10 rounded-none">
+                  <TabsList className="bg-obsidian-dark border-b border-obsidian-light/30 w-full justify-start p-0 h-10 rounded-none sticky top-14 z-10">
                     <TabsTrigger 
                       value="profile" 
                       className="data-[state=active]:bg-obsidian border-r border-obsidian-light/30 data-[state=active]:text-phosphor rounded-none h-10"
@@ -906,7 +906,7 @@ const TeamManagement = () => {
                   </TabsList>
                   
                   {/* Profile Tab */}
-                  <TabsContent value="profile" className="p-4 m-0">
+                  <TabsContent value="profile" className="p-4 m-0 max-h-[calc(100vh-170px)] overflow-y-auto">
                     <div className="grid grid-cols-12 gap-6">
                       <div className="col-span-12 md:col-span-4">
                         <div className="bg-obsidian-dark/80 border border-obsidian-light/20 p-6 rounded-sm flex flex-col items-center text-center">
@@ -1109,28 +1109,35 @@ const TeamManagement = () => {
                             <Award className="h-4 w-4 mr-2" /> SKILLS & QUALIFICATIONS
                           </h3>
                           
-                          <div className="grid grid-cols-2 gap-4">
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
                               <label className="text-xs text-static-dark font-mono">PRIMARY SKILLS</label>
                               <div className="mt-2 space-y-2">
                                 <div className="flex justify-between items-center">
                                   <span className="text-xs text-static font-mono">Data Analysis</span>
-                                  <div className="h-1.5 w-24 bg-obsidian-light overflow-hidden rounded-sm">
+                                  <div className="h-1.5 w-full max-w-40 bg-obsidian-light overflow-hidden rounded-sm">
                                     <div className="h-full bg-phosphor" style={{ width: `${selectedMember.fieldExperience ? Math.min(selectedMember.fieldExperience * 10, 100) : 70}%` }}></div>
                                   </div>
                                 </div>
                                 
                                 <div className="flex justify-between items-center">
                                   <span className="text-xs text-static font-mono">Field Operations</span>
-                                  <div className="h-1.5 w-24 bg-obsidian-light overflow-hidden rounded-sm">
+                                  <div className="h-1.5 w-full max-w-40 bg-obsidian-light overflow-hidden rounded-sm">
                                     <div className="h-full bg-amber" style={{ width: `${selectedMember.fieldExperience ? Math.min(selectedMember.fieldExperience * 8, 100) : 85}%` }}></div>
                                   </div>
                                 </div>
                                 
                                 <div className="flex justify-between items-center">
                                   <span className="text-xs text-static font-mono">Encryption</span>
-                                  <div className="h-1.5 w-24 bg-obsidian-light overflow-hidden rounded-sm">
+                                  <div className="h-1.5 w-full max-w-40 bg-obsidian-light overflow-hidden rounded-sm">
                                     <div className="h-full bg-phosphor" style={{ width: `${selectedMember.role === 'Analyst' ? 90 : 60}%` }}></div>
+                                  </div>
+                                </div>
+                                
+                                <div className="flex justify-between items-center">
+                                  <span className="text-xs text-static font-mono">Tactical Planning</span>
+                                  <div className="h-1.5 w-full max-w-40 bg-obsidian-light overflow-hidden rounded-sm">
+                                    <div className="h-full bg-danger" style={{ width: `${selectedMember.role === 'Administrator' ? 88 : 55}%` }}></div>
                                   </div>
                                 </div>
                               </div>
@@ -1149,10 +1156,22 @@ const TeamManagement = () => {
                                   <span className="text-xs text-static font-mono">Field Operations Certified</span>
                                 </div>
                                 
+                                <div className="flex items-center">
+                                  <div className="w-1.5 h-1.5 rounded-full bg-static-dark mr-2"></div>
+                                  <span className="text-xs text-static-dark font-mono">Tactical Response Training</span>
+                                </div>
+                                
                                 {selectedMember.clearanceLevel === "LEVEL_5" && (
                                   <div className="flex items-center">
                                     <div className="w-1.5 h-1.5 rounded-full bg-amber mr-2"></div>
                                     <span className="text-xs text-amber font-mono">Command Authority Protocol</span>
+                                  </div>
+                                )}
+                                
+                                {selectedMember.clearanceLevel === "LEVEL_5" && (
+                                  <div className="flex items-center">
+                                    <div className="w-1.5 h-1.5 rounded-full bg-danger mr-2"></div>
+                                    <span className="text-xs text-danger font-mono">Executive Override Access</span>
                                   </div>
                                 )}
                               </div>
@@ -1203,8 +1222,8 @@ const TeamManagement = () => {
                   </TabsContent>
                   
                   {/* Missions Tab */}
-                  <TabsContent value="missions" className="p-4 m-0">
-                    <div className="flex justify-between items-center mb-4">
+                  <TabsContent value="missions" className="p-4 m-0 max-h-[calc(100vh-170px)] overflow-y-auto">
+                    <div className="flex justify-between items-center mb-4 sticky top-0 bg-obsidian z-10 py-2">
                       <h3 className="text-phosphor text-sm font-mono flex items-center">
                         <Folder className="h-4 w-4 mr-2" /> AGENT ASSIGNMENTS & OPERATIONS
                       </h3>
@@ -1230,7 +1249,7 @@ const TeamManagement = () => {
                             .map(objective => (
                               <div 
                                 key={objective.id}
-                                className="bg-obsidian-dark/80 border border-obsidian-light/20 p-4 rounded-sm"
+                                className="bg-obsidian-dark/80 border border-obsidian-light/20 p-4 rounded-sm hover:border-phosphor/30 transition-colors cursor-pointer"
                                 onClick={() => setSelectedObjective(objective)}
                               >
                                 <div className="flex justify-between items-start">
@@ -1283,7 +1302,7 @@ const TeamManagement = () => {
                   </TabsContent>
                   
                   {/* Metrics Tab */}
-                  <TabsContent value="metrics" className="p-4 m-0">
+                  <TabsContent value="metrics" className="p-4 m-0 max-h-[calc(100vh-170px)] overflow-y-auto">
                     <div className="bg-obsidian-dark/80 border border-obsidian-light/20 p-4 rounded-sm">
                       <h3 className="text-phosphor text-sm font-mono flex items-center mb-4">
                         <BarChart3 className="h-4 w-4 mr-2" /> PERFORMANCE METRICS
@@ -1395,14 +1414,14 @@ const TeamManagement = () => {
                   </TabsContent>
                   
                   {/* Communications Tab */}
-                  <TabsContent value="communications" className="p-4 m-0">
+                  <TabsContent value="communications" className="p-4 m-0 max-h-[calc(100vh-170px)] overflow-y-auto">
                     <div className="bg-obsidian-dark/80 border border-obsidian-light/20 p-4 rounded-sm">
-                      <h3 className="text-phosphor text-sm font-mono flex items-center mb-4">
+                      <h3 className="text-phosphor text-sm font-mono flex items-center mb-4 sticky top-0 bg-obsidian-dark z-10 py-2">
                         <Send className="h-4 w-4 mr-2" /> SECURE COMMUNICATIONS CHANNEL
                       </h3>
                       
-                      <div className="border border-obsidian-light/20 rounded-sm bg-obsidian h-[calc(100vh-450px)] overflow-hidden flex flex-col">
-                        <div className="bg-obsidian-dark/90 p-2 flex items-center border-b border-obsidian-light/20">
+                      <div className="border border-obsidian-light/20 rounded-sm bg-obsidian min-h-[calc(100vh-480px)] flex flex-col">
+                        <div className="bg-obsidian-dark/90 p-2 flex items-center border-b border-obsidian-light/20 sticky top-14 z-10">
                           <div className="w-2 h-2 rounded-full bg-phosphor animate-pulse mr-2"></div>
                           <div className="text-xs text-static-dark font-mono">
                             ENCRYPTED CHANNEL - <span className="text-phosphor">CLEARANCE {selectedMember.clearanceLevel?.replace('LEVEL_', '') || '1'}</span>
@@ -1440,10 +1459,60 @@ const TeamManagement = () => {
                                 <p className="text-xs text-static">Acknowledged. Extraction team standing by at coordinates.</p>
                               </div>
                             </div>
+                            
+                            <div className="flex items-start justify-end">
+                              <div className="bg-phosphor/10 p-2 rounded-sm max-w-[80%]">
+                                <div className="text-xs text-static-dark mb-1">{selectedMember.username} - 4:45 PM</div>
+                                <p className="text-xs text-phosphor">Package secured. Moving to rendezvous point Delta.</p>
+                              </div>
+                              <div className="w-8 h-8 rounded-full bg-obsidian-light flex items-center justify-center ml-2 mt-1">
+                                <span className={`text-${selectedMember.color} text-xs`}>{selectedMember.initials}</span>
+                              </div>
+                            </div>
+                            
+                            <div className="flex items-start">
+                              <div className="w-8 h-8 rounded-full bg-obsidian-light flex items-center justify-center mr-2 mt-1">
+                                <span className="text-phosphor text-xs">AD</span>
+                              </div>
+                              <div className="bg-obsidian-light/30 p-2 rounded-sm max-w-[80%]">
+                                <div className="text-xs text-static-dark mb-1">Command - 4:47 PM</div>
+                                <p className="text-xs text-static">Delta compromised. Divert to alternate extraction point Echo. Security team dispatched to your location.</p>
+                              </div>
+                            </div>
+                            
+                            <div className="flex items-start justify-end">
+                              <div className="bg-amber/10 p-2 rounded-sm max-w-[80%]">
+                                <div className="text-xs text-static-dark mb-1">{selectedMember.username} - 4:50 PM</div>
+                                <p className="text-xs text-amber">Understood. Changing route to Echo. Detecting hostile activity in vicinity.</p>
+                              </div>
+                              <div className="w-8 h-8 rounded-full bg-obsidian-light flex items-center justify-center ml-2 mt-1">
+                                <span className={`text-${selectedMember.color} text-xs`}>{selectedMember.initials}</span>
+                              </div>
+                            </div>
+                            
+                            <div className="flex items-start">
+                              <div className="w-8 h-8 rounded-full bg-obsidian-light flex items-center justify-center mr-2 mt-1">
+                                <span className="text-phosphor text-xs">AD</span>
+                              </div>
+                              <div className="bg-obsidian-light/30 p-2 rounded-sm max-w-[80%]">
+                                <div className="text-xs text-static-dark mb-1">Command - 4:55 PM</div>
+                                <p className="text-xs text-static">Stay in cover. Support team ETA 3 minutes to your position.</p>
+                              </div>
+                            </div>
+                            
+                            <div className="flex items-start justify-end">
+                              <div className="bg-danger/10 p-2 rounded-sm max-w-[80%]">
+                                <div className="text-xs text-static-dark mb-1">{selectedMember.username} - 5:01 PM</div>
+                                <p className="text-xs text-danger">Contact made with support team. Proceeding to extraction. Mission success.</p>
+                              </div>
+                              <div className="w-8 h-8 rounded-full bg-obsidian-light flex items-center justify-center ml-2 mt-1">
+                                <span className={`text-${selectedMember.color} text-xs`}>{selectedMember.initials}</span>
+                              </div>
+                            </div>
                           </div>
                         </div>
                         
-                        <div className="p-3 border-t border-obsidian-light/20">
+                        <div className="p-3 border-t border-obsidian-light/20 sticky bottom-0 bg-obsidian">
                           <div className="flex">
                             <Input
                               placeholder="Type a secure message..."
