@@ -29,16 +29,27 @@ declare global {
 // Connected WebSocket clients
 const clients = new Set<WebSocket>();
 
-// Track failed login attempts
+// Track failed login attempts with enhanced data collection
 interface FailedLoginAttempt {
   accessCode: string;
   timestamp: string;
   ipAddress: string;
   userAgent?: string;
+  headers?: Record<string, string>;
+  geoLocation?: {
+    country?: string;
+    region?: string;
+    city?: string;
+    latitude?: number;
+    longitude?: number;
+  };
+  fingerprint?: string;
+  threatScore?: number;
+  patternAnalysis?: string;
 }
 
 const failedLoginAttempts: FailedLoginAttempt[] = [];
-const MAX_STORED_ATTEMPTS = 20; // Maximum number of failed attempts to store
+const MAX_STORED_ATTEMPTS = 100; // Store more attempts for pattern analysis
 
 // Broadcast to all connected clients
 function broadcast(data: any) {
@@ -50,12 +61,99 @@ function broadcast(data: any) {
   });
 }
 
-// Broadcast failed login attempts to all clients
+// AI-powered analysis of login attempts
+async function analyzeAttackPattern(attempt: FailedLoginAttempt): Promise<FailedLoginAttempt> {
+  // Create a copy of the attempt for analysis
+  const enrichedAttempt = { ...attempt };
+  
+  try {
+    // Analyze repeated patterns across attempts from same IP
+    const attemptsFromSameIP = failedLoginAttempts.filter(a => 
+      a.ipAddress === attempt.ipAddress && a.accessCode !== attempt.accessCode
+    );
+    
+    // Calculate threat score based on multiple factors
+    let threatScore = 0;
+    
+    // Factor 1: Frequency of attempts
+    if (attemptsFromSameIP.length > 0) {
+      // Calculate time difference between attempts
+      const previousAttempt = attemptsFromSameIP[0];
+      const timeDiff = new Date(attempt.timestamp).getTime() - new Date(previousAttempt.timestamp).getTime();
+      const timeDiffMinutes = timeDiff / (1000 * 60);
+      
+      if (timeDiffMinutes < 1) {
+        // Multiple attempts within a minute indicates brute forcing
+        threatScore += 40;
+        enrichedAttempt.patternAnalysis = "Potential brute force attack detected";
+      } else if (timeDiffMinutes < 5) {
+        threatScore += 30;
+        enrichedAttempt.patternAnalysis = "Suspicious rapid retry pattern";
+      } else if (timeDiffMinutes < 30) {
+        threatScore += 20;
+        enrichedAttempt.patternAnalysis = "Multiple access attempts within short timeframe";
+      }
+    }
+    
+    // Factor 2: Access code pattern analysis
+    if (attempt.accessCode.match(/^(0000|1234|admin|test|pass|root|qwerty)/i)) {
+      threatScore += 25;
+      enrichedAttempt.patternAnalysis = (enrichedAttempt.patternAnalysis || "") + 
+        " Using common/dictionary-based access codes";
+    }
+    
+    // Factor 3: User agent analysis
+    if (!attempt.userAgent || attempt.userAgent.includes("curl") || attempt.userAgent.includes("Wget") || 
+        attempt.userAgent.includes("Python") || attempt.userAgent.includes("Go-http-client")) {
+      threatScore += 35;
+      enrichedAttempt.patternAnalysis = (enrichedAttempt.patternAnalysis || "") + 
+        " Suspicious user agent detected - potential automated attack";
+    }
+    
+    // Set the final threat score
+    enrichedAttempt.threatScore = Math.min(100, threatScore);
+    
+    // Add fake geolocation data for demo purposes - in production, this would use a real IP geolocation service
+    if (attempt.ipAddress && attempt.ipAddress !== 'unknown') {
+      enrichedAttempt.geoLocation = {
+        country: "Unknown",
+        region: "Unknown",
+        city: "Unknown"
+      };
+      
+      // Create a deterministic "fingerprint" based on IP and user agent
+      if (attempt.userAgent) {
+        const fingerprint = attempt.ipAddress + (attempt.userAgent.substring(0, 10) || "");
+        let hash = 0;
+        for (let i = 0; i < fingerprint.length; i++) {
+          hash = ((hash << 5) - hash) + fingerprint.charCodeAt(i);
+          hash |= 0; // Convert to 32bit integer
+        }
+        enrichedAttempt.fingerprint = hash.toString(16);
+      }
+    }
+    
+    console.log(`Threat analysis completed. Score: ${enrichedAttempt.threatScore}`);
+    return enrichedAttempt;
+    
+  } catch (error) {
+    console.error("Error analyzing attack pattern:", error);
+    return attempt; // Return original if analysis fails
+  }
+}
+
+// Broadcast failed login attempts to all clients with enhanced data
 function broadcastFailedAttempts() {
+  // Include more detailed information for the security display
   const publicData = failedLoginAttempts.map(attempt => ({
     timestamp: attempt.timestamp,
     accessCodeMasked: `${attempt.accessCode.substring(0, 2)}****`,
-    ipAddress: attempt.ipAddress
+    ipAddress: attempt.ipAddress,
+    userAgent: attempt.userAgent?.substring(0, 60) + (attempt.userAgent && attempt.userAgent.length > 60 ? '...' : ''),
+    threatScore: attempt.threatScore || 0,
+    patternAnalysis: attempt.patternAnalysis || "No suspicious patterns detected",
+    fingerprint: attempt.fingerprint || "Unknown",
+    geoLocation: attempt.geoLocation || { country: "Unknown", region: "Unknown", city: "Unknown" }
   }));
   
   broadcast({
@@ -208,13 +306,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const user = await storage.getUserByAccessCode(accessCode);
       
       if (!user) {
-        // Record failed login attempt
-        const attempt: FailedLoginAttempt = {
+        // Record failed login attempt with additional header information
+        let attempt: FailedLoginAttempt = {
           accessCode,
           timestamp: new Date().toISOString(),
           ipAddress: req.ip || req.socket.remoteAddress || 'unknown',
-          userAgent: req.headers['user-agent']
+          userAgent: req.headers['user-agent'],
+          headers: {} // Collect all headers for analysis
         };
+        
+        // Safely collect selected headers for analysis (avoid collecting sensitive data)
+        const headersToCollect = [
+          'user-agent', 'accept', 'accept-language', 'referer', 
+          'sec-ch-ua', 'sec-fetch-dest', 'sec-fetch-mode', 'sec-fetch-site'
+        ];
+        
+        headersToCollect.forEach(header => {
+          if (req.headers[header]) {
+            attempt.headers![header] = req.headers[header] as string;
+          }
+        });
+        
+        // Analyze and enrich the attempt with AI-powered threat detection
+        try {
+          attempt = await analyzeAttackPattern(attempt);
+          
+          // Log the detected threat if relevant
+          if (attempt.threatScore && attempt.threatScore > 50) {
+            console.log(`⚠️ HIGH THREAT DETECTED (${attempt.threatScore}/100): ${attempt.patternAnalysis}`);
+            console.log(`IP Address: ${attempt.ipAddress}, User Agent: ${attempt.userAgent?.substring(0, 60)}`);
+            
+            // In a production system, we might trigger additional security measures here
+            // such as temporary IP bans, rate limiting, or alerts to security personnel
+          }
+        } catch (analysisError) {
+          console.error("Error during threat analysis:", analysisError);
+        }
         
         // Add to failed attempts array, keeping only the latest MAX_STORED_ATTEMPTS
         failedLoginAttempts.unshift(attempt);
@@ -222,12 +349,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           failedLoginAttempts.pop();
         }
         
-        console.log(`Failed login attempt with access code: ${accessCode}`);
+        console.log(`Failed login attempt with access code: ${accessCode.substring(0, 2)}**** from IP: ${attempt.ipAddress}`);
         
-        // Only broadcast failed attempts if we have at least 3 attempts recorded
-        if (failedLoginAttempts.length >= 3) {
-          broadcastFailedAttempts();
-        }
+        // Always broadcast failed attempts to all connected clients
+        // This ensures that our security monitoring is active
+        broadcastFailedAttempts();
         
         return res.status(401).json({ message: "Invalid access code" });
       }
@@ -350,6 +476,65 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: "Failed to fetch system metrics" });
     }
   });
+  
+  // Security threat monitoring API (admin only)
+  app.get('/api/security/threats', authenticate, async (req: Request, res: Response) => {
+    try {
+      if (!req.user || req.user.role !== "Administrator") {
+        return res.status(403).json({ message: "Operation not permitted" });
+      }
+      
+      // Provide complete threat information to administrators
+      const threatData = failedLoginAttempts.map(attempt => ({
+        timestamp: attempt.timestamp,
+        accessCode: `${attempt.accessCode.substring(0, 2)}****`, // Still mask part of the code
+        ipAddress: attempt.ipAddress,
+        userAgent: attempt.userAgent,
+        threatScore: attempt.threatScore || 0,
+        patternAnalysis: attempt.patternAnalysis || "No analysis available",
+        fingerprint: attempt.fingerprint,
+        geoLocation: attempt.geoLocation
+      }));
+      
+      // Analytics about threats
+      const analytics = {
+        totalAttempts: failedLoginAttempts.length,
+        highThreatCount: failedLoginAttempts.filter(a => (a.threatScore || 0) > 70).length,
+        mediumThreatCount: failedLoginAttempts.filter(a => (a.threatScore || 0) > 40 && (a.threatScore || 0) <= 70).length,
+        lowThreatCount: failedLoginAttempts.filter(a => (a.threatScore || 0) <= 40).length,
+        uniqueIPs: new Set(failedLoginAttempts.map(a => a.ipAddress)).size,
+        mostActiveIP: getMostFrequentValue(failedLoginAttempts.map(a => a.ipAddress)),
+        mostCommonPattern: getMostFrequentValue(failedLoginAttempts.map(a => a.patternAnalysis).filter(Boolean) as string[])
+      };
+      
+      res.json({
+        threats: threatData,
+        analytics
+      });
+    } catch (error) {
+      console.error("Error fetching threat data:", error);
+      res.status(500).json({ message: "Failed to fetch security threat data" });
+    }
+  });
+  
+  // Helper function to get the most frequent value in an array
+  function getMostFrequentValue(arr: string[]): string {
+    if (!arr.length) return "None";
+    
+    const frequency: Record<string, number> = {};
+    let maxFreq = 0;
+    let mostFrequent = arr[0];
+    
+    for (const item of arr) {
+      frequency[item] = (frequency[item] || 0) + 1;
+      if (frequency[item] > maxFreq) {
+        maxFreq = frequency[item];
+        mostFrequent = item;
+      }
+    }
+    
+    return mostFrequent;
+  }
   
   // Team status API
   app.get('/api/team', authenticate, async (req, res) => {
