@@ -6,6 +6,7 @@ import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/Dashboard";
 import TeamManagement from "@/pages/TeamManagement";
 import EngagementVerification from "@/pages/EngagementVerification";
+import SecurityMonitoring from "@/pages/SecurityMonitoring";
 import AuthScreen from "./components/AuthScreen";
 import AgentCommandLine from "./components/AgentCommandLine";
 import { useState, useEffect } from "react";
@@ -72,6 +73,7 @@ function Router() {
         <Route path="/" component={Dashboard} />
         <Route path="/team" component={TeamManagement} />
         <Route path="/engagement" component={EngagementVerification} />
+        <Route path="/security" component={SecurityMonitoring} />
         <Route component={NotFound} />
       </Switch>
       {/* Nigel Agent is available on all authenticated pages */}

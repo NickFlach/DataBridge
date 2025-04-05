@@ -32,6 +32,7 @@ const clients = new Set<WebSocket>();
 // Track failed login attempts with enhanced data collection
 interface FailedLoginAttempt {
   accessCode: string;
+  accessCodeMasked?: string;
   timestamp: string;
   ipAddress: string;
   userAgent?: string;
@@ -46,6 +47,7 @@ interface FailedLoginAttempt {
   fingerprint?: string;
   threatScore?: number;
   patternAnalysis?: string;
+  blockedStatus?: 'none' | 'temporary' | 'permanent';
 }
 
 const failedLoginAttempts: FailedLoginAttempt[] = [];
@@ -113,6 +115,15 @@ async function analyzeAttackPattern(attempt: FailedLoginAttempt): Promise<Failed
     // Set the final threat score
     enrichedAttempt.threatScore = Math.min(100, threatScore);
     
+    // Set blocked status based on threat score and repeat offenses
+    if (threatScore > 80) {
+      enrichedAttempt.blockedStatus = 'permanent';
+    } else if (threatScore > 60) {
+      enrichedAttempt.blockedStatus = 'temporary';
+    } else {
+      enrichedAttempt.blockedStatus = 'none';
+    }
+    
     // Add fake geolocation data for demo purposes - in production, this would use a real IP geolocation service
     if (attempt.ipAddress && attempt.ipAddress !== 'unknown') {
       enrichedAttempt.geoLocation = {
@@ -147,13 +158,14 @@ function broadcastFailedAttempts() {
   // Include more detailed information for the security display
   const publicData = failedLoginAttempts.map(attempt => ({
     timestamp: attempt.timestamp,
-    accessCodeMasked: `${attempt.accessCode.substring(0, 2)}****`,
+    accessCodeMasked: attempt.accessCodeMasked || `${attempt.accessCode.substring(0, 2)}****`,
     ipAddress: attempt.ipAddress,
     userAgent: attempt.userAgent?.substring(0, 60) + (attempt.userAgent && attempt.userAgent.length > 60 ? '...' : ''),
     threatScore: attempt.threatScore || 0,
     patternAnalysis: attempt.patternAnalysis || "No suspicious patterns detected",
     fingerprint: attempt.fingerprint || "Unknown",
-    geoLocation: attempt.geoLocation || { country: "Unknown", region: "Unknown", city: "Unknown" }
+    geoLocation: attempt.geoLocation || { country: "Unknown", region: "Unknown", city: "Unknown" },
+    blockedStatus: attempt.blockedStatus || 'none'
   }));
   
   broadcast({
@@ -309,10 +321,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Record failed login attempt with additional header information
         let attempt: FailedLoginAttempt = {
           accessCode,
+          accessCodeMasked: `${accessCode.substring(0, 2)}${'*'.repeat(Math.max(0, accessCode.length - 2))}`,
           timestamp: new Date().toISOString(),
           ipAddress: req.ip || req.socket.remoteAddress || 'unknown',
           userAgent: req.headers['user-agent'],
-          headers: {} // Collect all headers for analysis
+          headers: {}, // Collect all headers for analysis
+          blockedStatus: 'none' // Default is not blocked
         };
         
         // Safely collect selected headers for analysis (avoid collecting sensitive data)
@@ -488,23 +502,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const threatData = failedLoginAttempts.map(attempt => ({
         timestamp: attempt.timestamp,
         accessCode: `${attempt.accessCode.substring(0, 2)}****`, // Still mask part of the code
+        accessCodeMasked: attempt.accessCodeMasked || `${attempt.accessCode.substring(0, 2)}****`,
         ipAddress: attempt.ipAddress,
         userAgent: attempt.userAgent,
         threatScore: attempt.threatScore || 0,
         patternAnalysis: attempt.patternAnalysis || "No analysis available",
         fingerprint: attempt.fingerprint,
-        geoLocation: attempt.geoLocation
+        geoLocation: attempt.geoLocation,
+        blockedStatus: attempt.blockedStatus || 'none'
       }));
       
       // Analytics about threats
       const analytics = {
         totalAttempts: failedLoginAttempts.length,
-        highThreatCount: failedLoginAttempts.filter(a => (a.threatScore || 0) > 70).length,
-        mediumThreatCount: failedLoginAttempts.filter(a => (a.threatScore || 0) > 40 && (a.threatScore || 0) <= 70).length,
-        lowThreatCount: failedLoginAttempts.filter(a => (a.threatScore || 0) <= 40).length,
+        highRiskCount: failedLoginAttempts.filter(a => (a.threatScore || 0) > 70).length,
+        mediumRiskCount: failedLoginAttempts.filter(a => (a.threatScore || 0) > 40 && (a.threatScore || 0) <= 70).length,
+        lowRiskCount: failedLoginAttempts.filter(a => (a.threatScore || 0) <= 40).length,
+        blockedIPs: failedLoginAttempts.filter(a => a.blockedStatus === 'temporary' || a.blockedStatus === 'permanent').length,
         uniqueIPs: new Set(failedLoginAttempts.map(a => a.ipAddress)).size,
         mostActiveIP: getMostFrequentValue(failedLoginAttempts.map(a => a.ipAddress)),
-        mostCommonPattern: getMostFrequentValue(failedLoginAttempts.map(a => a.patternAnalysis).filter(Boolean) as string[])
+        mostCommonPattern: getMostFrequentValue(failedLoginAttempts.map(a => a.patternAnalysis).filter(Boolean) as string[]),
+        lastUpdated: new Date().toISOString()
       };
       
       res.json({
@@ -514,6 +532,58 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching threat data:", error);
       res.status(500).json({ message: "Failed to fetch security threat data" });
+    }
+  });
+  
+  // Update threat blocked status - admin only
+  app.patch('/api/security/threats/block', authenticate, async (req: Request, res: Response) => {
+    try {
+      if (!req.user || req.user.role !== "Administrator") {
+        return res.status(403).json({ message: "Operation not permitted" });
+      }
+      
+      const schema = z.object({
+        ipAddress: z.string().min(1, "IP address is required"),
+        blockedStatus: z.enum(['none', 'temporary', 'permanent'], {
+          errorMap: () => ({ message: "Status must be 'none', 'temporary', or 'permanent'" })
+        })
+      });
+      
+      const { ipAddress, blockedStatus } = schema.parse(req.body);
+      
+      // Update blocked status for all attempts from this IP
+      let updatedCount = 0;
+      failedLoginAttempts.forEach(attempt => {
+        if (attempt.ipAddress === ipAddress) {
+          attempt.blockedStatus = blockedStatus;
+          updatedCount++;
+        }
+      });
+      
+      if (updatedCount === 0) {
+        return res.status(404).json({ message: "No attempts found for this IP address" });
+      }
+      
+      // Add operation log
+      await storage.addOperationLog({
+        operatorId: req.user.id,
+        message: `IP ${ipAddress} ${blockedStatus === 'none' ? 'unblocked' : `blocked (${blockedStatus})`}`,
+        isAlert: blockedStatus !== 'none'
+      });
+      
+      // Broadcast updated threats to all connected clients
+      broadcastFailedAttempts();
+      
+      res.json({ 
+        success: true, 
+        message: `Updated block status to '${blockedStatus}' for ${updatedCount} attempts from IP ${ipAddress}` 
+      });
+    } catch (error) {
+      if (error instanceof z.ZodError) {
+        return res.status(400).json({ message: error.errors[0].message });
+      }
+      console.error("Error updating threat block status:", error);
+      res.status(500).json({ message: "Failed to update threat block status" });
     }
   });
   
