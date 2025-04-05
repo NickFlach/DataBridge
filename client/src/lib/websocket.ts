@@ -1,7 +1,10 @@
+// WebSocket connection management
 let socket: WebSocket | null = null;
 let reconnectAttempts = 0;
-const MAX_RECONNECT_ATTEMPTS = 5;
+const MAX_RECONNECT_ATTEMPTS = 10; // Increased from 5 to 10
 const RECONNECT_DELAY = 2000;
+const PING_INTERVAL = 30000; // 30 seconds
+let pingTimer: number | null = null;
 const messageCallbacks: Set<(data: any) => void> = new Set();
 const connectionStateCallbacks: Set<(isConnected: boolean) => void> = new Set();
 
@@ -37,6 +40,28 @@ export function connectWebSocket() {
       console.log("WebSocket connection established");
       reconnectAttempts = 0;
       connectionStateCallbacks.forEach(callback => callback(true));
+      
+      // Setup ping interval to keep connection alive
+      if (pingTimer) {
+        clearInterval(pingTimer);
+      }
+      
+      pingTimer = window.setInterval(() => {
+        if (socket && socket.readyState === WebSocket.OPEN) {
+          try {
+            // Send a ping message to keep the connection alive
+            socket.send(JSON.stringify({ type: "ping", timestamp: Date.now() }));
+          } catch (error) {
+            console.error("Error sending ping:", error);
+          }
+        } else {
+          // If socket is not open, clear the interval
+          if (pingTimer) {
+            clearInterval(pingTimer);
+            pingTimer = null;
+          }
+        }
+      }, PING_INTERVAL);
     };
     
     socket.onmessage = (event) => {
@@ -71,7 +96,9 @@ export function connectWebSocket() {
     
     socket.onerror = (error) => {
       console.error("WebSocket error:", error);
-      // No need to notify subscribers here as the onclose handler will fire
+      // Explicitly notify of disconnect state, rather than waiting for onclose
+      // This helps with error recovery
+      connectionStateCallbacks.forEach(callback => callback(false));
     };
   } catch (error) {
     console.error("Unexpected error in WebSocket connection:", error);
@@ -80,6 +107,12 @@ export function connectWebSocket() {
 }
 
 export function disconnectWebSocket() {
+  // Clear the ping interval if it exists
+  if (pingTimer) {
+    clearInterval(pingTimer);
+    pingTimer = null;
+  }
+  
   if (socket) {
     try {
       // Clean closure with normal code

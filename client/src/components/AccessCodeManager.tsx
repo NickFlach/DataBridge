@@ -159,7 +159,7 @@ const AccessCodeManager: React.FC = () => {
               <TableHeader>
                 <TableRow>
                   <TableHead className="text-static">ID</TableHead>
-                  <TableHead className="text-static">Username</TableHead>
+                  <TableHead className="text-static">Initials</TableHead>
                   <TableHead className="text-static">Codename</TableHead>
                   <TableHead className="text-static">Access Code</TableHead>
                   <TableHead className="text-static">Actions</TableHead>
@@ -169,7 +169,7 @@ const AccessCodeManager: React.FC = () => {
                 {teamMembersWithUsers.map((member) => (
                   <TableRow key={member.id}>
                     <TableCell className="text-phosphor">{member.id}</TableCell>
-                    <TableCell className="text-phosphor">{member.user?.username || "Unknown"}</TableCell>
+                    <TableCell className="text-phosphor">{member.initials || "Unknown"}</TableCell>
                     <TableCell className="text-phosphor">{member.codeName || "None"}</TableCell>
                     <TableCell className="text-phosphor">
                       {editingMemberId === member.id ? (

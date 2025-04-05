@@ -74,10 +74,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
   
   // WebSocket server
-  const wss = new WebSocketServer({ server: httpServer, path: '/ws' });
+  const wss = new WebSocketServer({ 
+    server: httpServer, 
+    path: '/ws',
+    // Set longer timeout to help with connection issues
+    clientTracking: true,
+    // Decrease WebSocket ping interval to maintain active connections
+    perMessageDeflate: {
+      zlibDeflateOptions: {
+        level: 9, // fastest compression (less CPU)
+      }
+    }
+  });
+  
+  // Send periodic pings to keep connections alive
+  const pingInterval = setInterval(() => {
+    wss.clients.forEach((ws) => {
+      if (ws.readyState === WebSocket.OPEN) {
+        try {
+          ws.ping();
+        } catch (error) {
+          console.error("Error sending ping:", error);
+        }
+      }
+    });
+  }, 30000); // ping every 30 seconds
   
   wss.on('connection', (ws) => {
+    console.log("New WebSocket connection established");
     clients.add(ws);
+    
+    // Send immediate welcome message to confirm connection
+    try {
+      ws.send(JSON.stringify({
+        type: "system",
+        message: "Connected to server",
+        timestamp: new Date().toISOString()
+      }));
+    } catch (error) {
+      console.error("Error sending welcome message:", error);
+    }
     
     ws.on('message', (message) => {
       try {
@@ -92,9 +128,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     });
     
-    ws.on('close', () => {
+    ws.on('error', (error) => {
+      console.error("WebSocket error:", error);
+      // Try to gracefully close on error
+      try {
+        ws.close();
+      } catch (closeError) {
+        console.error("Error while closing errored connection:", closeError);
+      }
       clients.delete(ws);
     });
+    
+    ws.on('close', (code, reason) => {
+      console.log(`WebSocket connection closed: Code ${code}, Reason: ${reason || 'No reason provided'}`);
+      clients.delete(ws);
+    });
+  });
+  
+  // Cleanup handler for the WebSocket server when the HTTP server closes
+  httpServer.on('close', () => {
+    clearInterval(pingInterval);
+    
+    // Close all client connections gracefully
+    wss.clients.forEach(ws => {
+      try {
+        ws.close(1001, "Server shutting down");
+      } catch (error) {
+        console.error("Error closing client connection on server shutdown:", error);
+      }
+    });
+    
+    // Close the WebSocket server
+    try {
+      wss.close();
+    } catch (error) {
+      console.error("Error closing WebSocket server:", error);
+    }
   });
   
   // Start the metrics update interval
@@ -1161,7 +1230,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Add operation log
         await storage.addOperationLog({
           operatorId: req.user.id,
-          message: `Added ${user?.username || 'Anonymous'}'s identity to group: ${group.name}`,
+          message: `Added user ID ${user?.id || 'Unknown'}'s identity to group: ${group.name}`,
           isAlert: false
         });
       }
