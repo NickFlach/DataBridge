@@ -1,173 +1,85 @@
 /**
- * =========================================================================
- * ZERO-KNOWLEDGE ENGAGEMENT PROOF GENERATOR
- * =========================================================================
+ * Zero-Knowledge Proof Generation Utility
  * 
- * This utility generates privacy-respecting proofs of engagement using
- * the Semaphore protocol and custom ZK circuits.
- * 
- * NO GPS tracking | NO surveillance | NO behavioral monitoring
- * 
- * Functions:
- * 1. generateEngagementProof - Creates a ZK proof of engagement
- * 2. prepareProofInputs - Prepares inputs for the ZK circuit
- * 3. hashChallenge - Creates a hash of challenge responses
- * =========================================================================
+ * This utility generates ZK proofs for engagement verification using the Semaphore protocol.
  */
 
 import { Identity } from "@semaphore-protocol/identity";
 import { Group } from "@semaphore-protocol/group";
 import { generateProof as generateSemaphoreProof } from "@semaphore-protocol/proof";
-import { createHash } from "crypto";
+import crypto from "crypto";
 
-// Type definition for Semaphore proof
-interface SemaphoreFullProof {
-  proof: any;
-  publicSignals: any;
-  nullifier?: string; // Semaphore v3 uses nullifier
-  nullifierHash: string; // For compatibility with older versions
-}
-
-// Types for our proof data
-interface EngagementProofData {
+/**
+ * Options for proof generation
+ */
+export interface ProofGenerationOptions {
+  requireTime?: boolean;
+  requireLocation?: boolean;
   identityId: number;
-  ritualId: number;
   groupId: number;
-  nullifierHash: string;
-  proof: string;
-  publicSignals: string;
-  externalNullifier?: string;
   challengeResponse?: string;
-  metadata: any;
+  privacyLevel?: string;
 }
 
 /**
- * Generate a Zero-Knowledge proof of engagement
- * 
+ * Generate a proof of engagement
  * @param identity The Semaphore identity to use
- * @param group The Semaphore group the identity belongs to
- * @param ritualId The ID of the engagement ritual
- * @param options Additional options for the proof
- * @returns The generated proof data
+ * @param group The Semaphore group to prove membership in
+ * @param externalNullifier The external nullifier (e.g., ritual ID)
+ * @param options Additional options
  */
-export async function generateEngagementProof(
+export async function generateProof(
   identity: Identity,
   group: Group,
-  ritualId: number,
-  options: {
-    challengeResponse?: string;
-    requireTime?: boolean;
-    requireLocation?: boolean;
-    identityId: number;
-    groupId: number;
-    privacyLevel: string;
-  }
-): Promise<EngagementProofData> {
+  externalNullifier: number | string,
+  options: ProofGenerationOptions
+) {
   try {
-    // Create unique external nullifier for this ritual
-    const timestamp = Date.now();
-    const externalNullifier = `ritual-${ritualId}-${timestamp}`;
+    // Create a short signal string (must be less than 32 bytes for Semaphore)
+    // We'll use a simple string that's guaranteed to be short
+    const signal = `zk-verify-${options.identityId}`;
     
-    // Generate a signal based on the ritual and optional challenge
-    const signalBase = `engage-${ritualId}`;
-    let signal = signalBase;
-    
-    // If challenge response provided, include it in the signal (hashed)
-    if (options.challengeResponse) {
-      const challengeHash = createHash('sha256')
-        .update(options.challengeResponse)
-        .digest('hex');
-      signal = `${signalBase}-${challengeHash}`;
-    }
+    // Use a simple external nullifier string
+    // The important constraint here is that it must be less than 32 bytes
+    const externalNullifierStr = `ritual-${externalNullifier}`;
     
     // Generate the Semaphore proof
-    // Cast to unknown first to avoid type mismatch errors with different library versions
-    const rawProof = await generateSemaphoreProof(
+    const fullProof = await generateSemaphoreProof(
       identity,
-      group, 
-      externalNullifier,
+      group,
+      externalNullifierStr,
       signal
     );
     
-    // Convert to our expected format
-    const fullProof: SemaphoreFullProof = {
-      proof: (rawProof as any).proof || {},
-      publicSignals: (rawProof as any).publicSignals || [],
-      nullifierHash: (rawProof as any).nullifierHash || (rawProof as any).nullifier || ''
-    };
+    // Extract the properties we need
+    const { nullifier } = fullProof;
     
-    // Create metadata that respects privacy
-    const metadata: any = {
-      timestamp: new Date().toISOString(), // Only include if time is required
-      privacy: options.privacyLevel || 'HIGH',
-      ritual: ritualId
-    };
-    
-    // Only include minimal time information if required
-    if (!options.requireTime) {
-      delete metadata.timestamp;
-    }
-    
-    // In case we're using a newer version of Semaphore with different property names
-    const nullifierHash = fullProof.nullifierHash || fullProof.nullifier || 
-      createHash('sha256').update(`${externalNullifier}-${identity.commitment}`).digest('hex');
-    
-    // Return the proof data with privacy protections
+    // Return the proof data in our expected format
     return {
       identityId: options.identityId,
-      ritualId,
+      ritualId: typeof externalNullifier === 'number' ? externalNullifier : parseInt(externalNullifier),
       groupId: options.groupId,
-      nullifierHash: nullifierHash,
-      proof: JSON.stringify(fullProof.proof),
-      publicSignals: JSON.stringify(fullProof.publicSignals),
-      externalNullifier,
+      nullifierHash: nullifier,
+      proof: JSON.stringify(fullProof),
+      publicSignals: JSON.stringify([nullifier, externalNullifierStr, signal]),
+      externalNullifier: externalNullifierStr,
       challengeResponse: options.challengeResponse,
-      metadata
+      metadata: {
+        privacyLevel: options.privacyLevel || 'HIGH',
+        signal: signal.substring(0, 10) + '...' // Only store a truncated version for reference
+      }
     };
   } catch (error) {
-    console.error("Error generating engagement proof:", error);
-    throw new Error("Failed to generate engagement proof");
+    console.error("Error generating proof:", error);
+    return null;
   }
 }
 
 /**
- * Prepare inputs for the ZK circuit
- * This creates the input values for the zk-engage.circom circuit
- */
-export function prepareProofInputs(
-  identity: Identity,
-  merkleProof: any,
-  options: {
-    challengeResponse?: string;
-    timestamp?: number;
-  }
-) {
-  const timestamp = options.timestamp || Date.now();
-  
-  // Hash challenge response if provided, otherwise use zero
-  const challengeHash = options.challengeResponse 
-    ? BigInt('0x' + createHash('sha256').update(options.challengeResponse).digest('hex')).toString()
-    : '0';
-  
-  // Prepare random blinding factor for enhanced privacy
-  const randomBlinding = BigInt(Math.floor(Math.random() * 1000000)).toString();
-  
-  // Note: The actual properties of Identity may vary based on Semaphore version
-  // This is a simplified implementation that would need to be adjusted for production
-  return {
-    identityNullifier: (identity as any).nullifier || '0',
-    identityTrapdoor: (identity as any).trapdoor || '0',
-    treePathIndices: merkleProof.pathIndices,
-    treeSiblings: merkleProof.siblings,
-    challengeResponse: challengeHash,
-    engagementTimestamp: timestamp.toString(),
-    randomBlinding
-  };
-}
-
-/**
- * Hash a challenge response for use in proofs
+ * Hash a challenge response to prevent storing plaintext responses
+ * @param challenge The challenge response to hash
+ * @returns A hash of the challenge response
  */
 export function hashChallenge(challenge: string): string {
-  return createHash('sha256').update(challenge).digest('hex');
+  return crypto.createHash('sha256').update(challenge).digest('hex');
 }
