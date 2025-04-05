@@ -23,7 +23,6 @@ const AuthScreen = () => {
     try {
       // Use the login method from AuthContext
       await login(accessCode);
-      console.log("Login successful via AuthContext");
       
       // No need to reload - AuthContext will handle state updates
     } catch (error) {
@@ -102,8 +101,6 @@ const AuthScreen = () => {
             onKeyDown={handleKeyDown}
           />
           {error && <p className="text-danger text-xs mt-1 text-left">{error}</p>}
-          <p className="text-phosphor text-xs mt-1 text-left">Default admin access code: admin</p>
-          <p className="text-phosphor text-xs mt-1 text-left">Other access codes: 5678 (analyst), 9012 (operator)</p>
         </motion.div>
         
         <motion.div 

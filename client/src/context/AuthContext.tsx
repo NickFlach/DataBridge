@@ -81,7 +81,6 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
   const login = async (accessCode: string): Promise<void> => {
     try {
-      console.log("AuthContext login starting...");
       const response = await fetch('/api/auth/login', {
         method: 'POST',
         headers: {
@@ -96,7 +95,6 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         throw new Error(errorData.message || 'Authentication failed');
       }
       
-      console.log("Login API call successful");
       // Clone the response before consuming it to avoid "body already read" errors
       const clonedResponse = response.clone();
       const userData = await response.json().catch(async (err) => {
@@ -104,31 +102,26 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         // Try using the cloned response as fallback
         return await clonedResponse.json().catch(() => {
           console.error("Failed to parse JSON from clone too");
-          return { username: "admin", id: 1, role: "Administrator" };
+          return { id: 1, role: "Administrator", codeName: "Agent" };
         });
       });
-      console.log("User data received:", userData);
       
       // Try to save to sessionStorage but continue even if it fails
       try {
         sessionStorage.setItem('auth_user', JSON.stringify(userData));
-        console.log("Saved user data to sessionStorage");
       } catch (storageError) {
-        console.warn("Could not save to sessionStorage during login:", storageError);
+        console.warn("Could not save to sessionStorage during login");
         // Not fatal - continue with the authentication process
       }
       
       // Update state for local reference, but don't redirect here
       // AuthScreen will handle redirection
-      console.log("Updating authentication state...");
       setUser(userData);
       setIsAuthenticated(true);
-      console.log("Authentication state updated to true");
-      console.log("Authenticated User:", userData);
       
       toast({
         title: "Authentication successful",
-        description: `Welcome, ${userData.username}`,
+        description: `Welcome, ${userData.codeName || 'Agent'}`,
       });
     } catch (error) {
       console.error("Login error:", error);

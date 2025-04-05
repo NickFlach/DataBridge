@@ -102,8 +102,8 @@ export interface IStorage {
   updateZkProofSubmission(id: number, updates: Partial<ZkProofSubmission>): Promise<ZkProofSubmission | undefined>;
   
   // Engagement Verification operations
-  updateFieldOperationWithProof(id: number, proofId: number, verificationStatus: string): Promise<FieldOperation | undefined>;
-  updateDevelopmentPlanWithProof(id: number, proofId: number, verificationStatus: string): Promise<DevelopmentPlan | undefined>;
+  updateFieldOperationWithProof(id: number, proofId: number, verificationStatus: string, engagementHash?: string): Promise<FieldOperation | undefined>;
+  updateDevelopmentPlanWithProof(id: number, proofId: number, verificationStatus: string, engagementHash?: string): Promise<DevelopmentPlan | undefined>;
   
   // ZK Badge operations
   getZkBadges(ritualId?: number): Promise<ZkBadge[]>;
@@ -1020,36 +1020,36 @@ export class MemStorage implements IStorage {
   }
   
   // Functions for engagement verification linking
-  async updateFieldOperationWithProof(id: number, proofId: number, verificationStatus: string): Promise<FieldOperation | undefined> {
+  async updateFieldOperationWithProof(id: number, proofId: number, verificationStatus: string, engagementHash?: string): Promise<FieldOperation | undefined> {
     const operation = this.fieldOperationsList.get(id);
     if (!operation) return undefined;
     
-    // Generate a hash for the engagement - a real implementation would use a secure hashing algorithm
-    const engagementHash = `eng-${Date.now()}-${id}-${proofId}`;
+    // Use provided engagement hash or generate one
+    const hashToUse = engagementHash || `eng-${Date.now()}-${id}-${proofId}`;
     
     const updatedOperation = { 
       ...operation, 
       proofId,
       verificationStatus,
-      engagementHash
+      engagementHash: hashToUse
     };
     
     this.fieldOperationsList.set(id, updatedOperation);
     return updatedOperation;
   }
   
-  async updateDevelopmentPlanWithProof(id: number, proofId: number, verificationStatus: string): Promise<DevelopmentPlan | undefined> {
+  async updateDevelopmentPlanWithProof(id: number, proofId: number, verificationStatus: string, engagementHash?: string): Promise<DevelopmentPlan | undefined> {
     const plan = this.developmentPlansList.get(id);
     if (!plan) return undefined;
     
-    // Generate a hash for the engagement - a real implementation would use a secure hashing algorithm
-    const engagementHash = `eng-${Date.now()}-${id}-${proofId}`;
+    // Use provided engagement hash or generate one
+    const hashToUse = engagementHash || `eng-${Date.now()}-${id}-${proofId}`;
     
     const updatedPlan = { 
       ...plan, 
       proofId,
       verificationStatus,
-      engagementHash
+      engagementHash: hashToUse
     };
     
     this.developmentPlansList.set(id, updatedPlan);
@@ -1523,30 +1523,30 @@ export class DrizzleStorage implements IStorage {
   }
   
   // Functions for engagement verification linking
-  async updateFieldOperationWithProof(id: number, proofId: number, verificationStatus: string): Promise<FieldOperation | undefined> {
-    // Generate a hash for the engagement
-    const engagementHash = `eng-${Date.now()}-${id}-${proofId}`;
+  async updateFieldOperationWithProof(id: number, proofId: number, verificationStatus: string, engagementHash?: string): Promise<FieldOperation | undefined> {
+    // Use provided engagement hash or generate one
+    const hashToUse = engagementHash || `eng-${Date.now()}-${id}-${proofId}`;
     
     const results = await db.update(fieldOperations)
       .set({ 
         proofId, 
         verificationStatus, 
-        engagementHash 
+        engagementHash: hashToUse 
       })
       .where(eq(fieldOperations.id, id))
       .returning();
     return results[0];
   }
   
-  async updateDevelopmentPlanWithProof(id: number, proofId: number, verificationStatus: string): Promise<DevelopmentPlan | undefined> {
-    // Generate a hash for the engagement
-    const engagementHash = `eng-${Date.now()}-${id}-${proofId}`;
+  async updateDevelopmentPlanWithProof(id: number, proofId: number, verificationStatus: string, engagementHash?: string): Promise<DevelopmentPlan | undefined> {
+    // Use provided engagement hash or generate one
+    const hashToUse = engagementHash || `eng-${Date.now()}-${id}-${proofId}`;
     
     const results = await db.update(developmentPlans)
       .set({ 
         proofId, 
         verificationStatus, 
-        engagementHash 
+        engagementHash: hashToUse 
       })
       .where(eq(developmentPlans.id, id))
       .returning();

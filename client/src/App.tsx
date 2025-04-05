@@ -27,22 +27,19 @@ function Router() {
         if (response.ok) {
           const data = await response.json();
           if (data.authenticated && data.user) {
-            console.log("Auth check successful, user:", data.user);
             // Update AuthContext with user data from server
             setUser && setUser(data.user);
             setIsAuthenticated && setIsAuthenticated(true);
           } else {
-            console.log("Auth check returned unauthenticated");
             setUser && setUser(null);
             setIsAuthenticated && setIsAuthenticated(false);
           }
         } else {
-          console.log("Auth check failed with status:", response.status);
           setUser && setUser(null);
           setIsAuthenticated && setIsAuthenticated(false);
         }
       } catch (error) {
-        console.error("Error checking authentication:", error);
+        console.error("Error checking authentication");
         setUser && setUser(null);
         setIsAuthenticated && setIsAuthenticated(false);
       } finally {
@@ -64,12 +61,10 @@ function Router() {
 
   // If not authenticated, show login screen
   if (!isAuthenticated) {
-    console.log("Rendering AuthScreen, not authenticated");
     return <AuthScreen />;
   }
 
   // If authenticated, show the app routes with user data available
-  console.log("Rendering app routes, authenticated as:", user?.username, "with role:", user?.role);
   return (
     <>
       <Switch>

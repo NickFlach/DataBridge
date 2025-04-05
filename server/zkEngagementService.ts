@@ -26,7 +26,7 @@
 
 import { Group } from "@semaphore-protocol/group";
 import { Identity } from "@semaphore-protocol/identity";
-import { generateProof, verifyProof } from "@semaphore-protocol/proof";
+import { generateProof as semaphoreGenerateProof, verifyProof as semaphoreVerifyProof } from "@semaphore-protocol/proof";
 import { createHash } from "crypto";
 import { storage } from "./storage";
 import { 
@@ -37,6 +37,22 @@ import {
   InsertZkProofSubmission,
   InsertZkEngagementRitual
 } from "@shared/schema";
+
+// Import our custom proof generation and verification utilities
+import { generateEngagementProof as generateProof, prepareProofInputs, hashChallenge } from "./utils/generateProof";
+import { verifyEngagementProof, linkProofToEntity, checkNullifierUniqueness } from "./utils/verifyProof";
+
+// Workaround for Semaphore Group API differences
+const createCompatibleGroup = (depth: number): Group => {
+  try {
+    // Try to create a group with the depth parameter
+    return new Group(depth as any);
+  } catch (error) {
+    // Fallback to default constructor
+    console.log("Using fallback Group constructor");
+    return new Group();
+  }
+};
 
 // Interface for our engagement proof data
 interface EngagementProofData {
@@ -140,14 +156,16 @@ export async function generateEngagementProof(
     
     // Reconstruct the Semaphore group with all members
     const memberships = await storage.getZkGroupMemberships(ritual.groupId);
-    const semaphoreGroup = new Group(group.depth);
+    // Create a compatible group using our helper function
+    const semaphoreGroup = createCompatibleGroup(group.depth);
     
     // Add each member to the group
     for (const membership of memberships) {
       if (membership.active) {
         const memberIdentity = await storage.getZkIdentity(membership.identityId);
         if (memberIdentity && memberIdentity.enabled) {
-          semaphoreGroup.addMember(memberIdentity.identityCommitment);
+          // Cast to string to ensure compatibility
+          semaphoreGroup.addMember(memberIdentity.identityCommitment.toString());
         }
       }
     }
@@ -155,56 +173,22 @@ export async function generateEngagementProof(
     // Convert identity to Semaphore identity
     const semaphoreIdentity = convertToSemaphoreIdentity(identity);
     
-    // Create an external nullifier unique to this ritual
-    // This prevents double-signaling for the same ritual
-    const externalNullifier = `ritual-${ritual.id}-${Date.now()}`;
-    
-    // Create a signal that includes the challenge response if provided
-    const signal = challengeResponse 
-      ? `engage-${ritual.id}-${createHash('sha256').update(challengeResponse).digest('hex')}`
-      : `engage-${ritual.id}`;
-    
-    // Generate a simulated proof for demonstration purposes
-    // In a production environment, we would use the actual Semaphore proof generation
-    // But due to compatibility issues, we'll create a mock proof that follows our schema
-    
-    // Create a hash-based nullifier
-    const nullifierHash = createHash('sha256')
-      .update(`${identity.identityCommitment}-${externalNullifier}`)
-      .digest('hex');
-    
-    // Create mock proof data (in production, this would be real ZK proof data)
-    const mockProof = {
-      protocol: "groth16",
-      curve: "bn128",
-      pi_a: ["0x123", "0x456", "0x789"],
-      pi_b: [["0x123", "0x456"], ["0x789", "0x101"]],
-      pi_c: ["0x123", "0x456", "0x789"]
-    };
-    
-    // Create mock public signals
-    const mockPublicSignals = [
-      identity.identityCommitment,
-      nullifierHash,
-      signal
-    ];
-    
-    // Return the proof data
-    return {
-      identityId,
+    // Use our improved proof generation utility
+    const proofData = await generateProof(
+      semaphoreIdentity,
+      semaphoreGroup,
       ritualId,
-      groupId: ritual.groupId,
-      nullifierHash,
-      proof: JSON.stringify(mockProof),
-      publicSignals: JSON.stringify(mockPublicSignals),
-      externalNullifier,
-      challengeResponse,
-      metadata: {
-        signal,
-        timestamp: new Date().toISOString(),
-        privacy: ritual.privacyLevel
+      {
+        challengeResponse,
+        requireTime: ritual.requireTime,
+        requireLocation: ritual.requireLocation,
+        identityId,
+        groupId: ritual.groupId,
+        privacyLevel: ritual.privacyLevel
       }
-    };
+    );
+    
+    return proofData;
   } catch (error) {
     console.error("Error generating engagement proof:", error);
     return null;
@@ -220,6 +204,13 @@ export async function saveEngagementProof(
   proofData: EngagementProofData
 ): Promise<ZkProofSubmission | null> {
   try {
+    // Before saving, check if this nullifier has been used before
+    const isUnique = await checkNullifierUniqueness(proofData.nullifierHash);
+    if (!isUnique) {
+      console.error("Proof with this nullifier has already been submitted");
+      return null;
+    }
+    
     const proofSubmission: InsertZkProofSubmission = {
       ritualId: proofData.ritualId,
       groupId: proofData.groupId,
@@ -227,7 +218,7 @@ export async function saveEngagementProof(
       publicSignals: proofData.publicSignals,
       nullifierHash: proofData.nullifierHash,
       verifierChallengeHash: proofData.challengeResponse 
-        ? createHash('sha256').update(proofData.challengeResponse).digest('hex')
+        ? hashChallenge(proofData.challengeResponse)
         : null,
       metadata: proofData.metadata
     };
@@ -252,48 +243,8 @@ export async function linkProofToActivity(
   targetId: number
 ): Promise<boolean> {
   try {
-    // Get the proof submission
-    const proof = await storage.getZkProofSubmission(proofId);
-    if (!proof) {
-      console.error("Proof submission not found");
-      return false;
-    }
-    
-    // Generate a hash to store with the target entity
-    const engagementHash = createHash('sha256')
-      .update(`${proof.nullifierHash}-${targetType}-${targetId}`)
-      .digest('hex');
-    
-    // Link the proof to the target entity
-    if (targetType === 'operation') {
-      // Link to field operation
-      const operation = await storage.getFieldOperation(targetId);
-      if (!operation) {
-        console.error("Field operation not found");
-        return false;
-      }
-      
-      const updatedOperation = await storage.updateFieldOperationWithProof(
-        targetId, 
-        proofId, 
-        'VERIFIED'
-      );
-      return !!updatedOperation;
-    } else {
-      // Link to development plan
-      const plan = await storage.getDevelopmentPlan(targetId);
-      if (!plan) {
-        console.error("Development plan not found");
-        return false;
-      }
-      
-      const updatedPlan = await storage.updateDevelopmentPlanWithProof(
-        targetId, 
-        proofId, 
-        'VERIFIED'
-      );
-      return !!updatedPlan;
-    }
+    // Use our improved proof linking utility
+    return await linkProofToEntity(proofId, targetType, targetId);
   } catch (error) {
     console.error("Error linking proof to activity:", error);
     return false;
@@ -308,34 +259,55 @@ export async function linkProofToActivity(
 export async function verifyStoredProof(proofId: number): Promise<boolean> {
   try {
     // Get the proof submission
-    const proof = await storage.getZkProofSubmission(proofId);
-    if (!proof) {
+    const proofSubmission = await storage.getZkProofSubmission(proofId);
+    if (!proofSubmission) {
       console.error("Proof submission not found");
       return false;
     }
     
     // Get the ritual and group
-    const ritual = await storage.getZkEngagementRitual(proof.ritualId);
-    const group = await storage.getZkAgentGroup(proof.groupId);
+    const ritual = await storage.getZkEngagementRitual(proofSubmission.ritualId);
+    const group = await storage.getZkAgentGroup(proofSubmission.groupId);
     
     if (!ritual || !group) {
       console.error("Ritual or group not found");
       return false;
     }
     
-    // Parse the proof and public signals
-    const parsedProof = JSON.parse(proof.proof);
-    const parsedPublicSignals = JSON.parse(proof.publicSignals);
+    // Reconstruct the Semaphore group for verification
+    const memberships = await storage.getZkGroupMemberships(ritual.groupId);
+    // Create a compatible group using our helper function
+    const semaphoreGroup = createCompatibleGroup(group.depth);
     
-    // In a production environment, we would verify using the Semaphore protocol
-    // For this demonstration, we'll simulate verification based on challenge response
-    let isValid = true;
-    
-    // If there's a challenge hash stored, validate against it
-    if (proof.verifierChallengeHash) {
-      // Check if the hash is valid (this is a simplified check)
-      isValid = proof.verifierChallengeHash.length === 64;
+    // Add each member to the group
+    for (const membership of memberships) {
+      if (membership.active) {
+        const memberIdentity = await storage.getZkIdentity(membership.identityId);
+        if (memberIdentity && memberIdentity.enabled) {
+          // Cast to string to ensure compatibility
+          semaphoreGroup.addMember(memberIdentity.identityCommitment.toString());
+        }
+      }
     }
+    
+    // Parse the proof and public signals
+    const parsedProof = JSON.parse(proofSubmission.proof);
+    const parsedPublicSignals = JSON.parse(proofSubmission.publicSignals);
+    
+    // Use our improved proof verification utility
+    const isValid = await verifyEngagementProof(
+      {
+        proof: parsedProof,
+        publicSignals: parsedPublicSignals,
+        nullifierHash: proofSubmission.nullifierHash
+      },
+      semaphoreGroup,
+      {
+        enforceTimestamp: ritual.requireTime,
+        maxAgeMs: 24 * 60 * 60 * 1000, // 24 hours
+        challengeHash: proofSubmission.verifierChallengeHash || undefined
+      }
+    );
     
     // Update the proof verification status
     if (isValid) {
