@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/AuthContext";
+import { connectWebSocket, subscribeToMessages, disconnectWebSocket } from "@/lib/websocket";
 
 // Updated to use AuthContext
 const AuthScreen = () => {

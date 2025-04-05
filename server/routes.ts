@@ -29,6 +29,17 @@ declare global {
 // Connected WebSocket clients
 const clients = new Set<WebSocket>();
 
+// Track failed login attempts
+interface FailedLoginAttempt {
+  accessCode: string;
+  timestamp: string;
+  ipAddress: string;
+  userAgent?: string;
+}
+
+const failedLoginAttempts: FailedLoginAttempt[] = [];
+const MAX_STORED_ATTEMPTS = 20; // Maximum number of failed attempts to store
+
 // Broadcast to all connected clients
 function broadcast(data: any) {
   const message = JSON.stringify(data);
@@ -36,6 +47,21 @@ function broadcast(data: any) {
     if (client.readyState === WebSocket.OPEN) {
       client.send(message);
     }
+  });
+}
+
+// Broadcast failed login attempts to all clients
+function broadcastFailedAttempts() {
+  const publicData = failedLoginAttempts.map(attempt => ({
+    timestamp: attempt.timestamp,
+    accessCodeMasked: `${attempt.accessCode.substring(0, 2)}****`,
+    ipAddress: attempt.ipAddress
+  }));
+  
+  broadcast({
+    type: "security",
+    action: "failedLogins",
+    data: publicData
   });
 }
 
@@ -182,6 +208,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const user = await storage.getUserByAccessCode(accessCode);
       
       if (!user) {
+        // Record failed login attempt
+        const attempt: FailedLoginAttempt = {
+          accessCode,
+          timestamp: new Date().toISOString(),
+          ipAddress: req.ip || req.socket.remoteAddress || 'unknown',
+          userAgent: req.headers['user-agent']
+        };
+        
+        // Add to failed attempts array, keeping only the latest MAX_STORED_ATTEMPTS
+        failedLoginAttempts.unshift(attempt);
+        if (failedLoginAttempts.length > MAX_STORED_ATTEMPTS) {
+          failedLoginAttempts.pop();
+        }
+        
+        console.log(`Failed login attempt with access code: ${accessCode}`);
+        
+        // Only broadcast failed attempts if we have at least 3 attempts recorded
+        if (failedLoginAttempts.length >= 3) {
+          broadcastFailedAttempts();
+        }
+        
         return res.status(401).json({ message: "Invalid access code" });
       }
       
