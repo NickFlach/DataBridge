@@ -5,6 +5,7 @@ import { Toaster } from "@/components/ui/toaster";
 import NotFound from "@/pages/not-found";
 import Dashboard from "@/pages/Dashboard";
 import TeamManagement from "@/pages/TeamManagement";
+import EngagementVerification from "@/pages/EngagementVerification";
 import AuthScreen from "./components/AuthScreen";
 import AgentCommandLine from "./components/AgentCommandLine";
 import { useState, useEffect } from "react";
@@ -70,6 +71,7 @@ function Router() {
       <Switch>
         <Route path="/" component={Dashboard} />
         <Route path="/team" component={TeamManagement} />
+        <Route path="/engagement" component={EngagementVerification} />
         <Route component={NotFound} />
       </Switch>
       {/* Nigel Agent is available on all authenticated pages */}

@@ -66,6 +66,12 @@ const MainInterface = () => {
             TEAM MANAGEMENT
           </button>
           <button 
+            onClick={() => setLocation('/engagement')}
+            className="text-phosphor text-xs font-mono border border-phosphor px-2 py-1 rounded-sm hover:bg-phosphor hover:bg-opacity-10 transition"
+          >
+            ENGAGEMENT VERIFICATION
+          </button>
+          <button 
             onClick={toggleClassifiedMode}
             className="text-amber text-xs font-mono border border-amber px-2 py-1 rounded-sm hover:bg-amber hover:bg-opacity-10 transition"
           >

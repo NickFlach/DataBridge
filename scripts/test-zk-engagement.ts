@@ -109,24 +109,33 @@ async function runEngagementTest() {
       console.log(`✅ Added identity to group with membership ID: ${createdMembership.id}`);
     }
     
-    // Create a test engagement ritual
+    // Create or get a test engagement ritual
     console.log("\nStep 3: Creating test engagement ritual");
-    const ritual: InsertZkEngagementRitual = {
-      name: TEST_RITUAL_NAME,
-      description: "Daily verification of field activity",
-      groupId: createdGroup.id,
-      verificationCircuit: "zk-engage",
-      frequency: "DAILY",
-      challenge: "What was today's operational keyword?",
-      requireLocation: false,
-      requireTime: true,
-      privacyLevel: "HIGH"
-    };
     
-    const createdRitual = await storage.createZkEngagementRitual(ritual);
-    console.log(`✅ Created test ritual with ID: ${createdRitual.id}`);
+    // Check if ritual already exists
+    const existingRituals = await storage.getZkEngagementRituals();
+    let createdRitual = existingRituals.find(r => r.name === TEST_RITUAL_NAME && r.groupId === createdGroup.id);
     
-    // Create a test field operation
+    if (createdRitual) {
+      console.log(`✅ Using existing ritual with ID: ${createdRitual.id}`);
+    } else {
+      const ritual: InsertZkEngagementRitual = {
+        name: TEST_RITUAL_NAME,
+        description: "Daily verification of field activity",
+        groupId: createdGroup.id,
+        verificationCircuit: "zk-engage",
+        frequency: "DAILY",
+        challenge: "What was today's operational keyword?",
+        requireLocation: false,
+        requireTime: true,
+        privacyLevel: "HIGH"
+      };
+      
+      createdRitual = await storage.createZkEngagementRitual(ritual);
+      console.log(`✅ Created new ritual with ID: ${createdRitual.id}`);
+    }
+    
+    // Create or get a test field operation
     console.log("\nStep 4: Creating test field operation");
     
     // First get a team member ID
@@ -135,20 +144,28 @@ async function runEngagementTest() {
       throw new Error("No team members found. Please create a team member first.");
     }
     
-    const operation: InsertFieldOperation = {
-      codeName: TEST_OPERATION_NAME,
-      description: "Test operation for engagement verification",
-      status: "ACTIVE",
-      teamMemberId: teamMembers[0].id,
-      startDate: new Date(),
-      endDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days from now
-      location: "Test Location",
-      securityLevel: "TOP_SECRET",
-      notes: "Test notes for the operation"
-    };
+    // Check if operation already exists
+    const existingOperations = await storage.getFieldOperations();
+    let createdOperation = existingOperations.find(op => op.codeName === TEST_OPERATION_NAME);
     
-    const createdOperation = await storage.createFieldOperation(operation);
-    console.log(`✅ Created test operation with ID: ${createdOperation.id}`);
+    if (createdOperation) {
+      console.log(`✅ Using existing operation with ID: ${createdOperation.id}`);
+    } else {
+      const operation: InsertFieldOperation = {
+        codeName: TEST_OPERATION_NAME,
+        description: "Test operation for engagement verification",
+        status: "ACTIVE",
+        teamMemberId: teamMembers[0].id,
+        startDate: new Date(),
+        endDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days from now
+        location: "Test Location",
+        securityLevel: "TOP_SECRET",
+        notes: "Test notes for the operation"
+      };
+      
+      createdOperation = await storage.createFieldOperation(operation);
+      console.log(`✅ Created new operation with ID: ${createdOperation.id}`);
+    }
     
     // Generate a proof of engagement
     console.log("\nStep 5: Generating engagement proof");
