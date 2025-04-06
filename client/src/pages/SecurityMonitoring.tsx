@@ -19,6 +19,7 @@ import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import { useWebSocket } from "@/context/WebSocketContext";
 import { apiRequest } from "@/lib/queryClient";
+import { subscribeToMessages } from "@/lib/websocket";
 import { 
   BarChart,
   Bar,
@@ -113,27 +114,32 @@ const SecurityMonitoring = () => {
     refetchInterval: 30000, // Refresh every 30 seconds
   });
 
-  // Listen for new security events
+  // Listen for new security events using WebSocket messages
   useEffect(() => {
-    if (!socket || !isConnected) return;
+    if (!isConnected) return;
 
-    const handleSecurityEvent = (data: FailedLoginAttempt) => {
-      toast({
-        title: "Security Alert",
-        description: `Detected login attempt from ${data.ipAddress} with threat score: ${data.threatScore || 'Unknown'}`,
-        variant: "destructive",
-      });
-      
-      // Automatically refresh data when new threat is detected
-      refetch();
+    const handleMessage = (data: any) => {
+      // Only handle security:failedAttempt events
+      if (data.type === 'security:failedAttempt') {
+        toast({
+          title: "Security Alert",
+          description: `Detected login attempt from ${data.data.ipAddress} with threat score: ${data.data.threatScore || 'Unknown'}`,
+          variant: "destructive",
+        });
+        
+        // Automatically refresh data when new threat is detected
+        refetch();
+      }
     };
 
-    socket.on('security:failedAttempt', handleSecurityEvent);
+    // Add our message handler to the WebSocketContext
+    const unsubscribe = subscribeToMessages(handleMessage);
     
     return () => {
-      socket.off('security:failedAttempt', handleSecurityEvent);
+      // Clean up by unsubscribing
+      if (unsubscribe) unsubscribe();
     };
-  }, [socket, isConnected, toast, refetch]);
+  }, [isConnected, toast, refetch]);
 
   // Calculate statistics when security data changes
   useEffect(() => {
