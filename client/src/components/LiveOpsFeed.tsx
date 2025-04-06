@@ -2,7 +2,16 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { useOperationFeed } from "@/hooks/useOperationFeed";
 import VoynichGlyph from "./VoynichGlyph";
-import { LogEntry } from "@/types";
+
+// Define LogEntry type based on the data we're using
+interface LogEntry {
+  id?: number;
+  operatorName: string;
+  operatorInitials: string;
+  timestamp: string;
+  message: string;
+  isAlert: boolean;
+}
 
 const LiveOpsFeed = () => {
   const { operationLogs, addOperationLog, isLoading } = useOperationFeed();
@@ -44,8 +53,8 @@ const LiveOpsFeed = () => {
             <p className="text-static-dark text-xs">NO OPERATIONS LOGGED</p>
           </div>
         ) : (
-          operationLogs.map((entry: LogEntry) => (
-            <div key={entry.id} className="border-b border-obsidian py-2 last:border-0">
+          operationLogs.map((entry: LogEntry, index: number) => (
+            <div key={entry.id || `entry-${index}`} className="border-b border-obsidian py-2 last:border-0">
               <div className="flex items-start space-x-2">
                 <div className="mt-1 w-5 h-5 rounded-full bg-obsidian flex items-center justify-center overflow-hidden flex-shrink-0">
                   <span className={`text-${entry.isAlert ? 'amber' : 'phosphor'} text-xs`}>

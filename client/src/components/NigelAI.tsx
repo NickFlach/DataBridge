@@ -208,8 +208,8 @@ const NigelAI: React.FC = () => {
           </Button>
         </DialogTrigger>
         
-        <DialogContent className="sm:max-w-[500px] md:max-w-[600px] bg-obsidian border-phosphor">
-          <DialogHeader>
+        <DialogContent className="sm:max-w-[500px] md:max-w-[600px] bg-obsidian border-phosphor flex flex-col h-[80vh] max-h-[700px]">
+          <DialogHeader className="shrink-0">
             <DialogTitle className="flex items-center text-phosphor">
               <Bot className="mr-2 h-5 w-5" />
               <span>NIGEL AI AGENT</span>
@@ -258,7 +258,7 @@ const NigelAI: React.FC = () => {
             </div>
           </DialogHeader>
           
-          <div className="flex justify-end mb-4">
+          <div className="flex justify-end mb-2 shrink-0">
             <Button 
               variant="outline" 
               size="icon" 
@@ -269,7 +269,8 @@ const NigelAI: React.FC = () => {
             </Button>
           </div>
           
-          <ScrollArea className="pr-4 h-[300px] rounded-md border border-obsidian-light bg-obsidian-dark/80">
+          {/* Main conversation area with flex-grow to take available space */}
+          <ScrollArea className="pr-4 flex-grow rounded-md border border-obsidian-light bg-obsidian-dark/80 overflow-y-auto">
             <div className="space-y-4 p-4">
               {conversation.map((message, index) => (
                 <div 
@@ -314,7 +315,8 @@ const NigelAI: React.FC = () => {
             </div>
           </ScrollArea>
           
-          <div className="flex items-start space-x-2 mt-4">
+          {/* Input area pinned to bottom */}
+          <div className="flex items-start space-x-2 mt-4 shrink-0">
             <Textarea
               value={query}
               onChange={(e) => setQuery(e.target.value)}
@@ -335,10 +337,10 @@ const NigelAI: React.FC = () => {
             </Button>
           </div>
           
-          <DialogFooter className="sm:justify-start">
+          <DialogFooter className="sm:justify-start shrink-0 mt-2">
             <div className="text-xs text-static-dark">
-              {user?.username && (
-                <span>Logged in as: <span className="text-phosphor">{user.username}</span> • </span>
+              {user?.role && (
+                <span>Clearance: <span className="text-phosphor">{user.role}</span> • </span>
               )}
               <span>Using <span className="text-phosphor">OpenAI</span> API</span>
             </div>
