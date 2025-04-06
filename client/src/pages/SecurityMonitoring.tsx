@@ -119,6 +119,7 @@ const SecurityMonitoring = () => {
   
   // Extract threats and analytics from the API response
   const securityData = data?.threats || [];
+  // Only use apiAnalytics as a reference, not as a dependency for effects
   const apiAnalytics = data?.analytics;
 
   // Listen for new security events using WebSocket messages
@@ -185,7 +186,7 @@ const SecurityMonitoring = () => {
         lastUpdated: new Date().toISOString()
       });
     }
-  }, [securityData, apiAnalytics]);
+  }, [securityData, data]);
 
   // Format timestamp for display
   const formatTimestamp = useCallback((timestamp: string) => {
