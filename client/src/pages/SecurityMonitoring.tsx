@@ -109,10 +109,17 @@ const SecurityMonitoring = () => {
   });
 
   // Fetch security threat data
-  const { data: securityData, isLoading, isError, refetch } = useQuery<FailedLoginAttempt[]>({
+  const { data, isLoading, isError, refetch } = useQuery<{
+    threats: FailedLoginAttempt[];
+    analytics: ThreatStats;
+  }>({
     queryKey: ['/api/security/threats'],
     refetchInterval: 30000, // Refresh every 30 seconds
   });
+  
+  // Extract threats and analytics from the API response
+  const securityData = data?.threats || [];
+  const apiAnalytics = data?.analytics;
 
   // Listen for new security events using WebSocket messages
   useEffect(() => {
@@ -145,26 +152,40 @@ const SecurityMonitoring = () => {
   useEffect(() => {
     if (!securityData) return;
     
-    const highRisk = securityData.filter(item => item.threatScore && item.threatScore > 70).length;
-    const mediumRisk = securityData.filter(item => item.threatScore && item.threatScore > 40 && item.threatScore <= 70).length;
-    const lowRisk = securityData.filter(item => item.threatScore && item.threatScore <= 40).length;
-    
-    // Get unique IPs
-    const uniqueIPs = new Set(securityData.map(item => item.ipAddress)).size;
-    
-    // Count blocked IPs
-    const blockedCount = securityData.filter(item => item.blockedStatus && item.blockedStatus !== 'none').length;
-    
-    setStats({
-      totalAttempts: securityData.length,
-      highRiskCount: highRisk,
-      mediumRiskCount: mediumRisk,
-      lowRiskCount: lowRisk,
-      blockedIPs: blockedCount,
-      uniqueIPs: uniqueIPs,
-      lastUpdated: new Date().toISOString()
-    });
-  }, [securityData]);
+    // Use server-provided analytics if available, or calculate locally
+    if (apiAnalytics) {
+      setStats({
+        totalAttempts: apiAnalytics.totalAttempts,
+        highRiskCount: apiAnalytics.highRiskCount,
+        mediumRiskCount: apiAnalytics.mediumRiskCount,
+        lowRiskCount: apiAnalytics.lowRiskCount,
+        blockedIPs: apiAnalytics.blockedIPs,
+        uniqueIPs: apiAnalytics.uniqueIPs,
+        lastUpdated: apiAnalytics.lastUpdated
+      });
+    } else {
+      // Fallback to client-side calculation if server doesn't provide analytics
+      const highRisk = securityData.filter(item => item.threatScore && item.threatScore > 70).length;
+      const mediumRisk = securityData.filter(item => item.threatScore && item.threatScore > 40 && item.threatScore <= 70).length;
+      const lowRisk = securityData.filter(item => item.threatScore && item.threatScore <= 40).length;
+      
+      // Get unique IPs
+      const uniqueIPs = new Set(securityData.map(item => item.ipAddress)).size;
+      
+      // Count blocked IPs
+      const blockedCount = securityData.filter(item => item.blockedStatus && item.blockedStatus !== 'none').length;
+      
+      setStats({
+        totalAttempts: securityData.length,
+        highRiskCount: highRisk,
+        mediumRiskCount: mediumRisk,
+        lowRiskCount: lowRisk,
+        blockedIPs: blockedCount,
+        uniqueIPs: uniqueIPs,
+        lastUpdated: new Date().toISOString()
+      });
+    }
+  }, [securityData, apiAnalytics]);
 
   // Format timestamp for display
   const formatTimestamp = useCallback((timestamp: string) => {

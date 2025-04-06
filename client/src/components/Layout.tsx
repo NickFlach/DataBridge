@@ -54,17 +54,14 @@ export const Layout = ({ children }: LayoutProps) => {
               <Link 
                 key={item.path}
                 href={item.path}
+                className={`flex items-center px-2 py-3 rounded-md text-sm font-medium ${
+                  location === item.path
+                    ? "bg-phosphor bg-opacity-10 text-phosphor"
+                    : "text-static hover:bg-obsidian-light"
+                }`}
               >
-                <a 
-                  className={`flex items-center px-2 py-3 rounded-md text-sm font-medium ${
-                    location === item.path
-                      ? "bg-phosphor bg-opacity-10 text-phosphor"
-                      : "text-static hover:bg-obsidian-light"
-                  }`}
-                >
-                  <div className="mr-3">{item.icon}</div>
-                  <span className="hidden md:block">{item.label}</span>
-                </a>
+                <div className="mr-3">{item.icon}</div>
+                <span className="hidden md:block">{item.label}</span>
               </Link>
             ))}
           </div>
@@ -82,24 +79,21 @@ export const Layout = ({ children }: LayoutProps) => {
                   <Link 
                     key={item.path}
                     href={item.path}
+                    className={`flex items-center px-2 py-3 rounded-md text-sm font-medium ${
+                      location === item.path
+                        ? "bg-phosphor bg-opacity-10 text-phosphor"
+                        : "text-static hover:bg-obsidian-light"
+                    }`}
                   >
-                    <a 
-                      className={`flex items-center px-2 py-3 rounded-md text-sm font-medium ${
-                        location === item.path
-                          ? "bg-phosphor bg-opacity-10 text-phosphor"
-                          : "text-static hover:bg-obsidian-light"
-                      }`}
-                    >
-                      <div className="mr-3">{item.icon}</div>
-                      <span className="hidden md:block">
-                        {item.label}
-                        {item.path === "/security" && (
-                          <Badge variant="destructive" className="ml-2 text-[10px] px-1">
-                            ADMIN
-                          </Badge>
-                        )}
-                      </span>
-                    </a>
+                    <div className="mr-3">{item.icon}</div>
+                    <span className="hidden md:block">
+                      {item.label}
+                      {item.path === "/security" && (
+                        <Badge variant="destructive" className="ml-2 text-[10px] px-1">
+                          ADMIN
+                        </Badge>
+                      )}
+                    </span>
                   </Link>
                 ))}
               </div>
