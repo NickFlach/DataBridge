@@ -15,7 +15,9 @@ import {
   zkBadges, type ZkBadge, type InsertZkBadge,
   zkBadgeAwards, type ZkBadgeAward, type InsertZkBadgeAward,
   // Encrypted communication
-  encryptedMessages, type EncryptedMessage, type InsertEncryptedMessage
+  encryptedMessages, type EncryptedMessage, type InsertEncryptedMessage,
+  // Security monitoring
+  securityThreats, type SecurityThreat, type InsertSecurityThreat
 } from "@shared/schema";
 import { eq, and, desc, isNull, or } from 'drizzle-orm';
 import { db } from './db';
@@ -121,6 +123,13 @@ export interface IStorage {
   getEncryptedMessages(groupId?: number, senderId?: number): Promise<EncryptedMessage[]>;
   getEncryptedMessage(id: number): Promise<EncryptedMessage | undefined>;
   createEncryptedMessage(message: InsertEncryptedMessage): Promise<EncryptedMessage>;
+  
+  // Security Threat operations
+  getSecurityThreats(): Promise<SecurityThreat[]>;
+  getSecurityThreat(id: number): Promise<SecurityThreat | undefined>;
+  createSecurityThreat(threat: InsertSecurityThreat): Promise<SecurityThreat>;
+  updateSecurityThreatBlockStatus(id: number, blockedStatus: string): Promise<SecurityThreat | undefined>;
+  updateSecurityThreatByIp(ipAddress: string, blockedStatus: string): Promise<SecurityThreat[]>;
 }
 
 export class MemStorage implements IStorage {
@@ -141,6 +150,7 @@ export class MemStorage implements IStorage {
   private zkBadgesList: Map<number, ZkBadge>;
   private zkBadgeAwardsList: Map<number, ZkBadgeAward>;
   private encryptedMessagesList: Map<number, EncryptedMessage>;
+  private securityThreatsList: Map<number, SecurityThreat>;
   
   private userId: number;
   private teamMemberId: number;
@@ -159,6 +169,7 @@ export class MemStorage implements IStorage {
   private zkBadgeId: number;
   private zkBadgeAwardId: number;
   private encryptedMessageId: number;
+  private securityThreatId: number;
 
   constructor() {
     this.users = new Map();
@@ -178,6 +189,7 @@ export class MemStorage implements IStorage {
     this.zkBadgesList = new Map();
     this.zkBadgeAwardsList = new Map();
     this.encryptedMessagesList = new Map();
+    this.securityThreatsList = new Map();
     
     this.userId = 1;
     this.teamMemberId = 1;
@@ -196,6 +208,7 @@ export class MemStorage implements IStorage {
     this.zkBadgeId = 1;
     this.zkBadgeAwardId = 1;
     this.encryptedMessageId = 1;
+    this.securityThreatId = 1;
     
     // Add some initial data
     this.initializeData();
@@ -1206,6 +1219,88 @@ export class MemStorage implements IStorage {
   async createEncryptedMessage(message: InsertEncryptedMessage): Promise<EncryptedMessage> {
     return this.createEncryptedMessageInternal(message);
   }
+  
+  // Security Threat operations
+  private createSecurityThreatInternal(insertThreat: InsertSecurityThreat): SecurityThreat {
+    const id = this.securityThreatId++;
+    const timestamp = insertThreat.timestamp ?? new Date();
+    const createdAt = new Date();
+    const updatedAt = new Date();
+    const accessCodeMasked = insertThreat.accessCodeMasked ?? insertThreat.accessCode.replace(/./g, '*');
+    const threatScore = insertThreat.threatScore ?? 0;
+    const patternAnalysis = insertThreat.patternAnalysis ?? null;
+    const blockedStatus = insertThreat.blockedStatus ?? 'none';
+    const userAgent = insertThreat.userAgent ?? null;
+    const headers = insertThreat.headers ?? null;
+    const geoLocation = insertThreat.geoLocation ?? null;
+    const fingerprint = insertThreat.fingerprint ?? null;
+    
+    const threat: SecurityThreat = {
+      id,
+      accessCode: insertThreat.accessCode,
+      accessCodeMasked,
+      timestamp,
+      ipAddress: insertThreat.ipAddress,
+      userAgent,
+      headers,
+      geoLocation,
+      fingerprint,
+      threatScore,
+      patternAnalysis,
+      blockedStatus,
+      createdAt,
+      updatedAt
+    };
+    
+    this.securityThreatsList.set(id, threat);
+    return threat;
+  }
+  
+  async getSecurityThreats(): Promise<SecurityThreat[]> {
+    return Array.from(this.securityThreatsList.values())
+      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+  }
+  
+  async getSecurityThreat(id: number): Promise<SecurityThreat | undefined> {
+    return this.securityThreatsList.get(id);
+  }
+  
+  async createSecurityThreat(threat: InsertSecurityThreat): Promise<SecurityThreat> {
+    return this.createSecurityThreatInternal(threat);
+  }
+  
+  async updateSecurityThreatBlockStatus(id: number, blockedStatus: string): Promise<SecurityThreat | undefined> {
+    const threat = this.securityThreatsList.get(id);
+    if (!threat) return undefined;
+    
+    const updatedThreat = { 
+      ...threat, 
+      blockedStatus,
+      updatedAt: new Date()
+    };
+    this.securityThreatsList.set(id, updatedThreat);
+    return updatedThreat;
+  }
+  
+  async updateSecurityThreatByIp(ipAddress: string, blockedStatus: string): Promise<SecurityThreat[]> {
+    const updatedThreats: SecurityThreat[] = [];
+    const now = new Date();
+    
+    // Convert to array to avoid TypeScript issue with Map.entries() iteration
+    Array.from(this.securityThreatsList.entries()).forEach(([id, threat]) => {
+      if (threat.ipAddress === ipAddress) {
+        const updatedThreat = { 
+          ...threat, 
+          blockedStatus,
+          updatedAt: now
+        };
+        this.securityThreatsList.set(id, updatedThreat);
+        updatedThreats.push(updatedThreat);
+      }
+    });
+    
+    return updatedThreats;
+  }
 }
 
 
@@ -1636,6 +1731,56 @@ export class DrizzleStorage implements IStorage {
   async getEncryptedMessage(id: number): Promise<EncryptedMessage | undefined> {
     const results = await db.select().from(encryptedMessages).where(eq(encryptedMessages.id, id));
     return results[0];
+  }
+  
+  // Security Threats operations
+  async getSecurityThreats(): Promise<SecurityThreat[]> {
+    return await db.select().from(securityThreats).orderBy(desc(securityThreats.timestamp));
+  }
+  
+  async getSecurityThreat(id: number): Promise<SecurityThreat | undefined> {
+    const results = await db.select().from(securityThreats).where(eq(securityThreats.id, id));
+    return results[0];
+  }
+  
+  async createSecurityThreat(threat: InsertSecurityThreat): Promise<SecurityThreat> {
+    // Generate masked access code if not provided and set defaults
+    const threatToInsert = { 
+      ...threat,
+      accessCodeMasked: threat.accessCodeMasked ?? threat.accessCode.replace(/./g, '*'),
+      timestamp: threat.timestamp ?? new Date(),
+      threatScore: threat.threatScore ?? 0,
+      blockedStatus: threat.blockedStatus ?? 'none'
+    };
+    
+    const results = await db.insert(securityThreats).values(threatToInsert).returning();
+    return results[0];
+  }
+  
+  async updateSecurityThreatBlockStatus(id: number, blockedStatus: string): Promise<SecurityThreat | undefined> {
+    const now = new Date();
+    const results = await db
+      .update(securityThreats)
+      .set({ 
+        blockedStatus, 
+        updatedAt: now 
+      })
+      .where(eq(securityThreats.id, id))
+      .returning();
+    return results[0];
+  }
+  
+  async updateSecurityThreatByIp(ipAddress: string, blockedStatus: string): Promise<SecurityThreat[]> {
+    const now = new Date();
+    const results = await db
+      .update(securityThreats)
+      .set({ 
+        blockedStatus, 
+        updatedAt: now 
+      })
+      .where(eq(securityThreats.ipAddress, ipAddress))
+      .returning();
+    return results;
   }
   
   // Additional methods required by IStorage that haven't been implemented above

@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, json, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, json, varchar, jsonb } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -385,3 +385,38 @@ export type ZkBadgeAward = typeof zkBadgeAwards.$inferSelect;
 
 export type InsertEncryptedMessage = z.infer<typeof insertEncryptedMessageSchema>;
 export type EncryptedMessage = typeof encryptedMessages.$inferSelect;
+
+// Security threats table for storing authentication attempts and threat analysis
+export const securityThreats = pgTable("security_threats", {
+  id: serial("id").primaryKey(),
+  accessCode: text("access_code").notNull(),
+  accessCodeMasked: text("access_code_masked"),
+  timestamp: timestamp("timestamp").notNull().defaultNow(),
+  ipAddress: text("ip_address").notNull(),
+  userAgent: text("user_agent"),
+  headers: jsonb("headers"),
+  geoLocation: jsonb("geo_location"),
+  fingerprint: text("fingerprint"),
+  threatScore: integer("threat_score"),
+  patternAnalysis: text("pattern_analysis"),
+  blockedStatus: text("blocked_status").default("none"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow()
+});
+
+export const insertSecurityThreatSchema = createInsertSchema(securityThreats).pick({
+  accessCode: true,
+  accessCodeMasked: true,
+  timestamp: true,
+  ipAddress: true,
+  userAgent: true,
+  headers: true,
+  geoLocation: true,
+  fingerprint: true,
+  threatScore: true,
+  patternAnalysis: true,
+  blockedStatus: true
+});
+
+export type InsertSecurityThreat = z.infer<typeof insertSecurityThreatSchema>;
+export type SecurityThreat = typeof securityThreats.$inferSelect;

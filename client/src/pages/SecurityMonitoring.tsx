@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Layout } from "../components/Layout";
@@ -118,9 +118,9 @@ const SecurityMonitoring = () => {
   });
   
   // Extract threats and analytics from the API response
-  const securityData = data?.threats || [];
-  // Only use apiAnalytics as a reference, not as a dependency for effects
-  const apiAnalytics = data?.analytics;
+  // Using useMemo to ensure values are stable between renders
+  const securityData = useMemo(() => data?.threats || [], [data?.threats]);
+  const apiAnalytics = useMemo(() => data?.analytics, [data?.analytics]);
 
   // Listen for new security events using WebSocket messages
   useEffect(() => {
