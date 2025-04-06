@@ -126,13 +126,13 @@ function generateFallbackResponse(
   // Convert query to lowercase for easier matching
   const lowerQuery = query.toLowerCase();
   
-  // Format username with proper capitalization
-  const username = user.username.charAt(0).toUpperCase() + user.username.slice(1);
+  // Use codename or agent designation instead of username
+  const agentName = teamMember?.codeName || 'Agent';
   const clearance = teamMember?.clearanceLevel || 'STANDARD';
   
   // Generic greeting
   if (lowerQuery.includes('hello') || lowerQuery.includes('hi') || lowerQuery.match(/^hey/)) {
-    return `Greetings, ${username}. I am Nigel, your intelligence operations assistant. How may I assist you today?`;
+    return `Greetings, ${agentName}. I am Nigel, your intelligence operations assistant. How may I assist you today?`;
   }
   
   // Handle help queries
@@ -155,7 +155,7 @@ function generateFallbackResponse(
   
   if (context === 'career') {
     if (lowerQuery.includes('advancement') || lowerQuery.includes('promotion') || lowerQuery.includes('career')) {
-      return `Career Development Assessment for ${username}:\n\nYour current role provides opportunities for skill enhancement in tactical assessment and intelligence analysis. To advance, focus on completing the certification modules in your Individual Development Plan. Leadership has noted your progress and potential for advancement to the next operational tier.`;
+      return `Career Development Assessment for ${agentName}:\n\nYour current role provides opportunities for skill enhancement in tactical assessment and intelligence analysis. To advance, focus on completing the certification modules in your Individual Development Plan. Leadership has noted your progress and potential for advancement to the next operational tier.`;
     }
     
     if (lowerQuery.includes('training') || lowerQuery.includes('skill') || lowerQuery.includes('learn')) {
@@ -245,8 +245,8 @@ export async function processNigelQuery(
           
           // Create the user-specific message
           const userContext = teamMember 
-            ? `[USER: ${user.username}, ROLE: ${teamMember.role}, CLEARANCE: ${teamMember.clearanceLevel || 'STANDARD'}]`
-            : `[USER: ${user.username}, ROLE: ${user.role}]`;
+            ? `[AGENT: ${teamMember.codeName || 'CLASSIFIED'}, ROLE: ${teamMember.role}, CLEARANCE: ${teamMember.clearanceLevel || 'STANDARD'}]`
+            : `[AGENT: UNIDENTIFIED, ROLE: ${user.role || 'STANDARD'}]`;
           
           // Use ModelRouter as fallback
           console.log('Attempting to use ModelRouter as fallback');
