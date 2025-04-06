@@ -1,5 +1,7 @@
 import { motion } from "framer-motion";
-import { X } from "lucide-react";
+import { X, Shield, AlertTriangle } from "lucide-react";
+import { useLocation } from "wouter";
+import { useAuth } from "@/context/AuthContext";
 import VoynichGlyph from "./VoynichGlyph";
 
 interface ClassifiedModeProps {
@@ -7,6 +9,14 @@ interface ClassifiedModeProps {
 }
 
 const ClassifiedMode = ({ onClose }: ClassifiedModeProps) => {
+  const [, setLocation] = useLocation();
+  const { user } = useAuth();
+  
+  const handleNavigate = (path: string) => {
+    setLocation(path);
+    onClose();
+  };
+  
   return (
     <motion.div 
       className="fixed inset-0 z-40 bg-obsidian-dark bg-opacity-95 backdrop-filter backdrop-blur-sm overflow-y-auto"
@@ -27,6 +37,37 @@ const ClassifiedMode = ({ onClose }: ClassifiedModeProps) => {
           >
             <X className="h-5 w-5" />
           </button>
+        </div>
+        
+        {/* Quick Access Navigation */}
+        <div className="mb-6 bg-obsidian rounded-sm border border-amber p-4">
+          <h3 className="text-amber font-alien text-sm mb-3">CLASSIFIED ACCESS</h3>
+          
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {user?.role === 'Administrator' && (
+              <button
+                onClick={() => handleNavigate('/security')}
+                className="flex items-center space-x-2 p-3 bg-obsidian-light rounded-sm border border-danger transition-all hover:bg-danger hover:bg-opacity-10"
+              >
+                <Shield className="text-danger h-5 w-5" />
+                <div>
+                  <div className="text-danger text-xs font-mono">SECURITY MONITORING</div>
+                  <div className="text-static-dark text-xs">Threat detection and response</div>
+                </div>
+              </button>
+            )}
+            
+            <button
+              onClick={() => handleNavigate('/engagement')}
+              className="flex items-center space-x-2 p-3 bg-obsidian-light rounded-sm border border-phosphor transition-all hover:bg-phosphor hover:bg-opacity-10"
+            >
+              <AlertTriangle className="text-phosphor h-5 w-5" />
+              <div>
+                <div className="text-phosphor text-xs font-mono">ENGAGEMENT VERIFICATION</div>
+                <div className="text-static-dark text-xs">ZK protocol access</div>
+              </div>
+            </button>
+          </div>
         </div>
         
         <div className="grid grid-cols-12 gap-4">

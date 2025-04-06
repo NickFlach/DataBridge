@@ -71,6 +71,14 @@ const MainInterface = () => {
           >
             ENGAGEMENT VERIFICATION
           </button>
+          {user?.role === 'Administrator' && (
+            <button 
+              onClick={() => setLocation('/security')}
+              className="text-danger text-xs font-mono border border-danger px-2 py-1 rounded-sm hover:bg-danger hover:bg-opacity-10 transition"
+            >
+              SECURITY MONITORING
+            </button>
+          )}
           <button 
             onClick={toggleClassifiedMode}
             className="text-amber text-xs font-mono border border-amber px-2 py-1 rounded-sm hover:bg-amber hover:bg-opacity-10 transition"
