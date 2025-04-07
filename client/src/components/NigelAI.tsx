@@ -99,10 +99,15 @@ const NigelAI: React.FC = () => {
     }
   }, [query]);
   
-  // Auto scroll to bottom when conversation updates
+  // Auto scroll to bottom when conversation updates or loading state changes
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [conversation]);
+    // Use a small timeout to ensure the DOM has updated
+    const scrollTimer = setTimeout(() => {
+      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }, 100);
+    
+    return () => clearTimeout(scrollTimer);
+  }, [conversation, isLoading]);
   
   const handleSendQuery = async () => {
     if (!query.trim()) return;
@@ -208,7 +213,7 @@ const NigelAI: React.FC = () => {
           </Button>
         </DialogTrigger>
         
-        <DialogContent className="sm:max-w-[500px] md:max-w-[600px] bg-obsidian border-phosphor flex flex-col h-[80vh] max-h-[700px]">
+        <DialogContent className="sm:max-w-[500px] md:max-w-[600px] lg:max-w-[700px] bg-obsidian border-phosphor flex flex-col h-[80vh] max-h-[700px] overflow-hidden">
           <DialogHeader className="shrink-0">
             <DialogTitle className="flex items-center text-phosphor">
               <Bot className="mr-2 h-5 w-5" />
@@ -270,7 +275,7 @@ const NigelAI: React.FC = () => {
           </div>
           
           {/* Main conversation area with flex-grow to take available space */}
-          <ScrollArea className="pr-4 flex-grow rounded-md border border-obsidian-light bg-obsidian-dark/80 overflow-y-auto">
+          <ScrollArea className="pr-4 flex-grow rounded-md border border-obsidian-light bg-obsidian-dark/80 overflow-y-auto min-h-[200px]">
             <div className="space-y-4 p-4">
               {conversation.map((message, index) => (
                 <div 
