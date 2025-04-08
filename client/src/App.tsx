@@ -7,6 +7,14 @@ import Dashboard from "@/pages/Dashboard";
 import TeamManagement from "@/pages/TeamManagement";
 import EngagementVerification from "@/pages/EngagementVerification";
 import SecurityMonitoring from "@/pages/SecurityMonitoring";
+// Import Project Management pages
+import { 
+  PortfolioDashboard,
+  Projects,
+  ProjectDetail,
+  Resources,
+  ERPIntegrations
+} from "@/pages/project-management";
 import AuthScreen from "./components/AuthScreen";
 import AgentCommandLine from "./components/AgentCommandLine";
 import { useState, useEffect } from "react";
@@ -74,6 +82,14 @@ function Router() {
         <Route path="/team" component={TeamManagement} />
         <Route path="/engagement" component={EngagementVerification} />
         <Route path="/security" component={SecurityMonitoring} />
+        
+        {/* Project Management Routes */}
+        <Route path="/project-management/portfolio" component={PortfolioDashboard} />
+        <Route path="/project-management/projects" component={Projects} />
+        <Route path="/project-management/projects/:id" component={ProjectDetail} />
+        <Route path="/project-management/resources" component={Resources} />
+        <Route path="/project-management/erp" component={ERPIntegrations} />
+        
         <Route component={NotFound} />
       </Switch>
       {/* Nigel Agent is available on all authenticated pages */}
