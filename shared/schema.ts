@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, json, varchar, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, json, varchar, jsonb, date, decimal } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -28,7 +28,10 @@ export const teamMembers = pgTable("team_members", {
   clearanceLevel: text("clearance_level").default("LEVEL_1"),
   specialization: text("specialization"),
   fieldExperience: integer("field_experience").default(0),
-  activeDeployment: boolean("active_deployment").default(false)
+  activeDeployment: boolean("active_deployment").default(false),
+  // Project Management roles
+  isProjectManager: boolean("is_project_manager").default(false),
+  isEngineer: boolean("is_engineer").default(false)
 });
 
 export const insertTeamMemberSchema = createInsertSchema(teamMembers).pick({
@@ -41,7 +44,9 @@ export const insertTeamMemberSchema = createInsertSchema(teamMembers).pick({
   clearanceLevel: true,
   specialization: true,
   fieldExperience: true,
-  activeDeployment: true
+  activeDeployment: true,
+  isProjectManager: true,
+  isEngineer: true
 });
 
 // Operation logs table
@@ -420,3 +425,202 @@ export const insertSecurityThreatSchema = createInsertSchema(securityThreats).pi
 
 export type InsertSecurityThreat = z.infer<typeof insertSecurityThreatSchema>;
 export type SecurityThreat = typeof securityThreats.$inferSelect;
+
+// Project Management Schema
+
+/**
+ * Portfolio table - Collection of projects for rollup views
+ */
+export const portfolios = pgTable("portfolios", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  createdById: integer("created_by_id").references(() => users.id).notNull(),
+});
+
+export const insertPortfolioSchema = createInsertSchema(portfolios).pick({
+  name: true,
+  description: true,
+  createdById: true
+});
+
+/**
+ * Project table - Top-level container for WBS items
+ */
+export const projects = pgTable("projects", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  description: text("description"),
+  startDate: date("start_date").notNull(),
+  endDate: date("end_date"),
+  status: text("status").notNull().default("PLANNING"), // PLANNING, ACTIVE, COMPLETED, ON_HOLD, CANCELLED
+  portfolioId: integer("portfolio_id").references(() => portfolios.id),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  createdById: integer("created_by_id").references(() => users.id).notNull(),
+  lastUpdatedById: integer("last_updated_by_id").references(() => users.id).notNull(),
+});
+
+export const insertProjectSchema = createInsertSchema(projects).pick({
+  name: true,
+  description: true,
+  startDate: true,
+  endDate: true,
+  status: true,
+  portfolioId: true,
+  createdById: true,
+  lastUpdatedById: true
+});
+
+/**
+ * WBS Items table - Hierarchical task structure within a project
+ */
+export const wbsItems = pgTable("wbs_items", {
+  id: serial("id").primaryKey(),
+  projectId: integer("project_id").references(() => projects.id).notNull(),
+  parentId: integer("parent_id").references(() => wbsItems.id), // Self-reference for hierarchy
+  name: text("name").notNull(),
+  wbsNumber: text("wbs_number").notNull(), // e.g., "1.2.3"
+  description: text("description"),
+  
+  // Resource assignment
+  assignedToId: integer("assigned_to_id").references(() => teamMembers.id),
+  
+  // Timing
+  startDate: date("start_date"),
+  endDate: date("end_date"),
+  duration: integer("duration"), // Duration in days
+  
+  // Hours
+  plannedHours: decimal("planned_hours", { precision: 10, scale: 2 }).default("0"),
+  actualHours: decimal("actual_hours", { precision: 10, scale: 2 }).default("0"),
+  etcHours: decimal("etc_hours", { precision: 10, scale: 2 }).default("0"), // Estimate To Complete
+  
+  // Status
+  progress: decimal("progress", { precision: 5, scale: 2 }).default("0"), // 0-1 percentage complete
+  status: text("status").notNull().default("NOT_STARTED"), // NOT_STARTED, IN_PROGRESS, COMPLETED, BLOCKED
+  
+  // Metadata
+  isWbsSummary: boolean("is_wbs_summary").default(false), // Is this a summary/parent item?
+  isIndependentOfParent: boolean("is_independent_of_parent").default(false), // For Gantt dependency control
+  
+  // External integrations
+  erpTaskId: text("erp_task_id"), // Reference to external ERP system
+  
+  // Tracking
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertWbsItemSchema = createInsertSchema(wbsItems).pick({
+  projectId: true,
+  parentId: true,
+  name: true,
+  wbsNumber: true,
+  description: true,
+  assignedToId: true,
+  startDate: true,
+  endDate: true,
+  duration: true,
+  plannedHours: true,
+  actualHours: true,
+  etcHours: true,
+  progress: true,
+  status: true,
+  isWbsSummary: true,
+  isIndependentOfParent: true,
+  erpTaskId: true
+});
+
+/**
+ * WBS Dependencies table - Task dependencies for Gantt charts
+ */
+export const wbsDependencies = pgTable("wbs_dependencies", {
+  id: serial("id").primaryKey(),
+  predecessorId: integer("predecessor_id").references(() => wbsItems.id).notNull(),
+  successorId: integer("successor_id").references(() => wbsItems.id).notNull(),
+  type: text("type").notNull().default("FINISH_TO_START"), // FINISH_TO_START, START_TO_START, FINISH_TO_FINISH, START_TO_FINISH
+  lag: integer("lag").default(0), // Lag in days
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const insertWbsDependencySchema = createInsertSchema(wbsDependencies).pick({
+  predecessorId: true,
+  successorId: true,
+  type: true,
+  lag: true
+});
+
+/**
+ * ERP Integration table - Connection to external ERP systems
+ */
+export const erpIntegrations = pgTable("erp_integrations", {
+  id: serial("id").primaryKey(),
+  name: text("name").notNull(),
+  type: text("type").notNull(), // Type of ERP system (e.g., "SAP", "Oracle", "Custom")
+  apiUrl: text("api_url"),
+  apiKey: text("api_key"),
+  syncFrequency: text("sync_frequency").default("DAILY"), // HOURLY, DAILY, WEEKLY, MANUAL
+  lastSyncTime: timestamp("last_sync_time"),
+  settings: jsonb("settings"), // JSON configuration for the integration
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const insertErpIntegrationSchema = createInsertSchema(erpIntegrations).pick({
+  name: true,
+  type: true,
+  apiUrl: true,
+  apiKey: true,
+  syncFrequency: true,
+  settings: true,
+  isActive: true
+});
+
+/**
+ * ERP Sync Logs table - Track synchronization events
+ */
+export const erpSyncLogs = pgTable("erp_sync_logs", {
+  id: serial("id").primaryKey(),
+  integrationId: integer("integration_id").references(() => erpIntegrations.id).notNull(),
+  syncTime: timestamp("sync_time").notNull().defaultNow(),
+  status: text("status").notNull(), // SUCCESS, PARTIAL, FAILED
+  itemsProcessed: integer("items_processed").default(0),
+  itemsSucceeded: integer("items_succeeded").default(0),
+  itemsFailed: integer("items_failed").default(0),
+  errors: jsonb("errors"),
+  details: jsonb("details"),
+});
+
+export const insertErpSyncLogSchema = createInsertSchema(erpSyncLogs).pick({
+  integrationId: true,
+  syncTime: true,
+  status: true,
+  itemsProcessed: true,
+  itemsSucceeded: true,
+  itemsFailed: true,
+  errors: true,
+  details: true
+});
+
+// Project Management Types
+export type InsertPortfolio = z.infer<typeof insertPortfolioSchema>;
+export type Portfolio = typeof portfolios.$inferSelect;
+
+export type InsertProject = z.infer<typeof insertProjectSchema>;
+export type Project = typeof projects.$inferSelect;
+
+export type InsertWbsItem = z.infer<typeof insertWbsItemSchema>;
+export type WbsItem = typeof wbsItems.$inferSelect;
+
+export type InsertWbsDependency = z.infer<typeof insertWbsDependencySchema>;
+export type WbsDependency = typeof wbsDependencies.$inferSelect;
+
+export type InsertErpIntegration = z.infer<typeof insertErpIntegrationSchema>;
+export type ErpIntegration = typeof erpIntegrations.$inferSelect;
+
+export type InsertErpSyncLog = z.infer<typeof insertErpSyncLogSchema>;
+export type ErpSyncLog = typeof erpSyncLogs.$inferSelect;
