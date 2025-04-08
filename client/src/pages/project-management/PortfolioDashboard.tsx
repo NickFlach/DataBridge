@@ -16,7 +16,7 @@ import { Layout } from "../../components/Layout";
 export default function PortfolioDashboard() {
   // Fetch all portfolios with their projects
   const portfolioQuery = useQuery({
-    queryKey: ['/api/portfolios'],
+    queryKey: ['/api/project-management/portfolios'],
     // The query will use the default fetcher from our setup
   });
 

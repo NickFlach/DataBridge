@@ -84,6 +84,7 @@ function Router() {
         <Route path="/security" component={SecurityMonitoring} />
         
         {/* Project Management Routes */}
+        <Route path="/project-management" component={PortfolioDashboard} />
         <Route path="/project-management/portfolio" component={PortfolioDashboard} />
         <Route path="/project-management/projects" component={Projects} />
         <Route path="/project-management/projects/:id" component={ProjectDetail} />

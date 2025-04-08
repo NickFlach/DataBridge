@@ -39,7 +39,7 @@ export default function Projects() {
   
   // Fetch all projects with their basic information
   const projectsQuery = useQuery({
-    queryKey: ['/api/projects'],
+    queryKey: ['/api/project-management/projects'],
     // The query will use the default fetcher from our setup
   });
 

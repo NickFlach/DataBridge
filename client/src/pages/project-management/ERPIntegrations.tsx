@@ -44,13 +44,13 @@ import {
 export default function ERPIntegrations() {
   // Fetch ERP integrations
   const erpQuery = useQuery({
-    queryKey: ['/api/erp-integrations'],
+    queryKey: ['/api/project-management/erp-integrations'],
     // The query will use the default fetcher from our setup
   });
   
   // Fetch ERP sync logs
   const syncLogsQuery = useQuery({
-    queryKey: ['/api/erp-sync-logs'],
+    queryKey: ['/api/project-management/erp-sync-logs'],
     // The query will use the default fetcher from our setup
   });
 

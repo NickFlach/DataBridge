@@ -16,6 +16,7 @@ import {
 } from "@shared/schema";
 import { registerNigelRoutes, processNigelQuery } from "./nigelService";
 import * as zkService from "./zkService";
+import projectManagementRoutes from "./routes/project-management";
 
 // Extend Express Request type to include user
 declare global {
@@ -2001,6 +2002,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ message: "Failed to update badge award" });
     }
   });
+  
+  // Mount Project Management API routes
+  app.use('/api/project-management', authenticate, projectManagementRoutes);
+  console.log('Project Management API routes registered');
 
   return httpServer;
 }

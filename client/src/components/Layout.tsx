@@ -87,9 +87,11 @@ export const Layout = ({ children }: LayoutProps) => {
 
           {/* Project Management navigation */}
           <div className="mt-8 mb-2 px-4 hidden md:block">
-            <p className="text-static-dark text-xs font-medium uppercase tracking-wider">
-              Project Management
-            </p>
+            <Link href="/project-management" className="hover:underline">
+              <p className="text-static-dark text-xs font-medium uppercase tracking-wider">
+                Project Management
+              </p>
+            </Link>
           </div>
           <div className="space-y-1 px-2">
             {projectManagementNavItems.map((item) => (

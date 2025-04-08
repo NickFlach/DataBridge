@@ -35,13 +35,13 @@ export default function Resources() {
   
   // Fetch all team members with their roles and assignments
   const teamQuery = useQuery({
-    queryKey: ['/api/team-members'],
+    queryKey: ['/api/project-management/team-members'],
     // The query will use the default fetcher from our setup
   });
   
   // Fetch all projects for assignment options
   const projectsQuery = useQuery({
-    queryKey: ['/api/projects'],
+    queryKey: ['/api/project-management/projects'],
     // The query will use the default fetcher from our setup
   });
 

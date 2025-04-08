@@ -25,14 +25,14 @@ export default function ProjectDetail() {
   
   // Fetch project details
   const projectQuery = useQuery({
-    queryKey: ['/api/projects', projectId],
+    queryKey: ['/api/project-management/projects', projectId],
     // The query will use the default fetcher from our setup
     enabled: !!projectId, // Only run if we have a projectId
   });
 
   // Fetch WBS items for this project
   const wbsQuery = useQuery({
-    queryKey: ['/api/projects', projectId, 'wbs'],
+    queryKey: ['/api/project-management/projects', projectId, 'wbs'],
     enabled: !!projectId, // Only run if we have a projectId
   });
 
