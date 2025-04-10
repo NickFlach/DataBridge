@@ -47,6 +47,7 @@ const Header: React.FC<HeaderProps> = ({ onClassifiedMode, connectionStatus }) =
         {/* Navigation */}
         <nav className="hidden md:flex items-center space-x-6">
           <Link href="/" className="text-phosphor-500 font-mono text-sm border-b border-phosphor-500/50 pb-1">COMMAND CENTER</Link>
+          <Link href="/project-management" className="text-static-100/60 font-mono text-sm hover:text-phosphor-500 transition-colors">PROJECT MANAGEMENT</Link>
           <Link href="#archives" className="text-static-100/60 font-mono text-sm hover:text-phosphor-500 transition-colors">ARCHIVES</Link>
           <Link href="#profiles" className="text-static-100/60 font-mono text-sm hover:text-phosphor-500 transition-colors">PROFILES</Link>
           <Link href="#protocols" className="text-static-100/60 font-mono text-sm hover:text-phosphor-500 transition-colors">PROTOCOLS</Link>
