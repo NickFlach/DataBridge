@@ -247,7 +247,26 @@ const SecurityMonitoring = () => {
     <Layout>
       <div className="container mx-auto py-6 space-y-6">
         <div className="flex justify-between items-center">
-          <h1 className="text-2xl font-bold text-phosphor">Security Monitoring</h1>
+          <div className="flex items-center space-x-4">
+            <h1 className="text-2xl font-bold text-phosphor">Security Monitoring</h1>
+            <div className="flex space-x-2">
+              <Button 
+                variant="link" 
+                onClick={() => window.location.href = '/'}
+                className="text-static-dark hover:text-phosphor p-0 h-auto text-sm"
+              >
+                Dashboard
+              </Button>
+              <span className="text-static-dark">|</span>
+              <Button 
+                variant="link" 
+                onClick={() => window.location.href = '/project-management'}
+                className="text-static-dark hover:text-phosphor p-0 h-auto text-sm"
+              >
+                Project Management
+              </Button>
+            </div>
+          </div>
           <div className="flex items-center">
             <div className={`h-2 w-2 rounded-full ${isConnected ? 'bg-green-500' : 'bg-red-500'} mr-2`}></div>
             <span className="text-sm text-static-dark">

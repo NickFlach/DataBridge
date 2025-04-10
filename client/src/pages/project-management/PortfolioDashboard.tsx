@@ -24,7 +24,20 @@ export default function PortfolioDashboard() {
     <Layout>
       <div className="p-6 max-w-7xl mx-auto">
         <div className="flex justify-between items-center mb-6">
-          <h1 className="text-3xl font-bold tracking-tight text-phosphor">Portfolio Dashboard</h1>
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight text-phosphor">Portfolio Dashboard</h1>
+            <div className="flex mt-2 space-x-2 text-sm text-static-dark">
+              <Link href="/" className="hover:text-phosphor">Dashboard</Link>
+              <span>|</span>
+              <Link href="/project-management" className="text-phosphor">Project Management</Link>
+              <span>|</span>
+              <Link href="/project-management/projects" className="hover:text-phosphor">Projects</Link>
+              <span>|</span>
+              <Link href="/project-management/resources" className="hover:text-phosphor">Resources</Link>
+              <span>|</span>
+              <Link href="/project-management/erp" className="hover:text-phosphor">ERP</Link>
+            </div>
+          </div>
           <div className="text-sm text-gray-500">Last updated: {new Date().toLocaleString()}</div>
         </div>
 
