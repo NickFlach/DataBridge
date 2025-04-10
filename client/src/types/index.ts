@@ -63,6 +63,11 @@ export interface Message {
 
 // WebSocket message types
 export interface WebSocketMessage {
-  type: "metrics" | "team" | "operation" | "objective" | "message";
-  data: any;
+  type: "metrics" | "team" | "operation" | "objective" | "message" | "system" | "security" | "ping" | "pong" | "auth" | "auth_response";
+  data?: any;
+  timestamp?: number | string;
+  message?: string;
+  success?: boolean;
+  serverTime?: string;
+  action?: string;
 }
