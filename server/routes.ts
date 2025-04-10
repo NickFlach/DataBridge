@@ -28,8 +28,15 @@ declare global {
   }
 }
 
-// Connected WebSocket clients
-const clients = new Set<WebSocket>();
+// Connected WebSocket clients with extended properties
+type ExtendedWebSocket = WebSocket & {
+  isAlive: boolean;
+  lastActivity: number;
+  userId?: number;
+  isAuthenticated: boolean;
+};
+
+const clients = new Set<ExtendedWebSocket>();
 
 // Track failed login attempts with enhanced data collection
 interface FailedLoginAttempt {
@@ -59,8 +66,21 @@ const MAX_STORED_ATTEMPTS = 100; // Store more attempts for pattern analysis
 function broadcast(data: any) {
   const message = JSON.stringify(data);
   clients.forEach(client => {
-    if (client.readyState === WebSocket.OPEN) {
-      client.send(message);
+    try {
+      if (client.readyState === WebSocket.OPEN) {
+        client.send(message);
+        // Update last activity time since we sent a message
+        client.lastActivity = Date.now();
+      }
+    } catch (error) {
+      console.error("Error broadcasting message to client:", error);
+      // If we can't send to this client, it's likely dead, so remove it
+      try {
+        client.close();
+      } catch (closeError) {
+        console.error("Error closing client during broadcast failure:", closeError);
+      }
+      clients.delete(client);
     }
   });
 }
@@ -157,34 +177,49 @@ async function analyzeAttackPattern(attempt: FailedLoginAttempt): Promise<Failed
 
 // Broadcast failed login attempts to all clients with enhanced data
 function broadcastFailedAttempts() {
-  // Include more detailed information for the security display
-  const publicData = failedLoginAttempts.map(attempt => ({
-    timestamp: attempt.timestamp,
-    accessCodeMasked: attempt.accessCodeMasked || `${attempt.accessCode.substring(0, 2)}****`,
-    ipAddress: attempt.ipAddress,
-    userAgent: attempt.userAgent?.substring(0, 60) + (attempt.userAgent && attempt.userAgent.length > 60 ? '...' : ''),
-    threatScore: attempt.threatScore || 0,
-    patternAnalysis: attempt.patternAnalysis || "No suspicious patterns detected",
-    fingerprint: attempt.fingerprint || "Unknown",
-    geoLocation: attempt.geoLocation || { country: "Unknown", region: "Unknown", city: "Unknown" },
-    blockedStatus: attempt.blockedStatus || 'none'
-  }));
-  
-  broadcast({
-    type: "security",
-    action: "failedLogins",
-    data: publicData
-  });
+  try {
+    // Include more detailed information for the security display
+    const publicData = failedLoginAttempts.map(attempt => ({
+      timestamp: attempt.timestamp,
+      accessCodeMasked: attempt.accessCodeMasked || `${attempt.accessCode.substring(0, 2)}****`,
+      ipAddress: attempt.ipAddress,
+      userAgent: attempt.userAgent?.substring(0, 60) + (attempt.userAgent && attempt.userAgent.length > 60 ? '...' : ''),
+      threatScore: attempt.threatScore || 0,
+      patternAnalysis: attempt.patternAnalysis || "No suspicious patterns detected",
+      fingerprint: attempt.fingerprint || "Unknown",
+      geoLocation: attempt.geoLocation || { country: "Unknown", region: "Unknown", city: "Unknown" },
+      blockedStatus: attempt.blockedStatus || 'none'
+    }));
+    
+    // Only broadcast if we have clients to broadcast to
+    if (clients.size > 0) {
+      broadcast({
+        type: "security",
+        action: "failedLogins",
+        data: publicData
+      });
+      console.log(`Failed login attempts broadcast to ${clients.size} connected clients`);
+    }
+  } catch (error) {
+    console.error("Error broadcasting failed attempts:", error);
+  }
 }
 
 // Periodically send metrics updates
 function startMetricsUpdates() {
   setInterval(async () => {
-    const metrics = await getSystemMetrics();
-    broadcast({
-      type: "metrics",
-      data: metrics
-    });
+    try {
+      // Only broadcast metrics if we have active clients
+      if (clients.size > 0) {
+        const metrics = await getSystemMetrics();
+        broadcast({
+          type: "metrics",
+          data: metrics
+        });
+      }
+    } catch (error) {
+      console.error("Error broadcasting metrics:", error);
+    }
   }, 10000); // Every 10 seconds
 }
 
@@ -211,40 +246,97 @@ const authenticate = async (req: Request, res: Response, next: NextFunction) => 
 export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
   
-  // WebSocket server
+  // WebSocket server with enhanced error handling and authentication support
   const wss = new WebSocketServer({ 
     server: httpServer, 
     path: '/ws',
     // Set longer timeout to help with connection issues
     clientTracking: true,
-    // Decrease WebSocket ping interval to maintain active connections
+    // Optimize WebSocket compression
     perMessageDeflate: {
       zlibDeflateOptions: {
         level: 9, // fastest compression (less CPU)
-      }
+      },
+      threshold: 1024, // only compress messages larger than 1KB
     }
   });
   
-  // Send periodic pings to keep connections alive
+  // Track connection health with pings and last activity time
+  interface ExtendedWebSocket extends WebSocket {
+    isAlive: boolean;
+    lastActivity: number;
+    userId?: number;
+    isAuthenticated: boolean;
+  }
+  
+  // Send periodic pings to keep connections alive and detect dead connections
   const pingInterval = setInterval(() => {
     wss.clients.forEach((ws) => {
-      if (ws.readyState === WebSocket.OPEN) {
+      const client = ws as ExtendedWebSocket;
+      
+      if (!client.isAlive) {
+        console.log("Terminating unresponsive WebSocket connection");
+        client.terminate();
+        clients.delete(client);
+        return;
+      }
+      
+      // Check if connection has been idle for too long (5 minutes)
+      const idleTime = Date.now() - client.lastActivity;
+      if (idleTime > 300000) { // 5 minutes
+        console.log(`Closing idle WebSocket connection (idle for ${Math.round(idleTime/1000)}s)`);
         try {
-          ws.ping();
+          client.close(1000, "Connection idle timeout");
+        } catch (error) {
+          console.error("Error closing idle connection:", error);
+          client.terminate();
+        }
+        clients.delete(client);
+        return;
+      }
+      
+      // Mark as not alive, will be marked alive when pong is received
+      client.isAlive = false;
+      
+      if (client.readyState === WebSocket.OPEN) {
+        try {
+          client.ping();
         } catch (error) {
           console.error("Error sending ping:", error);
+          // If ping fails, terminate the connection
+          try {
+            client.terminate();
+          } catch (terminateError) {
+            console.error("Error terminating connection after ping failure:", terminateError);
+          }
+          clients.delete(client);
         }
       }
     });
   }, 30000); // ping every 30 seconds
   
-  wss.on('connection', (ws) => {
+  // Handle new WebSocket connections
+  wss.on('connection', (ws, req) => {
     console.log("New WebSocket connection established");
-    clients.add(ws);
+    
+    // Extend the WebSocket with our custom properties
+    const client = ws as ExtendedWebSocket;
+    client.isAlive = true;
+    client.lastActivity = Date.now();
+    client.isAuthenticated = false;
+    
+    // Add to clients set
+    clients.add(client);
+    
+    // Handle pong messages to keep connection alive
+    client.on('pong', () => {
+      client.isAlive = true;
+      client.lastActivity = Date.now();
+    });
     
     // Send immediate welcome message to confirm connection
     try {
-      ws.send(JSON.stringify({
+      client.send(JSON.stringify({
         type: "system",
         message: "Connected to server",
         timestamp: new Date().toISOString()
@@ -253,10 +345,50 @@ export async function registerRoutes(app: Express): Promise<Server> {
       console.error("Error sending welcome message:", error);
     }
     
-    ws.on('message', (message) => {
+    // Handle incoming messages
+    client.on('message', (message) => {
+      // Update activity timestamp
+      client.lastActivity = Date.now();
+      
       try {
         const data = JSON.parse(message.toString());
-        // Handle different message types
+        
+        // Handle ping messages specially
+        if (data.type === 'ping') {
+          // Respond with a pong message to keep connection alive
+          try {
+            client.send(JSON.stringify({
+              type: 'pong',
+              timestamp: Date.now(),
+              serverTime: new Date().toISOString()
+            }));
+          } catch (error) {
+            console.error("Error sending pong response:", error);
+          }
+          return;
+        }
+        
+        // Handle authentication messages
+        if (data.type === 'auth') {
+          // In a real implementation, you would validate the auth token here
+          // and set client.userId if valid
+          console.log("WebSocket auth request received");
+          client.isAuthenticated = true;
+          
+          try {
+            client.send(JSON.stringify({
+              type: 'auth_response',
+              success: true,
+              message: "Authentication successful",
+              timestamp: new Date().toISOString()
+            }));
+          } catch (error) {
+            console.error("Error sending auth response:", error);
+          }
+          return;
+        }
+        
+        // For other message types, handle according to the type
         if (data.type === 'message') {
           // Re-broadcast message to all clients
           broadcast(data);
@@ -266,20 +398,27 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     });
     
-    ws.on('error', (error) => {
+    // Handle WebSocket errors
+    client.on('error', (error) => {
       console.error("WebSocket error:", error);
       // Try to gracefully close on error
       try {
-        ws.close();
+        client.close();
       } catch (closeError) {
         console.error("Error while closing errored connection:", closeError);
+        try {
+          client.terminate();
+        } catch (terminateError) {
+          console.error("Error terminating errored connection:", terminateError);
+        }
       }
-      clients.delete(ws);
+      clients.delete(client);
     });
     
-    ws.on('close', (code, reason) => {
+    // Handle WebSocket closure
+    client.on('close', (code, reason) => {
       console.log(`WebSocket connection closed: Code ${code}, Reason: ${reason || 'No reason provided'}`);
-      clients.delete(ws);
+      clients.delete(client);
     });
   });
   
