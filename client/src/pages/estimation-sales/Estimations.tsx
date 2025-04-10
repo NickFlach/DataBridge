@@ -9,7 +9,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Table,
   TableBody,
@@ -18,14 +17,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -33,119 +26,197 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
-import { FileText, Plus, MoreHorizontal, Download, Eye, Edit, Trash, Search, Filter, RefreshCw } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  FileStack,
+  Search,
+  Plus,
+  Filter,
+  Download,
+  CalendarDays,
+  User,
+  Building,
+  FileText,
+  CheckCircle2,
+  Clock,
+  XCircle,
+  ExternalLink,
+} from "lucide-react";
 
 /**
  * Estimations - List and manage all estimations
  */
 export default function Estimations() {
-  const [searchTerm, setSearchTerm] = useState("");
+  const [activeTab, setActiveTab] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
 
   // Sample data for estimations
-  const estimations = [
+  const allEstimations = [
     {
       id: 1,
-      number: 'EST-2025-001',
-      client: 'Acme Corporation',
-      project: 'Website Redesign',
-      status: 'approved',
-      value: 75000,
-      date: '2025-04-01'
+      number: "EST-2025-001",
+      client: "Acme Corporation",
+      projectName: "Website Redesign",
+      value: "$75,000",
+      status: "approved",
+      date: "Apr 5, 2025",
+      estimator: "Sarah Johnson",
+      erpStatus: "completed",
     },
     {
       id: 2,
-      number: 'EST-2025-002',
-      client: 'TechSmart Solutions',
-      project: 'Mobile App Development',
-      status: 'pending',
-      value: 120000,
-      date: '2025-04-03'
+      number: "EST-2025-002",
+      client: "TechSolutions Inc.",
+      projectName: "Mobile App Development",
+      value: "$120,000",
+      status: "pending",
+      date: "Apr 3, 2025",
+      estimator: "Michael Reynolds",
+      erpStatus: "not-started",
     },
     {
       id: 3,
-      number: 'EST-2025-003',
-      client: 'Global Industries',
-      project: 'ERP Integration',
-      status: 'in-progress',
-      value: 95000,
-      date: '2025-04-05'
+      number: "EST-2025-003",
+      client: "Global Enterprises",
+      projectName: "Network Infrastructure Upgrade",
+      value: "$95,000",
+      status: "approved",
+      date: "Apr 2, 2025",
+      estimator: "Sarah Johnson",
+      erpStatus: "completed",
     },
     {
       id: 4,
-      number: 'EST-2025-004',
-      client: 'Retail Chain Inc',
-      project: 'POS System Upgrade',
-      status: 'completed',
-      value: 65000,
-      date: '2025-03-15'
+      number: "EST-2025-004",
+      client: "Innovate Media Group",
+      projectName: "Digital Marketing Campaign",
+      value: "$45,000",
+      status: "in-progress",
+      date: "Mar 29, 2025",
+      estimator: "David Chen",
+      erpStatus: "in-progress",
     },
     {
       id: 5,
-      number: 'EST-2025-005',
-      client: 'Healthcare Services',
-      project: 'Patient Portal',
-      status: 'pending',
-      value: 145000,
-      date: '2025-04-10'
+      number: "EST-2025-005",
+      client: "EcoCorp",
+      projectName: "Solar Panel Installation",
+      value: "$210,000",
+      status: "completed",
+      date: "Mar 25, 2025",
+      estimator: "Michael Reynolds",
+      erpStatus: "completed",
     },
     {
       id: 6,
-      number: 'EST-2025-006',
-      client: 'Financial Analytics',
-      project: 'Data Visualization Dashboard',
-      status: 'approved',
-      value: 89000,
-      date: '2025-03-28'
+      number: "EST-2025-006",
+      client: "Financial Services LLC",
+      projectName: "Cloud Migration",
+      value: "$85,000",
+      status: "pending",
+      date: "Mar 20, 2025",
+      estimator: "Sarah Johnson",
+      erpStatus: "not-started",
     },
     {
       id: 7,
-      number: 'EST-2025-007',
-      client: 'Manufacturing Co',
-      project: 'Inventory Management System',
-      status: 'in-progress',
-      value: 110000,
-      date: '2025-03-22'
+      number: "EST-2025-007",
+      client: "Healthcare Systems",
+      projectName: "Security Audit",
+      value: "$35,000",
+      status: "pending",
+      date: "Mar 18, 2025",
+      estimator: "David Chen",
+      erpStatus: "not-started",
     },
     {
       id: 8,
-      number: 'EST-2025-008',
-      client: 'Education Institute',
-      project: 'Learning Management System',
-      status: 'pending',
-      value: 78500,
-      date: '2025-04-08'
-    }
+      number: "EST-2025-008",
+      client: "Educational Institute",
+      projectName: "E-Learning Platform Development",
+      value: "$150,000",
+      status: "declined",
+      date: "Mar 15, 2025",
+      estimator: "Michael Reynolds",
+      erpStatus: "not-started",
+    },
+    {
+      id: 9,
+      number: "EST-2025-009",
+      client: "Retail Stores Inc.",
+      projectName: "Point of Sale System Integration",
+      value: "$65,000",
+      status: "approved",
+      date: "Mar 12, 2025",
+      estimator: "Sarah Johnson",
+      erpStatus: "in-progress",
+    },
+    {
+      id: 10,
+      number: "EST-2025-010",
+      client: "Manufacturing Co.",
+      projectName: "Industrial IoT Implementation",
+      value: "$180,000",
+      status: "in-progress",
+      date: "Mar 10, 2025",
+      estimator: "David Chen",
+      erpStatus: "not-started",
+    },
+    {
+      id: 11,
+      number: "EST-2025-011",
+      client: "Government Agency",
+      projectName: "Document Management System",
+      value: "$95,000",
+      status: "declined",
+      date: "Mar 5, 2025",
+      estimator: "Michael Reynolds",
+      erpStatus: "not-started",
+    },
+    {
+      id: 12,
+      number: "EST-2025-012",
+      client: "Entertainment Productions",
+      projectName: "Studio Equipment Upgrade",
+      value: "$125,000",
+      status: "completed",
+      date: "Mar 1, 2025",
+      estimator: "Sarah Johnson",
+      erpStatus: "completed",
+    },
   ];
 
-  // Format currency for display
-  const formatCurrency = (value: number) => {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(value);
-  };
+  // Filter estimations based on search query and status
+  const filteredEstimations = allEstimations.filter((estimation) => {
+    // Filter by search query
+    const matchesSearch =
+      searchQuery === "" ||
+      estimation.number.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      estimation.client.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      estimation.projectName.toLowerCase().includes(searchQuery.toLowerCase());
 
-  // Format date for display
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    });
-  };
+    // Filter by status
+    const matchesStatus =
+      statusFilter === "all" || estimation.status === statusFilter;
 
-  // Filter estimations based on search term and status
-  const filteredEstimations = estimations.filter(estimation => {
-    const matchesSearch = 
-      estimation.number.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      estimation.client.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      estimation.project.toLowerCase().includes(searchTerm.toLowerCase());
-    
-    const matchesStatus = statusFilter === 'all' || estimation.status === statusFilter;
+    // Filter by tab
+    if (activeTab === "all") {
+      return matchesSearch && matchesStatus;
+    } else if (activeTab === "recent") {
+      // Show only the 5 most recent estimations
+      return matchesSearch && matchesStatus && allEstimations.indexOf(estimation) < 5;
+    } else if (activeTab === "pending") {
+      return matchesSearch && matchesStatus && estimation.status === "pending";
+    } else if (activeTab === "approved") {
+      return matchesSearch && matchesStatus && estimation.status === "approved";
+    } else if (activeTab === "in-progress") {
+      return matchesSearch && matchesStatus && estimation.status === "in-progress";
+    } else if (activeTab === "completed") {
+      return matchesSearch && matchesStatus && estimation.status === "completed";
+    } else if (activeTab === "declined") {
+      return matchesSearch && matchesStatus && estimation.status === "declined";
+    }
     
     return matchesSearch && matchesStatus;
   });
@@ -153,153 +224,185 @@ export default function Estimations() {
   return (
     <Layout>
       <div className="p-6 max-w-7xl mx-auto">
-        <div className="flex justify-between items-center mb-6">
+        {/* Header */}
+        <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-6">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight text-phosphor">Estimations</h1>
-            <div className="flex mt-2 space-x-2 text-sm text-static-dark">
-              <Link href="/" className="hover:text-phosphor">Dashboard</Link>
-              <span>|</span>
-              <Link href="/estimation-sales" className="hover:text-phosphor">Estimation & Sales</Link>
-              <span>|</span>
-              <Link href="/estimation-sales/estimations" className="text-phosphor">Estimations</Link>
-            </div>
+            <h1 className="text-3xl font-bold tracking-tight text-phosphor">
+              Estimations
+            </h1>
+            <p className="text-static-dark mt-1">
+              View and manage all project estimations
+            </p>
           </div>
-          <Link href="/estimation-sales/estimations/new">
-            <Button className="bg-phosphor hover:bg-phosphor/90">
-              <Plus className="mr-2 h-4 w-4" />
-              New Estimation
-            </Button>
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/estimation-sales/estimations/new">
+              <Button>
+                <Plus className="mr-2 h-4 w-4" />
+                New Estimation
+              </Button>
+            </Link>
+          </div>
         </div>
 
+        {/* Search and Filter */}
+        <div className="flex flex-col md:flex-row gap-4 mb-6">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-static-dark" />
+            <Input
+              placeholder="Search by number, client, or project name..."
+              className="pl-10"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+            />
+          </div>
+          <div className="flex gap-2">
+            <Select value={statusFilter} onValueChange={setStatusFilter}>
+              <SelectTrigger className="w-36">
+                <Filter className="h-4 w-4 mr-2" />
+                <SelectValue placeholder="Filter" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Statuses</SelectItem>
+                <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="approved">Approved</SelectItem>
+                <SelectItem value="in-progress">In Progress</SelectItem>
+                <SelectItem value="completed">Completed</SelectItem>
+                <SelectItem value="declined">Declined</SelectItem>
+              </SelectContent>
+            </Select>
+            <Button variant="outline">
+              <Download className="mr-2 h-4 w-4" />
+              Export
+            </Button>
+          </div>
+        </div>
+
+        {/* Tabs */}
+        <Tabs
+          defaultValue="all"
+          value={activeTab}
+          onValueChange={setActiveTab}
+          className="mb-6"
+        >
+          <TabsList className="grid grid-cols-2 md:grid-cols-7 w-full">
+            <TabsTrigger value="all">All</TabsTrigger>
+            <TabsTrigger value="recent">Recent</TabsTrigger>
+            <TabsTrigger value="pending">Pending</TabsTrigger>
+            <TabsTrigger value="approved">Approved</TabsTrigger>
+            <TabsTrigger value="in-progress">In Progress</TabsTrigger>
+            <TabsTrigger value="completed">Completed</TabsTrigger>
+            <TabsTrigger value="declined">Declined</TabsTrigger>
+          </TabsList>
+        </Tabs>
+
+        {/* Estimations Table */}
         <Card>
-          <CardHeader>
+          <CardHeader className="pb-3">
             <CardTitle>All Estimations</CardTitle>
             <CardDescription>
-              View and manage client estimations
+              {filteredEstimations.length} estimation{filteredEstimations.length !== 1 ? 's' : ''} found
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="flex flex-col md:flex-row justify-between gap-4 mb-6">
-              <div className="relative w-full md:w-1/3">
-                <Search className="absolute left-2 top-2.5 h-4 w-4 text-static-dark" />
-                <Input
-                  placeholder="Search estimations..."
-                  className="pl-8"
-                  value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
-                />
-              </div>
-              <div className="flex gap-2">
-                <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger className="w-[180px]">
-                    <Filter className="h-4 w-4 mr-2" />
-                    <SelectValue placeholder="Filter by status" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Statuses</SelectItem>
-                    <SelectItem value="pending">Pending</SelectItem>
-                    <SelectItem value="approved">Approved</SelectItem>
-                    <SelectItem value="in-progress">In Progress</SelectItem>
-                    <SelectItem value="completed">Completed</SelectItem>
-                  </SelectContent>
-                </Select>
-                <Button variant="outline" size="icon">
-                  <RefreshCw className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-            
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Number</TableHead>
-                    <TableHead>Project</TableHead>
-                    <TableHead>Client</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Value</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredEstimations.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={7} className="text-center py-10 text-static-dark">
-                        <FileText className="h-10 w-10 mx-auto mb-3 opacity-50" />
-                        <p className="text-base">No estimations found</p>
-                        <p className="text-sm">Try changing your search criteria or create a new estimation</p>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Estimation</TableHead>
+                  <TableHead>Client</TableHead>
+                  <TableHead>Value</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Creator</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead>ERP Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {filteredEstimations.length > 0 ? (
+                  filteredEstimations.map((estimation) => (
+                    <TableRow key={estimation.id}>
+                      <TableCell className="font-medium">
+                        <Link
+                          href={`/estimation-sales/estimations/${estimation.id}`}
+                          className="hover:text-phosphor"
+                        >
+                          {estimation.number}
+                        </Link>
+                        <div className="text-xs text-static-dark truncate max-w-[120px]">
+                          {estimation.projectName}
+                        </div>
+                      </TableCell>
+                      <TableCell>{estimation.client}</TableCell>
+                      <TableCell className="font-medium">{estimation.value}</TableCell>
+                      <TableCell>
+                        {estimation.status === 'pending' && (
+                          <Badge variant="outline" className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100">
+                            <Clock className="h-3 w-3 mr-1" />
+                            Pending
+                          </Badge>
+                        )}
+                        {estimation.status === 'approved' && (
+                          <Badge variant="outline" className="bg-green-100 text-green-800 hover:bg-green-100">
+                            <CheckCircle2 className="h-3 w-3 mr-1" />
+                            Approved
+                          </Badge>
+                        )}
+                        {estimation.status === 'in-progress' && (
+                          <Badge variant="outline" className="bg-blue-100 text-blue-800 hover:bg-blue-100">
+                            <Clock className="h-3 w-3 mr-1" />
+                            In Progress
+                          </Badge>
+                        )}
+                        {estimation.status === 'completed' && (
+                          <Badge variant="outline" className="bg-purple-100 text-purple-800 hover:bg-purple-100">
+                            <CheckCircle2 className="h-3 w-3 mr-1" />
+                            Completed
+                          </Badge>
+                        )}
+                        {estimation.status === 'declined' && (
+                          <Badge variant="outline" className="bg-red-100 text-red-800 hover:bg-red-100">
+                            <XCircle className="h-3 w-3 mr-1" />
+                            Declined
+                          </Badge>
+                        )}
+                      </TableCell>
+                      <TableCell>{estimation.estimator}</TableCell>
+                      <TableCell>{estimation.date}</TableCell>
+                      <TableCell>
+                        {estimation.erpStatus === 'not-started' && (
+                          <Badge variant="outline" className="text-static-dark">
+                            Not Started
+                          </Badge>
+                        )}
+                        {estimation.erpStatus === 'in-progress' && (
+                          <Badge variant="outline" className="bg-blue-100 text-blue-800 hover:bg-blue-100">
+                            <Clock className="h-3 w-3 mr-1" />
+                            Syncing
+                          </Badge>
+                        )}
+                        {estimation.erpStatus === 'completed' && (
+                          <Badge variant="outline" className="bg-green-100 text-green-800 hover:bg-green-100">
+                            <ExternalLink className="h-3 w-3 mr-1" />
+                            Synced
+                          </Badge>
+                        )}
                       </TableCell>
                     </TableRow>
-                  ) : (
-                    filteredEstimations.map((estimation) => (
-                      <TableRow key={estimation.id}>
-                        <TableCell>
-                          <Link href={`/estimation-sales/estimations/${estimation.id}`}>
-                            <span className="text-phosphor hover:underline font-medium">
-                              {estimation.number}
-                            </span>
-                          </Link>
-                        </TableCell>
-                        <TableCell>{estimation.project}</TableCell>
-                        <TableCell>{estimation.client}</TableCell>
-                        <TableCell>{formatDate(estimation.date)}</TableCell>
-                        <TableCell>{formatCurrency(estimation.value)}</TableCell>
-                        <TableCell>
-                          {estimation.status === 'pending' && (
-                            <Badge variant="outline" className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100">Pending</Badge>
-                          )}
-                          {estimation.status === 'approved' && (
-                            <Badge variant="outline" className="bg-green-100 text-green-800 hover:bg-green-100">Approved</Badge>
-                          )}
-                          {estimation.status === 'in-progress' && (
-                            <Badge variant="outline" className="bg-blue-100 text-blue-800 hover:bg-blue-100">In Progress</Badge>
-                          )}
-                          {estimation.status === 'completed' && (
-                            <Badge variant="outline" className="bg-purple-100 text-purple-800 hover:bg-purple-100">Completed</Badge>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon">
-                                <MoreHorizontal className="h-4 w-4" />
-                                <span className="sr-only">Open menu</span>
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuLabel>Actions</DropdownMenuLabel>
-                              <DropdownMenuItem>
-                                <Eye className="mr-2 h-4 w-4" />
-                                <Link href={`/estimation-sales/estimations/${estimation.id}`}>
-                                  View Details
-                                </Link>
-                              </DropdownMenuItem>
-                              <DropdownMenuItem>
-                                <Edit className="mr-2 h-4 w-4" />
-                                <Link href={`/estimation-sales/estimations/${estimation.id}?edit=true`}>
-                                  Edit Estimation
-                                </Link>
-                              </DropdownMenuItem>
-                              <DropdownMenuItem>
-                                <Download className="mr-2 h-4 w-4" />
-                                Export PDF
-                              </DropdownMenuItem>
-                              <DropdownMenuSeparator />
-                              <DropdownMenuItem className="text-destructive">
-                                <Trash className="mr-2 h-4 w-4" />
-                                Delete
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </div>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={7} className="text-center py-8">
+                      <div className="flex flex-col items-center justify-center">
+                        <FileStack className="h-8 w-8 text-static-dark mb-2" />
+                        <p className="text-lg text-static-dark mb-1">No estimations found</p>
+                        <p className="text-sm text-static-dark">
+                          Try adjusting your search or filter criteria
+                        </p>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
           </CardContent>
         </Card>
       </div>

@@ -1,13 +1,9 @@
-import EstimationDashboard from './EstimationDashboard';
-import Estimations from './Estimations';
-import EstimationDetail from './EstimationDetail';
-import NewEstimation from './NewEstimation';
-import ERPIntegration from './ERPIntegration';
+/**
+ * Estimation & Sales Module Index
+ */
 
-export {
-  EstimationDashboard,
-  Estimations,
-  EstimationDetail,
-  NewEstimation,
-  ERPIntegration
-};
+export { default as EstimationDashboard } from './EstimationDashboard';
+export { default as Estimations } from './Estimations';
+export { default as EstimationDetail } from './EstimationDetail';
+export { default as NewEstimation } from './NewEstimation';
+export { default as ERPIntegration } from './ERPIntegration';

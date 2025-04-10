@@ -11,99 +11,201 @@ import {
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import {
+  FileStack,
+  PieChart,
+  DollarSign,
+  CreditCard,
+  BuildingIcon,
+  UserCheck,
   BarChart,
+  CalendarDays,
+  ArrowUpRight,
+  TrendingUp,
+  TrendingDown,
+  ExternalLink,
+  ChevronRight,
+  Plus,
+} from "lucide-react";
+import {
+  ResponsiveContainer,
+  LineChart,
+  Line,
+  BarChart as RechartsBarChart,
   Bar,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
-  ResponsiveContainer,
-  PieChart,
+  Legend,
+  PieChart as RechartsPieChart,
   Pie,
   Cell,
-  Legend,
 } from "recharts";
-import { 
-  LayoutDashboard, 
-  FileText, 
-  DollarSign, 
-  Users, 
-  TrendingUp, 
-  Clock, 
-  ArrowUpRight,
-  Link as LinkIcon,
-  FileSpreadsheet,
-  Building,
-  CalendarRange
-} from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-
-const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8'];
 
 /**
- * EstimationDashboard - Main dashboard for Estimation & Sales module
+ * EstimationDashboard - Main dashboard for the Estimation & Sales section
  */
 export default function EstimationDashboard() {
-  // Sample data for estimations overview
-  const estimationData = {
-    total: 12,
-    pending: 5,
-    approved: 4,
-    inProgress: 2,
-    completed: 1,
-    totalValue: 856750.00
-  };
-
-  // Sample data for status breakdown
-  const statusData = [
-    { name: 'Pending', value: estimationData.pending },
-    { name: 'Approved', value: estimationData.approved },
-    { name: 'In Progress', value: estimationData.inProgress },
-    { name: 'Completed', value: estimationData.completed }
-  ];
-
-  // Sample data for monthly estimation values
-  const monthlyData = [
-    { name: 'Jan', value: 65000 },
-    { name: 'Feb', value: 120000 },
-    { name: 'Mar', value: 85000 },
-    { name: 'Apr', value: 210000 },
-    { name: 'May', value: 176750 },
-    { name: 'Jun', value: 200000 }
-  ];
-
-  // Recent estimations data
-  const recentEstimations = [
+  // Sample data for estimation statistics
+  const stats = [
     {
       id: 1,
-      number: 'EST-2025-001',
-      client: 'Acme Corporation',
-      project: 'Website Redesign',
-      status: 'approved',
-      value: 75000,
-      date: '2025-04-01'
+      title: "Total Estimations",
+      value: "24",
+      change: "+4",
+      changeType: "increase", // 'increase' or 'decrease'
+      period: "from last month",
+      icon: <FileStack className="h-8 w-8 text-blue-400" />,
     },
     {
       id: 2,
-      number: 'EST-2025-002',
-      client: 'TechSmart Solutions',
-      project: 'Mobile App Development',
-      status: 'pending',
-      value: 120000,
-      date: '2025-04-03'
+      title: "Total Value",
+      value: "$845,000",
+      change: "+$112,500",
+      changeType: "increase",
+      period: "from last month",
+      icon: <DollarSign className="h-8 w-8 text-emerald-400" />,
     },
     {
       id: 3,
-      number: 'EST-2025-003',
-      client: 'Global Industries',
-      project: 'ERP Integration',
-      status: 'in-progress',
-      value: 95000,
-      date: '2025-04-05'
-    }
+      title: "Approval Rate",
+      value: "68%",
+      change: "+5%",
+      changeType: "increase", 
+      period: "from last month",
+      icon: <UserCheck className="h-8 w-8 text-indigo-400" />,
+    },
+    {
+      id: 4,
+      title: "Avg. Estimation Value",
+      value: "$35,200",
+      change: "-$2,300",
+      changeType: "decrease",
+      period: "from last month",
+      icon: <BarChart className="h-8 w-8 text-amber-400" />,
+    },
   ];
 
-  // Format currency for display
+  // Sample data for recent estimations
+  const recentEstimations = [
+    {
+      id: 1,
+      number: "EST-2025-001",
+      client: "Acme Corporation",
+      projectName: "Website Redesign",
+      value: "$75,000",
+      status: "approved",
+      date: "Apr 5, 2025",
+    },
+    {
+      id: 2,
+      number: "EST-2025-002",
+      client: "TechSolutions Inc.",
+      projectName: "Mobile App Development",
+      value: "$120,000",
+      status: "pending",
+      date: "Apr 3, 2025",
+    },
+    {
+      id: 3,
+      number: "EST-2025-003",
+      client: "Global Enterprises",
+      projectName: "Network Infrastructure Upgrade",
+      value: "$95,000",
+      status: "approved",
+      date: "Apr 2, 2025",
+    },
+    {
+      id: 4,
+      number: "EST-2025-004",
+      client: "Innovate Media Group",
+      projectName: "Digital Marketing Campaign",
+      value: "$45,000",
+      status: "in-progress",
+      date: "Mar 29, 2025",
+    },
+    {
+      id: 5,
+      number: "EST-2025-005",
+      client: "EcoCorp",
+      projectName: "Solar Panel Installation",
+      value: "$210,000",
+      status: "completed",
+      date: "Mar 25, 2025",
+    },
+  ];
+
+  // Sample data for upcoming approvals
+  const upcomingApprovals = [
+    {
+      id: 1,
+      number: "EST-2025-002",
+      projectName: "Mobile App Development",
+      client: "TechSolutions Inc.",
+      value: "$120,000",
+      approver: "Michael Reynolds",
+      dueDate: "Apr 12, 2025",
+    },
+    {
+      id: 2,
+      number: "EST-2025-006",
+      projectName: "Cloud Migration",
+      client: "Financial Services LLC",
+      value: "$85,000",
+      approver: "Sarah Johnson",
+      dueDate: "Apr 15, 2025",
+    },
+    {
+      id: 3,
+      number: "EST-2025-007",
+      projectName: "Security Audit",
+      client: "Healthcare Systems",
+      value: "$35,000",
+      approver: "David Chen",
+      dueDate: "Apr 18, 2025",
+    },
+  ];
+
+  // Sample data for estimation by status chart
+  const estimationsByStatus = [
+    { name: "Pending", value: 5, color: "#F59E0B" },
+    { name: "Approved", value: 8, color: "#10B981" },
+    { name: "In Progress", value: 6, color: "#3B82F6" },
+    { name: "Completed", value: 3, color: "#8B5CF6" },
+    { name: "Declined", value: 2, color: "#EF4444" },
+  ];
+
+  // Sample data for monthly estimation value
+  const monthlyEstimationValue = [
+    { name: "Nov", value: 410000 },
+    { name: "Dec", value: 520000 },
+    { name: "Jan", value: 570000 },
+    { name: "Feb", value: 620000 },
+    { name: "Mar", value: 732500 },
+    { name: "Apr", value: 845000 },
+  ];
+
+  // Sample data for top clients
+  const topClients = [
+    { name: "Acme Corporation", value: 280000 },
+    { name: "TechSolutions Inc.", value: 210000 },
+    { name: "Global Enterprises", value: 176000 },
+    { name: "Healthcare Systems", value: 95000 },
+    { name: "Financial Services LLC", value: 85000 },
+  ];
+
+  // Format currency values
   const formatCurrency = (value: number) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
@@ -113,210 +215,133 @@ export default function EstimationDashboard() {
     }).format(value);
   };
 
-  // Format date for display
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    });
+  // Generate random color for charts
+  const getRandomColor = () => {
+    const letters = '0123456789ABCDEF';
+    let color = '#';
+    for (let i = 0; i < 6; i++) {
+      color += letters[Math.floor(Math.random() * 16)];
+    }
+    return color;
+  };
+
+  // Create custom chart tooltip
+  const CustomTooltip = ({ active, payload, label }: any) => {
+    if (active && payload && payload.length) {
+      return (
+        <div className="bg-obsidian-dark border border-obsidian-light p-2 text-xs">
+          <p className="text-static-dark">{`${label}`}</p>
+          <p className="text-phosphor font-bold">{formatCurrency(payload[0].value)}</p>
+        </div>
+      );
+    }
+    return null;
   };
 
   return (
     <Layout>
       <div className="p-6 max-w-7xl mx-auto">
-        <div className="flex justify-between items-center mb-6">
+        {/* Header */}
+        <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4 mb-6">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight text-phosphor">Estimation & Sales Dashboard</h1>
-            <div className="flex mt-2 space-x-2 text-sm text-static-dark">
-              <Link href="/" className="hover:text-phosphor">Dashboard</Link>
-              <span>|</span>
-              <Link href="/estimation-sales" className="text-phosphor">Estimation & Sales</Link>
-            </div>
+            <h1 className="text-3xl font-bold tracking-tight text-phosphor">
+              Estimation & Sales Dashboard
+            </h1>
+            <p className="text-static-dark mt-1">
+              Overview of estimation metrics, recent activities, and sales performance
+            </p>
           </div>
-          <Link href="/estimation-sales/estimations/new">
-            <Button className="bg-phosphor hover:bg-phosphor/90">New Estimation</Button>
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/estimation-sales/estimations/new">
+              <Button>
+                <Plus className="mr-2 h-4 w-4" />
+                New Estimation
+              </Button>
+            </Link>
+          </div>
         </div>
 
-        {/* Dashboard Overview Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-static-dark">Total Estimations</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center justify-between">
-                <div className="text-3xl font-bold">{estimationData.total}</div>
-                <FileText className="h-8 w-8 text-phosphor opacity-80" />
-              </div>
-              <p className="text-xs text-static-dark mt-2">
-                Across all projects and clients
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-static-dark">Total Value</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center justify-between">
-                <div className="text-3xl font-bold">{formatCurrency(estimationData.totalValue)}</div>
-                <DollarSign className="h-8 w-8 text-phosphor opacity-80" />
-              </div>
-              <p className="text-xs text-static-dark mt-2">
-                Combined value of all estimations
-              </p>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-static-dark">Approval Rate</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center justify-between">
-                <div className="text-3xl font-bold">
-                  {Math.round((estimationData.approved / (estimationData.pending + estimationData.approved)) * 100)}%
+        {/* Stats Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-6">
+          {stats.map((stat) => (
+            <Card key={stat.id}>
+              <CardContent className="pt-6">
+                <div className="flex justify-between items-start">
+                  <div>
+                    <p className="text-static-dark text-sm mb-1">{stat.title}</p>
+                    <p className="text-2xl font-bold text-static">{stat.value}</p>
+                    <div className="flex items-center mt-1">
+                      {stat.changeType === "increase" ? (
+                        <TrendingUp className="h-3 w-3 text-emerald-500 mr-1" />
+                      ) : (
+                        <TrendingDown className="h-3 w-3 text-red-500 mr-1" />
+                      )}
+                      <span
+                        className={
+                          stat.changeType === "increase"
+                            ? "text-xs text-emerald-500"
+                            : "text-xs text-red-500"
+                        }
+                      >
+                        {stat.change} {stat.period}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="bg-obsidian-light bg-opacity-20 rounded-lg p-3">
+                    {stat.icon}
+                  </div>
                 </div>
-                <TrendingUp className="h-8 w-8 text-phosphor opacity-80" />
-              </div>
-              <p className="text-xs text-static-dark mt-2">
-                Of submitted estimations
-              </p>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
 
-          <Card>
+        {/* Main Content Area */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+          {/* Recent Estimations - 2 columns */}
+          <Card className="lg:col-span-2">
             <CardHeader className="pb-2">
-              <CardTitle className="text-sm font-medium text-static-dark">Pending Approval</CardTitle>
+              <div className="flex justify-between items-center">
+                <div>
+                  <CardTitle>Recent Estimations</CardTitle>
+                  <CardDescription>Latest estimations and their status</CardDescription>
+                </div>
+                <Link href="/estimation-sales/estimations">
+                  <Button variant="ghost" size="sm" className="text-sm">
+                    View All
+                    <ChevronRight className="ml-1 h-4 w-4" />
+                  </Button>
+                </Link>
+              </div>
             </CardHeader>
             <CardContent>
-              <div className="flex items-center justify-between">
-                <div className="text-3xl font-bold">{estimationData.pending}</div>
-                <Clock className="h-8 w-8 text-phosphor opacity-80" />
-              </div>
-              <p className="text-xs text-static-dark mt-2">
-                Estimations awaiting approval
-              </p>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Charts Row */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-          <Card>
-            <CardHeader>
-              <CardTitle>Monthly Estimation Value</CardTitle>
-              <CardDescription>Value of estimations by month</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="h-[300px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
-                    data={monthlyData}
-                    margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" />
-                    <XAxis dataKey="name" />
-                    <YAxis 
-                      tickFormatter={(value) => 
-                        new Intl.NumberFormat('en-US', {
-                          notation: 'compact',
-                          compactDisplay: 'short',
-                          style: 'currency',
-                          currency: 'USD',
-                          maximumFractionDigits: 0
-                        }).format(value)
-                      } 
-                    />
-                    <Tooltip 
-                      formatter={(value) => [formatCurrency(value as number), "Value"]} 
-                    />
-                    <Bar dataKey="value" fill="#4C7DE7" radius={[4, 4, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card>
-            <CardHeader>
-              <CardTitle>Estimation Status Breakdown</CardTitle>
-              <CardDescription>Distribution of estimations by status</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="h-[300px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  <PieChart>
-                    <Pie
-                      data={statusData}
-                      cx="50%"
-                      cy="50%"
-                      labelLine={false}
-                      outerRadius={80}
-                      fill="#8884d8"
-                      dataKey="value"
-                      label={({ name, percent }) => `${name}: ${(percent * 100).toFixed(0)}%`}
-                    >
-                      {statusData.map((entry, index) => (
-                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                      ))}
-                    </Pie>
-                    <Legend />
-                    <Tooltip formatter={(value) => [`${value} estimations`, 'Count']} />
-                  </PieChart>
-                </ResponsiveContainer>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Recent Estimations */}
-        <Card className="mb-6">
-          <CardHeader>
-            <div className="flex justify-between items-center">
-              <div>
-                <CardTitle>Recent Estimations</CardTitle>
-                <CardDescription>Latest estimation activity</CardDescription>
-              </div>
-              <Link href="/estimation-sales/estimations">
-                <Button variant="outline" size="sm">
-                  View All
-                  <ArrowUpRight className="ml-2 h-4 w-4" />
-                </Button>
-              </Link>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b text-static-dark text-xs">
-                    <th className="text-left py-3 px-4 font-medium">Estimation #</th>
-                    <th className="text-left py-3 px-4 font-medium">Project</th>
-                    <th className="text-left py-3 px-4 font-medium">Client</th>
-                    <th className="text-left py-3 px-4 font-medium">Date</th>
-                    <th className="text-left py-3 px-4 font-medium">Value</th>
-                    <th className="text-left py-3 px-4 font-medium">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Estimation</TableHead>
+                    <TableHead>Client</TableHead>
+                    <TableHead>Value</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Date</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {recentEstimations.map((estimation) => (
-                    <tr key={estimation.id} className="border-b hover:bg-muted/50">
-                      <td className="py-3 px-4">
-                        <Link href={`/estimation-sales/estimations/${estimation.id}`}>
-                          <span className="text-phosphor hover:underline font-medium">
-                            {estimation.number}
-                          </span>
+                    <TableRow key={estimation.id}>
+                      <TableCell className="font-medium">
+                        <Link
+                          href={`/estimation-sales/estimations/${estimation.id}`}
+                          className="hover:text-phosphor"
+                        >
+                          {estimation.number}
                         </Link>
-                      </td>
-                      <td className="py-3 px-4">{estimation.project}</td>
-                      <td className="py-3 px-4">{estimation.client}</td>
-                      <td className="py-3 px-4">{formatDate(estimation.date)}</td>
-                      <td className="py-3 px-4">{formatCurrency(estimation.value)}</td>
-                      <td className="py-3 px-4">
+                        <div className="text-xs text-static-dark truncate max-w-[120px]">
+                          {estimation.projectName}
+                        </div>
+                      </TableCell>
+                      <TableCell>{estimation.client}</TableCell>
+                      <TableCell className="font-medium">{estimation.value}</TableCell>
+                      <TableCell>
                         {estimation.status === 'pending' && (
                           <Badge variant="outline" className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100">Pending</Badge>
                         )}
@@ -329,56 +354,177 @@ export default function EstimationDashboard() {
                         {estimation.status === 'completed' && (
                           <Badge variant="outline" className="bg-purple-100 text-purple-800 hover:bg-purple-100">Completed</Badge>
                         )}
-                      </td>
-                    </tr>
+                      </TableCell>
+                      <TableCell className="text-right">{estimation.date}</TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+
+          {/* Estimations by Status - 1 column */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Estimations by Status</CardTitle>
+              <CardDescription>Distribution across all statuses</CardDescription>
+            </CardHeader>
+            <CardContent className="flex justify-center">
+              <div className="w-full h-[250px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <RechartsPieChart>
+                    <Pie
+                      data={estimationsByStatus}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={60}
+                      outerRadius={80}
+                      paddingAngle={2}
+                      dataKey="value"
+                      label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                      labelLine={false}
+                    >
+                      {estimationsByStatus.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip />
+                  </RechartsPieChart>
+                </ResponsiveContainer>
+              </div>
+            </CardContent>
+            <CardFooter className="flex justify-center flex-wrap gap-2 pt-0">
+              {estimationsByStatus.map((status) => (
+                <div key={status.name} className="flex items-center mx-2">
+                  <div
+                    className="w-3 h-3 rounded-full mr-1"
+                    style={{ backgroundColor: status.color }}
+                  ></div>
+                  <span className="text-xs text-static-dark">
+                    {status.name} ({status.value})
+                  </span>
+                </div>
+              ))}
+            </CardFooter>
+          </Card>
+        </div>
+
+        {/* Charts and Approval Rows */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+          {/* Monthly Estimation Value Chart */}
+          <Card className="lg:col-span-2">
+            <CardHeader>
+              <CardTitle>Monthly Estimation Value</CardTitle>
+              <CardDescription>Total estimation value over the past 6 months</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="h-[300px]">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart
+                    data={monthlyEstimationValue}
+                    margin={{ top: 5, right: 5, left: 5, bottom: 5 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+                    <XAxis dataKey="name" stroke="#9CA3AF" />
+                    <YAxis
+                      stroke="#9CA3AF"
+                      tickFormatter={(value) => `$${value / 1000}k`}
+                    />
+                    <Tooltip content={<CustomTooltip />} />
+                    <Line
+                      type="monotone"
+                      dataKey="value"
+                      stroke="#10B981"
+                      strokeWidth={2}
+                      dot={{ fill: "#10B981", strokeWidth: 2, r: 4 }}
+                      activeDot={{ fill: "#10B981", strokeWidth: 0, r: 6 }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Upcoming Approvals */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Pending Approvals</CardTitle>
+              <CardDescription>Estimations waiting for approval</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-4">
+                {upcomingApprovals.map((approval) => (
+                  <div
+                    key={approval.id}
+                    className="flex flex-col space-y-2 p-3 border border-obsidian-light rounded-lg"
+                  >
+                    <div className="flex justify-between">
+                      <Link
+                        href={`/estimation-sales/estimations/${approval.id}`}
+                        className="font-medium text-phosphor hover:underline"
+                      >
+                        {approval.number}
+                      </Link>
+                      <Badge variant="outline" className="bg-yellow-100 text-yellow-800 hover:bg-yellow-100">
+                        Pending
+                      </Badge>
+                    </div>
+                    <p className="text-sm font-medium truncate">
+                      {approval.projectName}
+                    </p>
+                    <div className="flex justify-between text-xs text-static-dark">
+                      <span>{approval.client}</span>
+                      <span className="font-medium">{approval.value}</span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-static-dark">Approver:</span>
+                      <span>{approval.approver}</span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-static-dark">Due:</span>
+                      <span>{approval.dueDate}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+            <CardFooter>
+              <Button variant="outline" className="w-full">
+                <ExternalLink className="mr-2 h-4 w-4" />
+                Send Approval Reminders
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+
+        {/* Top Clients */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Top Clients by Estimation Value</CardTitle>
+            <CardDescription>Clients with highest total estimation values</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[300px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <RechartsBarChart
+                  data={topClients}
+                  layout="vertical"
+                  margin={{ top: 5, right: 30, left: 30, bottom: 5 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" stroke="#374151" />
+                  <XAxis
+                    type="number"
+                    stroke="#9CA3AF"
+                    tickFormatter={(value) => `$${value / 1000}k`}
+                  />
+                  <YAxis type="category" dataKey="name" stroke="#9CA3AF" width={150} />
+                  <Tooltip content={<CustomTooltip />} />
+                  <Bar dataKey="value" fill="#3B82F6" radius={[0, 4, 4, 0]} />
+                </RechartsBarChart>
+              </ResponsiveContainer>
             </div>
           </CardContent>
         </Card>
-
-        {/* Quick Links */}
-        <div>
-          <h2 className="text-xl font-semibold mb-4 text-phosphor">Quick Actions</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-            <Link href="/estimation-sales/estimations">
-              <Card className="hover:shadow-md transition-shadow cursor-pointer">
-                <CardContent className="flex flex-col items-center p-6">
-                  <FileText className="h-10 w-10 mb-4 text-phosphor" />
-                  <CardTitle className="text-center text-base">View All Estimations</CardTitle>
-                </CardContent>
-              </Card>
-            </Link>
-            
-            <Link href="/estimation-sales/estimations/new">
-              <Card className="hover:shadow-md transition-shadow cursor-pointer">
-                <CardContent className="flex flex-col items-center p-6">
-                  <FileSpreadsheet className="h-10 w-10 mb-4 text-phosphor" />
-                  <CardTitle className="text-center text-base">Create New Estimation</CardTitle>
-                </CardContent>
-              </Card>
-            </Link>
-            
-            <Link href="/estimation-sales/erp">
-              <Card className="hover:shadow-md transition-shadow cursor-pointer">
-                <CardContent className="flex flex-col items-center p-6">
-                  <Building className="h-10 w-10 mb-4 text-phosphor" />
-                  <CardTitle className="text-center text-base">Manage ERP Integration</CardTitle>
-                </CardContent>
-              </Card>
-            </Link>
-            
-            <Link href="/project-management">
-              <Card className="hover:shadow-md transition-shadow cursor-pointer">
-                <CardContent className="flex flex-col items-center p-6">
-                  <CalendarRange className="h-10 w-10 mb-4 text-phosphor" />
-                  <CardTitle className="text-center text-base">Go to Project Management</CardTitle>
-                </CardContent>
-              </Card>
-            </Link>
-          </div>
-        </div>
       </div>
     </Layout>
   );

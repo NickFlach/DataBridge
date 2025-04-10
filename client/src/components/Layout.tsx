@@ -30,7 +30,7 @@ export const Layout = ({ children }: LayoutProps) => {
     { path: "/team", label: "Team", icon: <Users className="h-5 w-5" /> },
     { path: "/engagement", label: "Verification", icon: <CheckSquare className="h-5 w-5" /> },
     { path: "/project-management", label: "Project Management", icon: <FolderKanban className="h-5 w-5" /> },
-    { path: "/estimation-sales", label: "Estimation & Sales", icon: <FileText className="h-5 w-5" /> },
+    { path: "/estimation-sales", label: "Estimation & Sales", icon: <FileStack className="h-5 w-5" /> },
   ];
   
   // Project Management navigation items
@@ -43,7 +43,7 @@ export const Layout = ({ children }: LayoutProps) => {
   
   // Estimation & Sales navigation items
   const estimationSalesNavItems = [
-    { path: "/estimation-sales/estimations", label: "Estimations", icon: <FileText className="h-5 w-5" /> },
+    { path: "/estimation-sales/estimations", label: "Estimations", icon: <FileStack className="h-5 w-5" /> },
     { path: "/estimation-sales/estimations/new", label: "New Estimation", icon: <FileStack className="h-5 w-5" /> },
     { path: "/estimation-sales/erp", label: "ERP Integration", icon: <Database className="h-5 w-5" /> },
   ];
