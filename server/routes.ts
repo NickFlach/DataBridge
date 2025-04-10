@@ -17,6 +17,7 @@ import {
 import { registerNigelRoutes, processNigelQuery } from "./nigelService";
 import * as zkService from "./zkService";
 import projectManagementRoutes from "./routes/project-management";
+import estimationSalesRoutes from "./routes/estimation-sales";
 
 // Extend Express Request type to include user
 declare global {
@@ -2006,6 +2007,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Mount Project Management API routes
   app.use('/api/project-management', authenticate, projectManagementRoutes);
   console.log('Project Management API routes registered');
+  
+  // Mount Estimation & Sales API routes
+  app.use('/api/estimation-sales', authenticate, estimationSalesRoutes);
+  console.log('Estimation & Sales API routes registered');
 
   return httpServer;
 }

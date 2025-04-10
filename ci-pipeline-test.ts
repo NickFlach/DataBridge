@@ -5,7 +5,7 @@
  * ensuring that Nigel Agent and other core features remain compatible.
  */
 
-import { test, expect } from 'vitest';
+import { test, expect, vi } from 'vitest';
 import { queryClient } from './client/src/lib/queryClient';
 
 // Mock fetch function for testing API calls
@@ -20,7 +20,7 @@ describe('Project Management Integration Tests', () => {
 
   test('Portfolio dashboard should not interfere with Nigel Agent', async () => {
     // Mock the fetch response for portfolios
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as any).mockResolvedValueOnce({
       ok: true,
       json: async () => ([]),
     });
