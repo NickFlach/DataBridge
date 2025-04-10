@@ -1,476 +1,269 @@
-// WebSocket connection management
-/**
- * Enhanced WebSocket management module with robust error handling and reconnection logic
- * 
- * This implementation follows best practices for WebSocket handling in browser environments:
- * - Exponential backoff for reconnection attempts
- * - Connection monitoring via heartbeats/pings
- * - Comprehensive error handling
- * - Clean connection teardown
- * - Event-based architecture
- */
-
+// Global variables for WebSocket management
 let socket: WebSocket | null = null;
+let connectionStatusListeners: Array<(status: boolean) => void> = [];
+let messageListeners: Array<(message: any) => void> = [];
+let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
 let reconnectAttempts = 0;
-const MAX_RECONNECT_ATTEMPTS = 10; 
-const RECONNECT_DELAY = 2000;
-const PING_INTERVAL = 30000; // 30 seconds
-let pingTimer: number | null = null;
-// Timer to detect if we're getting timely pong responses
-let pongTimer: number | null = null;
-const PONG_TIMEOUT = 10000; // 10 seconds - if no pong received, consider connection dead
-const messageCallbacks: Set<(data: any) => void> = new Set();
-const connectionStateCallbacks: Set<(isConnected: boolean) => void> = new Set();
+const maxReconnectAttempts = 10;
 
+// Initialize reconnection timer with exponential backoff
+const getReconnectDelay = (attempt: number) => {
+  // Exponential backoff with a minimum of 1s and max of 30s
+  // Formula: min(30s, 1s * 2^attempt)
+  return Math.min(30000, 1000 * Math.pow(2, attempt));
+};
+
+// Connect to WebSocket
 export function connectWebSocket() {
+  // If we already have a socket, don't connect again
+  if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+    return;
+  }
+  
   try {
-    // Clear any existing timers
-    if (pingTimer) {
-      clearInterval(pingTimer);
-      pingTimer = null;
+    // Clear any pending reconnect timeouts
+    if (reconnectTimeout) {
+      clearTimeout(reconnectTimeout);
+      reconnectTimeout = null;
     }
     
-    if (pongTimer) {
-      clearTimeout(pongTimer);
-      pongTimer = null;
-    }
+    // Create new WebSocket connection
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${protocol}//${window.location.host}`;
+    socket = new WebSocket(wsUrl);
     
-    // Safety check - if already connected, don't reconnect
-    if (socket) {
-      if (socket.readyState === WebSocket.OPEN) return;
-      if (socket.readyState === WebSocket.CONNECTING) return;
+    // Set up connection event handlers
+    socket.onopen = () => {
+      console.log('WebSocket connection established');
+      reconnectAttempts = 0; // Reset reconnect attempts on successful connection
+      notifyConnectionStatus(true);
       
-      // If socket exists but is closing/closed, clean it up
-      try {
-        // Remove all existing event listeners to prevent memory leaks
-        if (typeof socket.removeEventListener === 'function') {
-          socket.removeEventListener('open', null as any);
-          socket.removeEventListener('close', null as any);
-          socket.removeEventListener('error', null as any);
-          socket.removeEventListener('message', null as any);
-        }
-        socket.onopen = null;
-        socket.onclose = null;
-        socket.onerror = null;
-        socket.onmessage = null;
-        
-        socket.close();
-      } catch (err) {
-        console.warn("Failed to clean up existing socket:", err);
+      // Start heartbeat ping to keep connection alive
+      startHeartbeat();
+    };
+    
+    socket.onclose = (event) => {
+      console.log(`WebSocket connection closed: ${event.code}, ${event.reason}`);
+      notifyConnectionStatus(false);
+      
+      // Don't attempt to reconnect if this was a normal closure or max attempts reached
+      if (event.code !== 1000 && reconnectAttempts < maxReconnectAttempts) {
+        scheduleReconnect();
       }
-    }
+    };
     
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const wsUrl = `${protocol}//${window.location.host}/ws`;
+    socket.onerror = (error) => {
+      console.error('WebSocket error:', error);
+      // Connection errors are followed by onclose, so no need to handle reconnect here
+    };
     
-    // Create new socket with error handling
-    try {
-      socket = new WebSocket(wsUrl);
-      
-      // Set a timeout for connection establishment
-      const connectionTimeout = setTimeout(() => {
-        if (socket && socket.readyState === WebSocket.CONNECTING) {
-          console.warn("WebSocket connection attempt timed out");
+    socket.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        // Call all registered message listeners
+        messageListeners.forEach(listener => {
           try {
-            socket.close();
-          } catch (e) {
-            console.error("Error closing timed out socket:", e);
-          }
-          connectionStateCallbacks.forEach(callback => callback(false));
-          
-          // Try to reconnect if we haven't exceeded the limit
-          if (reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
-            reconnectAttempts++;
-            const delay = RECONNECT_DELAY * Math.pow(1.5, reconnectAttempts - 1);
-            setTimeout(connectWebSocket, delay);
-          }
-        }
-      }, 10000); // 10 second timeout for connection
-      
-      socket.onopen = () => {
-        clearTimeout(connectionTimeout);
-        console.log("WebSocket connection established");
-        reconnectAttempts = 0;
-        connectionStateCallbacks.forEach(callback => callback(true));
-        
-        // Setup ping interval to keep connection alive
-        pingTimer = window.setInterval(() => {
-          if (socket && socket.readyState === WebSocket.OPEN) {
-            try {
-              // Send a ping message to keep the connection alive
-              socket.send(JSON.stringify({ type: "ping", timestamp: Date.now() }));
-              
-              // Set up pong timeout - if we don't get a response within PONG_TIMEOUT,
-              // consider the connection dead
-              if (pongTimer) {
-                clearTimeout(pongTimer);
-              }
-              
-              pongTimer = window.setTimeout(() => {
-                console.warn("Pong response not received, connection may be dead");
-                if (socket) {
-                  try {
-                    socket.close(3000, "No pong response");
-                  } catch (err) {
-                    console.error("Error closing unresponsive socket:", err);
-                  }
-                }
-                // Force a disconnect state
-                connectionStateCallbacks.forEach(callback => callback(false));
-                
-                // Clear timers
-                if (pingTimer) {
-                  clearInterval(pingTimer);
-                  pingTimer = null;
-                }
-                pongTimer = null;
-                
-                // Try to reconnect
-                reconnectAttempts++;
-                if (reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
-                  const delay = RECONNECT_DELAY * Math.pow(1.5, reconnectAttempts - 1);
-                  setTimeout(connectWebSocket, delay);
-                }
-              }, PONG_TIMEOUT);
-            } catch (error) {
-              console.error("Error sending ping:", error);
-            }
-          } else {
-            // If socket is not open, clear the interval
-            if (pingTimer) {
-              clearInterval(pingTimer);
-              pingTimer = null;
-            }
-            if (pongTimer) {
-              clearTimeout(pongTimer);
-              pongTimer = null;
-            }
-          }
-        }, PING_INTERVAL);
-      };
-      
-      socket.onmessage = (event) => {
-        try {
-          const data = JSON.parse(event.data);
-          
-          // If we get a pong response, clear the pong timer
-          if (data.type === "pong" || data.type === "system") {
-            if (pongTimer) {
-              clearTimeout(pongTimer);
-              pongTimer = null;
-            }
-          }
-          
-          // Notify all callbacks
-          messageCallbacks.forEach(callback => {
-            try {
-              callback(data);
-            } catch (callbackError) {
-              console.error("Error in message callback:", callbackError);
-            }
-          });
-        } catch (error) {
-          console.error("Failed to parse WebSocket message:", error);
-        }
-      };
-      
-      socket.onclose = (event) => {
-        clearTimeout(connectionTimeout);
-        console.log(`WebSocket closed with code: ${event.code}, reason: ${event.reason}`);
-        
-        // Clean up timers
-        if (pingTimer) {
-          clearInterval(pingTimer);
-          pingTimer = null;
-        }
-        if (pongTimer) {
-          clearTimeout(pongTimer);
-          pongTimer = null;
-        }
-        
-        // Notify about disconnection
-        connectionStateCallbacks.forEach(callback => {
-          try {
-            callback(false);
-          } catch (callbackError) {
-            console.error("Error in connection state callback:", callbackError);
+            listener(data);
+          } catch (error) {
+            console.error('Error in message listener:', error);
           }
         });
-        
-        // Don't attempt reconnection if explicitly closed by the application
-        if (event.code === 1000) {
-          console.log("WebSocket closed normally, not reconnecting");
-          reconnectAttempts = 0;
-          return;
-        }
-        
-        if (reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
-          reconnectAttempts++;
-          console.log(`Attempting to reconnect (${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS})...`);
-          // Exponential backoff for reconnect attempts
-          const delay = RECONNECT_DELAY * Math.pow(1.5, reconnectAttempts - 1);
-          setTimeout(connectWebSocket, delay);
-        } else {
-          console.error("WebSocket connection closed. Maximum reconnection attempts reached.");
-        }
-      };
-      
-      socket.onerror = (error) => {
-        console.error("WebSocket error:", error);
-        // Explicitly notify of disconnect state, rather than waiting for onclose
-        // This helps with error recovery
-        connectionStateCallbacks.forEach(callback => {
-          try {
-            callback(false);
-          } catch (callbackError) {
-            console.error("Error in connection state callback:", callbackError);
-          }
-        });
-      };
-    } catch (socketError) {
-      console.error("Failed to create WebSocket:", socketError);
-      // Notify subscribers that connection failed
-      connectionStateCallbacks.forEach(callback => callback(false));
-      return;
-    }
+      } catch (error) {
+        console.error('Error parsing WebSocket message:', error);
+      }
+    };
   } catch (error) {
-    console.error("Unexpected error in WebSocket connection:", error);
-    connectionStateCallbacks.forEach(callback => callback(false));
+    console.error('Failed to create WebSocket connection:', error);
+    notifyConnectionStatus(false);
+    // Schedule reconnect in case of immediate connection error
+    scheduleReconnect();
   }
 }
 
+// Disconnect from WebSocket
 export function disconnectWebSocket() {
-  // Clean up all timers
-  if (pingTimer) {
-    clearInterval(pingTimer);
-    pingTimer = null;
-  }
-  
-  if (pongTimer) {
-    clearTimeout(pongTimer);
-    pongTimer = null;
-  }
-  
   if (socket) {
     try {
-      // Remove all event listeners to prevent memory leaks
-      if (typeof socket.removeEventListener === 'function') {
-        socket.removeEventListener('open', null as any);
-        socket.removeEventListener('close', null as any);
-        socket.removeEventListener('error', null as any);
-        socket.removeEventListener('message', null as any);
+      // Clear heartbeat interval
+      stopHeartbeat();
+      
+      // Clear any pending reconnect timeouts
+      if (reconnectTimeout) {
+        clearTimeout(reconnectTimeout);
+        reconnectTimeout = null;
       }
       
-      // Nullify event handlers
-      socket.onopen = null;
-      socket.onclose = null;
-      socket.onerror = null;
-      socket.onmessage = null;
-      
-      // Clean closure with normal code
-      socket.close(1000, "User initiated disconnect");
+      // Only try to close if the socket is open
+      if (socket.readyState === WebSocket.OPEN) {
+        socket.close(1000, 'User initiated disconnect');
+      }
     } catch (error) {
-      console.warn("Error closing WebSocket:", error);
+      console.error('Error disconnecting WebSocket:', error);
     } finally {
       socket = null;
-      // Reset attempt counter so next connect will start fresh
-      reconnectAttempts = 0;
+      notifyConnectionStatus(false);
     }
   }
+}
+
+// Force an immediate reconnection
+export function forceReconnect() {
+  // Disconnect first
+  disconnectWebSocket();
   
-  // Properly notify all callbacks about disconnection
-  connectionStateCallbacks.forEach(callback => {
+  // Reset reconnect attempts
+  reconnectAttempts = 0;
+  
+  // Connect again
+  connectWebSocket();
+}
+
+// Schedule WebSocket reconnection with exponential backoff
+function scheduleReconnect() {
+  // Clear any existing reconnect timeout
+  if (reconnectTimeout) {
+    clearTimeout(reconnectTimeout);
+  }
+  
+  // Calculate delay based on reconnect attempts
+  const delay = getReconnectDelay(reconnectAttempts);
+  
+  console.log(`Scheduling WebSocket reconnect in ${delay}ms (attempt ${reconnectAttempts + 1})`);
+  
+  // Schedule the reconnect
+  reconnectTimeout = setTimeout(() => {
+    reconnectAttempts++;
+    connectWebSocket();
+  }, delay);
+}
+
+// Send a message through WebSocket with retry options
+export function sendWebSocketMessage(
+  message: any,
+  options: { maxRetries?: number; retryDelay?: number } = {}
+): boolean {
+  const { maxRetries = 0, retryDelay = 500 } = options;
+  
+  if (!socket || socket.readyState !== WebSocket.OPEN) {
+    console.error('Cannot send message: WebSocket is not connected');
+    
+    // If retry is enabled, attempt to reconnect and then retry sending
+    if (maxRetries > 0) {
+      console.log(`Will retry sending message in ${retryDelay}ms (${maxRetries} retries left)`);
+      setTimeout(() => {
+        // If socket is not connected, try to connect first
+        if (!socket || socket.readyState !== WebSocket.OPEN) {
+          connectWebSocket();
+        }
+        
+        // Retry with one less retry
+        sendWebSocketMessage(message, {
+          maxRetries: maxRetries - 1,
+          retryDelay: retryDelay * 2 // Exponential backoff
+        });
+      }, retryDelay);
+    }
+    
+    return false;
+  }
+  
+  try {
+    // Send the message as JSON
+    socket.send(JSON.stringify(message));
+    return true;
+  } catch (error) {
+    console.error('Error sending WebSocket message:', error);
+    
+    // Retry if enabled
+    if (maxRetries > 0) {
+      console.log(`Will retry sending message in ${retryDelay}ms (${maxRetries} retries left)`);
+      setTimeout(() => {
+        sendWebSocketMessage(message, {
+          maxRetries: maxRetries - 1,
+          retryDelay: retryDelay * 2 // Exponential backoff
+        });
+      }, retryDelay);
+    }
+    
+    return false;
+  }
+}
+
+// Subscribe to WebSocket messages
+export function subscribeToMessages(callback: (message: any) => void) {
+  messageListeners.push(callback);
+  return () => {
+    // Return unsubscribe function
+    messageListeners = messageListeners.filter(listener => listener !== callback);
+  };
+}
+
+// Subscribe to WebSocket connection status changes
+export function subscribeToConnectionState(callback: (isConnected: boolean) => void) {
+  connectionStatusListeners.push(callback);
+  
+  // Immediately call with current status
+  if (socket) {
+    callback(socket.readyState === WebSocket.OPEN);
+  } else {
+    callback(false);
+  }
+  
+  return () => {
+    // Return unsubscribe function
+    connectionStatusListeners = connectionStatusListeners.filter(listener => listener !== callback);
+  };
+}
+
+// Notify all connection status listeners
+function notifyConnectionStatus(isConnected: boolean) {
+  connectionStatusListeners.forEach(listener => {
     try {
-      callback(false);
-    } catch (callbackError) {
-      console.error("Error in connection state callback during disconnect:", callbackError);
+      listener(isConnected);
+    } catch (error) {
+      console.error('Error in connection status listener:', error);
     }
   });
 }
 
-/**
- * Send a message through the WebSocket connection
- * 
- * @param message - The message object to send
- * @param retryOptions - Options for retrying the send if it fails
- * @returns boolean indicating if the message was sent successfully
- */
-export function sendWebSocketMessage(
-  message: any, 
-  retryOptions: { 
-    maxRetries?: number; 
-    retryDelay?: number;
-    silent?: boolean;
-  } = {}
-) {
-  const { 
-    maxRetries = 3, 
-    retryDelay = 500,
-    silent = false 
-  } = retryOptions;
-  
-  let currentRetry = 0;
-  
-  function attemptSend(): boolean {
-    try {
-      // Check if socket exists
-      if (!socket) {
-        if (!silent) console.warn("WebSocket is not initialized, trying to reconnect...");
-        connectWebSocket();
-        
-        // Queue retry after delay if we haven't exceeded max retries
-        if (currentRetry < maxRetries) {
-          currentRetry++;
-          setTimeout(() => attemptSend(), retryDelay);
-        }
-        return false;
-      }
-      
-      // Check socket state
-      if (socket.readyState === WebSocket.OPEN) {
-        // Serialize and send message
-        const messageStr = typeof message === 'string' 
-          ? message 
-          : JSON.stringify(message);
-        
-        socket.send(messageStr);
-        return true;
-      } else if (socket.readyState === WebSocket.CONNECTING) {
-        // Socket is still connecting, retry after delay
-        if (!silent) console.warn("WebSocket is connecting, message not sent");
-        
-        if (currentRetry < maxRetries) {
-          currentRetry++;
-          setTimeout(() => attemptSend(), retryDelay);
-        }
-        return false;
-      } else {
-        // Socket is closing or closed, attempt to reconnect
-        if (!silent) console.warn("WebSocket is not open (state: " + socket.readyState + "), attempting to reconnect");
-        connectWebSocket();
-        
-        if (currentRetry < maxRetries) {
-          currentRetry++;
-          setTimeout(() => attemptSend(), retryDelay);
-        }
-        return false;
-      }
-    } catch (error) {
-      console.error("Error sending WebSocket message:", error);
-      
-      // Retry on error if we haven't exceeded max retries
-      if (currentRetry < maxRetries) {
-        currentRetry++;
-        setTimeout(() => attemptSend(), retryDelay);
-      }
-      return false;
-    }
-  }
-  
-  return attemptSend();
-}
-
-/**
- * Subscribe to incoming WebSocket messages
- * 
- * @param callback - Function to be called when a message is received
- * @returns Function to unsubscribe from messages
- */
-export function subscribeToMessages(callback: (data: any) => void) {
-  if (typeof callback !== 'function') {
-    console.error("Invalid callback provided to subscribeToMessages");
-    return () => {};
-  }
-  
-  try {
-    messageCallbacks.add(callback);
-    
-    return () => {
-      try {
-        messageCallbacks.delete(callback);
-      } catch (error) {
-        console.error("Error unsubscribing from messages:", error);
-      }
-    };
-  } catch (error) {
-    console.error("Error subscribing to messages:", error);
-    return () => {};
-  }
-}
-
-/**
- * Subscribe to WebSocket connection state changes
- * 
- * @param callback - Function to be called when connection state changes
- * @returns Function to unsubscribe from connection state changes
- */
-export function subscribeToConnectionState(callback: (isConnected: boolean) => void) {
-  if (typeof callback !== 'function') {
-    console.error("Invalid callback provided to subscribeToConnectionState");
-    return () => {};
-  }
-  
-  try {
-    connectionStateCallbacks.add(callback);
-    
-    // Call with initial state
-    try {
-      if (socket) {
-        callback(socket.readyState === WebSocket.OPEN);
-      } else {
-        callback(false);
-      }
-    } catch (callbackError) {
-      console.error("Error in initial connection state callback:", callbackError);
-    }
-    
-    return () => {
-      try {
-        connectionStateCallbacks.delete(callback);
-      } catch (error) {
-        console.error("Error unsubscribing from connection state:", error);
-      }
-    };
-  } catch (error) {
-    console.error("Error subscribing to connection state:", error);
-    return () => {};
-  }
-}
-
-/**
- * Check if the WebSocket is currently connected
- * 
- * @returns Boolean indicating if the WebSocket is connected
- */
-export function isWebSocketConnected() {
-  return !!(socket && socket.readyState === WebSocket.OPEN);
-}
-
-/**
- * Get the current WebSocket instance
- * Warning: This should only be used for testing or debugging
- * 
- * @returns The current WebSocket instance or null
- */
+// Get the WebSocket instance for direct access
 export function getWebSocketInstance() {
   return socket;
 }
 
-/**
- * Manually initiate a reconnection attempt
- * Useful for recovering from network changes
- * 
- * @returns void
- */
-export function forceReconnect() {
-  // First disconnect properly
-  disconnectWebSocket();
+// Heartbeat/ping implementation to keep connection alive
+let heartbeatInterval: ReturnType<typeof setInterval> | null = null;
+const HEARTBEAT_INTERVAL = 30000; // 30 seconds
+
+function startHeartbeat() {
+  // Clear any existing heartbeat
+  stopHeartbeat();
   
-  // Reset reconnect attempts to allow for a fresh start
-  reconnectAttempts = 0;
-  
-  // Initiate a new connection
-  setTimeout(() => {
-    connectWebSocket();
-  }, 500);
+  // Start new heartbeat
+  heartbeatInterval = setInterval(() => {
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      // Send ping message
+      try {
+        socket.send(JSON.stringify({ type: 'ping', timestamp: Date.now() }));
+      } catch (error) {
+        console.error('Error sending heartbeat ping:', error);
+        // If there's an error sending the ping, the connection might be broken
+        // Force a reconnect
+        forceReconnect();
+      }
+    } else {
+      // If socket is not open during heartbeat, stop interval
+      stopHeartbeat();
+    }
+  }, HEARTBEAT_INTERVAL);
 }
+
+function stopHeartbeat() {
+  if (heartbeatInterval) {
+    clearInterval(heartbeatInterval);
+    heartbeatInterval = null;
+  }
+}
+
+// Initialize WebSocket connection automatically when module is imported
+connectWebSocket();

@@ -20,6 +20,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useWebSocket } from "@/context/WebSocketContext";
 import { apiRequest } from "@/lib/queryClient";
 import { subscribeToMessages } from "@/lib/websocket";
+import { WebSocketStatus } from "@/components/common/WebSocketStatus";
 import { 
   BarChart,
   Bar,
