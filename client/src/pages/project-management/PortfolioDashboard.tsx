@@ -6,6 +6,8 @@ import { Loader2 } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "@/components/ui/badge";
 import { Layout } from "../../components/Layout";
+import { Button } from "@/components/ui/button";
+import { Link } from "wouter";
 
 /**
  * Portfolio Dashboard - Main entry point for Project Management section
