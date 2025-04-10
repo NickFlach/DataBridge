@@ -21,6 +21,7 @@ import { useWebSocket } from "@/context/WebSocketContext";
 import { apiRequest } from "@/lib/queryClient";
 import { subscribeToMessages } from "@/lib/websocket";
 import { WebSocketStatus } from "@/components/common/WebSocketStatus";
+import EncryptedCommunications from "@/components/common/EncryptedCommunications";
 import { 
   BarChart,
   Bar,
@@ -405,6 +406,14 @@ const SecurityMonitoring = () => {
               </div>
             </CardContent>
           </Card>
+        </div>
+        
+        {/* Encrypted Communications */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {/* Encrypted Comms Panel */}
+          <div className="md:col-span-3">
+            <EncryptedCommunications />
+          </div>
         </div>
         
         {/* Intrusion Attempts Table */}
