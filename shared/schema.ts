@@ -1,6 +1,7 @@
-import { pgTable, text, serial, integer, boolean, timestamp, json, varchar, jsonb, date, decimal } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, json, varchar, jsonb, date, decimal, pgEnum } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import { relations } from "drizzle-orm";
 
 // User table
 export const users = pgTable("users", {
@@ -624,3 +625,304 @@ export type ErpIntegration = typeof erpIntegrations.$inferSelect;
 
 export type InsertErpSyncLog = z.infer<typeof insertErpSyncLogSchema>;
 export type ErpSyncLog = typeof erpSyncLogs.$inferSelect;
+
+// Estimation & Sales Schema
+
+// Estimation status enum
+export const estimationStatusEnum = pgEnum('estimation_status', [
+  'draft', 'in_review', 'approved', 'rejected', 'sent_to_client', 'accepted', 'declined'
+]);
+
+// Role types for labor resources
+export const roleTypeEnum = pgEnum('role_type', [
+  'senior_project_manager', 'project_manager', 'associate_project_manager', 
+  'solution_architect', 'principal_engineer', 'senior_engineer',
+  'engineer', 'principal_designer', 'senior_designer',
+  'designer', 'project_assistant', 'associate_intern', 'panel_shop'
+]);
+
+// Integration status for ERP systems
+export const integrationStatusEnum = pgEnum('integration_status', [
+  'pending', 'in_progress', 'completed', 'failed'
+]);
+
+/**
+ * Main estimation model representing a client estimate
+ */
+export const estimations = pgTable("estimations", {
+  id: serial("id").primaryKey(),
+  projectName: text("project_name").notNull(),
+  clientName: text("client_name").notNull(),
+  estimationNumber: varchar("estimation_number", { length: 50 }).notNull(),
+  description: text("description"),
+  status: estimationStatusEnum("status").default('draft'),
+  totalLaborHours: decimal("total_labor_hours", { precision: 10, scale: 2 }).default('0'),
+  totalLaborCost: decimal("total_labor_cost", { precision: 10, scale: 2 }).default('0'),
+  totalMaterialCost: decimal("total_material_cost", { precision: 10, scale: 2 }).default('0'),
+  totalSubcontractCost: decimal("total_subcontract_cost", { precision: 10, scale: 2 }).default('0'),
+  totalTravelCost: decimal("total_travel_cost", { precision: 10, scale: 2 }).default('0'),
+  markup: decimal("markup", { precision: 5, scale: 2 }).default('0'),
+  contingency: decimal("contingency", { precision: 5, scale: 2 }).default('0'),
+  totalEstimatedCost: decimal("total_estimated_cost", { precision: 12, scale: 2 }).default('0'),
+  estimatedStartDate: timestamp("estimated_start_date"),
+  estimatedEndDate: timestamp("estimated_end_date"),
+  estimatedDuration: integer("estimated_duration"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+  createdBy: integer("created_by").notNull(),
+  accountingCode: varchar("accounting_code", { length: 100 }),
+  erpIntegrationStatus: integrationStatusEnum("erp_integration_status").default('pending'),
+  erpJobNumber: varchar("erp_job_number", { length: 100 }),
+  acumaticaExportDate: timestamp("acumatica_export_date"),
+});
+
+export const insertEstimationSchema = createInsertSchema(estimations).pick({
+  projectName: true,
+  clientName: true,
+  estimationNumber: true,
+  description: true,
+  status: true,
+  totalLaborHours: true,
+  totalLaborCost: true,
+  totalMaterialCost: true,
+  totalSubcontractCost: true,
+  totalTravelCost: true,
+  markup: true,
+  contingency: true,
+  totalEstimatedCost: true,
+  estimatedStartDate: true,
+  estimatedEndDate: true,
+  estimatedDuration: true,
+  createdBy: true,
+  accountingCode: true,
+  erpIntegrationStatus: true,
+  erpJobNumber: true,
+  acumaticaExportDate: true
+});
+
+/**
+ * Labor estimates for each task within an estimation
+ */
+export const laborEstimates = pgTable("labor_estimates", {
+  id: serial("id").primaryKey(),
+  estimationId: integer("estimation_id").notNull().references(() => estimations.id, { onDelete: 'cascade' }),
+  costCode: integer("cost_code"),
+  taskDescription: text("task_description").notNull(),
+  roleType: roleTypeEnum("role_type").notNull(),
+  hours: decimal("hours", { precision: 8, scale: 2 }).default('0'),
+  rate: decimal("rate", { precision: 10, scale: 2 }),
+  lineTotal: decimal("line_total", { precision: 12, scale: 2 }).default('0'),
+  sortOrder: integer("sort_order").default(0),
+  notes: text("notes"),
+  isHeading: boolean("is_heading").default(false),
+  parentTaskId: integer("parent_task_id"),
+});
+
+export const insertLaborEstimateSchema = createInsertSchema(laborEstimates).pick({
+  estimationId: true,
+  costCode: true,
+  taskDescription: true,
+  roleType: true,
+  hours: true,
+  rate: true,
+  lineTotal: true,
+  sortOrder: true,
+  notes: true,
+  isHeading: true,
+  parentTaskId: true
+});
+
+/**
+ * Material items for an estimation
+ */
+export const materialItems = pgTable("material_items", {
+  id: serial("id").primaryKey(),
+  estimationId: integer("estimation_id").notNull().references(() => estimations.id, { onDelete: 'cascade' }),
+  itemNumber: varchar("item_number", { length: 100 }),
+  description: text("description").notNull(),
+  manufacturer: varchar("manufacturer", { length: 200 }),
+  model: varchar("model", { length: 200 }),
+  quantity: integer("quantity").default(1),
+  unitPrice: decimal("unit_price", { precision: 10, scale: 2 }).default('0'),
+  extendedPrice: decimal("extended_price", { precision: 12, scale: 2 }).default('0'),
+  category: varchar("category", { length: 100 }),
+  notes: text("notes"),
+  costCode: integer("cost_code"),
+});
+
+export const insertMaterialItemSchema = createInsertSchema(materialItems).pick({
+  estimationId: true,
+  itemNumber: true,
+  description: true,
+  manufacturer: true,
+  model: true,
+  quantity: true,
+  unitPrice: true,
+  extendedPrice: true,
+  category: true,
+  notes: true,
+  costCode: true
+});
+
+/**
+ * Subcontract items for an estimation
+ */
+export const subcontractItems = pgTable("subcontract_items", {
+  id: serial("id").primaryKey(),
+  estimationId: integer("estimation_id").notNull().references(() => estimations.id, { onDelete: 'cascade' }),
+  vendor: varchar("vendor", { length: 200 }),
+  description: text("description").notNull(),
+  costCode: integer("cost_code"),
+  amount: decimal("amount", { precision: 12, scale: 2 }).default('0'),
+  notes: text("notes"),
+});
+
+export const insertSubcontractItemSchema = createInsertSchema(subcontractItems).pick({
+  estimationId: true,
+  vendor: true,
+  description: true,
+  costCode: true,
+  amount: true,
+  notes: true
+});
+
+/**
+ * Travel expenses for an estimation
+ */
+export const travelExpenses = pgTable("travel_expenses", {
+  id: serial("id").primaryKey(),
+  estimationId: integer("estimation_id").notNull().references(() => estimations.id, { onDelete: 'cascade' }),
+  expenseType: varchar("expense_type", { length: 100 }).notNull(),
+  description: text("description").notNull(),
+  quantity: integer("quantity").default(1),
+  unitCost: decimal("unit_cost", { precision: 10, scale: 2 }).default('0'),
+  totalCost: decimal("total_cost", { precision: 12, scale: 2 }).default('0'),
+  costCode: integer("cost_code"),
+  notes: text("notes"),
+});
+
+export const insertTravelExpenseSchema = createInsertSchema(travelExpenses).pick({
+  estimationId: true,
+  expenseType: true,
+  description: true,
+  quantity: true,
+  unitCost: true,
+  totalCost: true,
+  costCode: true,
+  notes: true
+});
+
+/**
+ * Price by task breakdown
+ */
+export const taskPricing = pgTable("task_pricing", {
+  id: serial("id").primaryKey(),
+  estimationId: integer("estimation_id").notNull().references(() => estimations.id, { onDelete: 'cascade' }),
+  taskName: varchar("task_name", { length: 200 }).notNull(),
+  costCode: integer("cost_code"),
+  laborCost: decimal("labor_cost", { precision: 12, scale: 2 }).default('0'),
+  materialCost: decimal("material_cost", { precision: 12, scale: 2 }).default('0'),
+  subcontractCost: decimal("subcontract_cost", { precision: 12, scale: 2 }).default('0'),
+  travelCost: decimal("travel_cost", { precision: 12, scale: 2 }).default('0'),
+  totalCost: decimal("total_cost", { precision: 12, scale: 2 }).default('0'),
+  markup: decimal("markup", { precision: 5, scale: 2 }).default('0'),
+  sellingPrice: decimal("selling_price", { precision: 12, scale: 2 }).default('0'),
+});
+
+export const insertTaskPricingSchema = createInsertSchema(taskPricing).pick({
+  estimationId: true,
+  taskName: true,
+  costCode: true,
+  laborCost: true,
+  materialCost: true,
+  subcontractCost: true,
+  travelCost: true,
+  totalCost: true,
+  markup: true,
+  sellingPrice: true
+});
+
+/**
+ * ERP Integration configurations for estimations
+ */
+export const erpEstimationSettings = pgTable("erp_estimation_settings", {
+  id: serial("id").primaryKey(),
+  systemName: varchar("system_name", { length: 100 }).notNull(),
+  connectionString: text("connection_string"),
+  username: varchar("username", { length: 100 }),
+  isDefault: boolean("is_default").default(false),
+  lastSyncDate: timestamp("last_sync_date"),
+  mappingConfig: text("mapping_config"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+export const insertErpEstimationSettingSchema = createInsertSchema(erpEstimationSettings).pick({
+  systemName: true,
+  connectionString: true,
+  username: true,
+  isDefault: true,
+  lastSyncDate: true,
+  mappingConfig: true,
+  isActive: true
+});
+
+/**
+ * ERP Export logs for estimations
+ */
+export const erpEstimationExports = pgTable("erp_estimation_exports", {
+  id: serial("id").primaryKey(),
+  estimationId: integer("estimation_id").notNull().references(() => estimations.id),
+  erpSystemId: integer("erp_system_id").references(() => erpEstimationSettings.id),
+  exportDate: timestamp("export_date").defaultNow(),
+  status: varchar("status", { length: 50 }).notNull(),
+  message: text("message"),
+  responseData: text("response_data"),
+  jobNumber: varchar("job_number", { length: 100 }),
+});
+
+export const insertErpEstimationExportSchema = createInsertSchema(erpEstimationExports).pick({
+  estimationId: true,
+  erpSystemId: true,
+  exportDate: true,
+  status: true,
+  message: true,
+  responseData: true,
+  jobNumber: true
+});
+
+// Define relations
+export const estimationsRelations = relations(estimations, ({ many }) => ({
+  laborEstimates: many(laborEstimates),
+  materialItems: many(materialItems),
+  subcontractItems: many(subcontractItems),
+  travelExpenses: many(travelExpenses),
+  taskPricing: many(taskPricing),
+  erpExports: many(erpEstimationExports),
+}));
+
+// Types for Estimation & Sales
+export type InsertEstimation = z.infer<typeof insertEstimationSchema>;
+export type Estimation = typeof estimations.$inferSelect;
+
+export type InsertLaborEstimate = z.infer<typeof insertLaborEstimateSchema>;
+export type LaborEstimate = typeof laborEstimates.$inferSelect;
+
+export type InsertMaterialItem = z.infer<typeof insertMaterialItemSchema>;
+export type MaterialItem = typeof materialItems.$inferSelect;
+
+export type InsertSubcontractItem = z.infer<typeof insertSubcontractItemSchema>;
+export type SubcontractItem = typeof subcontractItems.$inferSelect;
+
+export type InsertTravelExpense = z.infer<typeof insertTravelExpenseSchema>;
+export type TravelExpense = typeof travelExpenses.$inferSelect;
+
+export type InsertTaskPricing = z.infer<typeof insertTaskPricingSchema>;
+export type TaskPricing = typeof taskPricing.$inferSelect;
+
+export type InsertErpEstimationSetting = z.infer<typeof insertErpEstimationSettingSchema>;
+export type ErpEstimationSetting = typeof erpEstimationSettings.$inferSelect;
+
+export type InsertErpEstimationExport = z.infer<typeof insertErpEstimationExportSchema>;
+export type ErpEstimationExport = typeof erpEstimationExports.$inferSelect;
