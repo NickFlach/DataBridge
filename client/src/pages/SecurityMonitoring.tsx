@@ -327,6 +327,11 @@ const SecurityMonitoring = () => {
           </Card>
         </div>
 
+        {/* WebSocket Status Card */}
+        <div className="mb-6">
+          <WebSocketStatus />
+        </div>
+        
         {/* Charts & Analysis */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Threat Distribution */}

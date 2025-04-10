@@ -27,9 +27,13 @@ export function connectWebSocket() {
       reconnectTimeout = null;
     }
     
-    // Create new WebSocket connection
+    // Create new WebSocket connection - ensure we're using the full path to the server
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const wsUrl = `${protocol}//${window.location.host}`;
+    const host = window.location.host;
+    // Use the '/ws' path which matches the server configuration in server/routes.ts
+    const wsUrl = `${protocol}//${host}/ws`;
+    
+    console.log(`Connecting to WebSocket at ${wsUrl}`);
     socket = new WebSocket(wsUrl);
     
     // Set up connection event handlers
@@ -45,6 +49,11 @@ export function connectWebSocket() {
     socket.onclose = (event) => {
       console.log(`WebSocket connection closed: ${event.code}, ${event.reason}`);
       notifyConnectionStatus(false);
+      
+      // Handle different close codes
+      if (event.code === 1006) {
+        console.log("Abnormal closure - server might not be configured for this path");
+      }
       
       // Don't attempt to reconnect if this was a normal closure or max attempts reached
       if (event.code !== 1000 && reconnectAttempts < maxReconnectAttempts) {
