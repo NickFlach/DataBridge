@@ -1,0 +1,1099 @@
+{
+  "sheets": [
+    {
+      "name": "Labor Estimates",
+      "rows": 117,
+      "columns": [
+        "Unnamed: 0",
+        "Cost Code",
+        "Description",
+        "Senior Project Manager",
+        "Project Manager",
+        "Associate Project Manager",
+        "Solution Architect",
+        "Principal Engineer",
+        "Senior Engineer",
+        "Engineer",
+        "Principal Designer",
+        "Senior Designer",
+        "Designer",
+        "Project Assistant",
+        "Associate Intern",
+        "Panel Shop",
+        "Line Total",
+        "Total Hours",
+        "Unnamed: 18"
+      ],
+      "sample_data": [
+        {
+          "Unnamed: 0": "*",
+          "Cost Code": 20000,
+          "Description": "Project Management",
+          "Senior Project Manager": 0.0,
+          "Project Manager": 0.0,
+          "Associate Project Manager": 0.0,
+          "Solution Architect": 0.0,
+          "Principal Engineer": 0.0,
+          "Senior Engineer": 0.0,
+          "Engineer": 0.0,
+          "Principal Designer": 0.0,
+          "Senior Designer": 0.0,
+          "Designer": 0.0,
+          "Project Assistant": 0.0,
+          "Associate Intern": 0.0,
+          "Panel Shop": 0.0,
+          "Line Total": NaN,
+          "Total Hours": 0.0,
+          "Unnamed: 18": NaN
+        },
+        {
+          "Unnamed: 0": NaN,
+          "Cost Code": NaN,
+          "Description": "Pre Project Engineering",
+          "Senior Project Manager": NaN,
+          "Project Manager": NaN,
+          "Associate Project Manager": NaN,
+          "Solution Architect": NaN,
+          "Principal Engineer": NaN,
+          "Senior Engineer": NaN,
+          "Engineer": NaN,
+          "Principal Designer": NaN,
+          "Senior Designer": NaN,
+          "Designer": NaN,
+          "Project Assistant": NaN,
+          "Associate Intern": NaN,
+          "Panel Shop": NaN,
+          "Line Total": 0.0,
+          "Total Hours": NaN,
+          "Unnamed: 18": NaN
+        },
+        {
+          "Unnamed: 0": NaN,
+          "Cost Code": NaN,
+          "Description": "Proposal",
+          "Senior Project Manager": NaN,
+          "Project Manager": NaN,
+          "Associate Project Manager": NaN,
+          "Solution Architect": NaN,
+          "Principal Engineer": NaN,
+          "Senior Engineer": NaN,
+          "Engineer": NaN,
+          "Principal Designer": NaN,
+          "Senior Designer": NaN,
+          "Designer": NaN,
+          "Project Assistant": NaN,
+          "Associate Intern": NaN,
+          "Panel Shop": NaN,
+          "Line Total": 0.0,
+          "Total Hours": NaN,
+          "Unnamed: 18": NaN
+        },
+        {
+          "Unnamed: 0": NaN,
+          "Cost Code": NaN,
+          "Description": "Estimate",
+          "Senior Project Manager": NaN,
+          "Project Manager": NaN,
+          "Associate Project Manager": NaN,
+          "Solution Architect": NaN,
+          "Principal Engineer": NaN,
+          "Senior Engineer": NaN,
+          "Engineer": NaN,
+          "Principal Designer": NaN,
+          "Senior Designer": NaN,
+          "Designer": NaN,
+          "Project Assistant": NaN,
+          "Associate Intern": NaN,
+          "Panel Shop": NaN,
+          "Line Total": 0.0,
+          "Total Hours": NaN,
+          "Unnamed: 18": NaN
+        },
+        {
+          "Unnamed: 0": NaN,
+          "Cost Code": NaN,
+          "Description": "Project Plan",
+          "Senior Project Manager": NaN,
+          "Project Manager": NaN,
+          "Associate Project Manager": NaN,
+          "Solution Architect": NaN,
+          "Principal Engineer": NaN,
+          "Senior Engineer": NaN,
+          "Engineer": NaN,
+          "Principal Designer": NaN,
+          "Senior Designer": NaN,
+          "Designer": NaN,
+          "Project Assistant": NaN,
+          "Associate Intern": NaN,
+          "Panel Shop": NaN,
+          "Line Total": 0.0,
+          "Total Hours": NaN,
+          "Unnamed: 18": NaN
+        }
+      ]
+    },
+    {
+      "name": "Subcontract_Travel",
+      "rows": 79,
+      "columns": [
+        "Unnamed: 0",
+        "Unnamed: 1",
+        "Unnamed: 2",
+        "Unnamed: 3",
+        "Unnamed: 4",
+        "Unnamed: 5",
+        "Unnamed: 6",
+        "Unnamed: 7",
+        "Unnamed: 8",
+        "Unnamed: 9",
+        "Unnamed: 10"
+      ],
+      "sample_data": [
+        {
+          "Unnamed: 0": NaN,
+          "Unnamed: 1": NaN,
+          "Unnamed: 2": NaN,
+          "Unnamed: 3": NaN,
+          "Unnamed: 4": NaN,
+          "Unnamed: 5": NaN,
+          "Unnamed: 6": NaN,
+          "Unnamed: 7": NaN,
+          "Unnamed: 8": NaN,
+          "Unnamed: 9": NaN,
+          "Unnamed: 10": NaN
+        },
+        {
+          "Unnamed: 0": NaN,
+          "Unnamed: 1": "Invoice Travel Expenses?",
+          "Unnamed: 2": NaN,
+          "Unnamed: 3": "YES",
+          "Unnamed: 4": NaN,
+          "Unnamed: 5": NaN,
+          "Unnamed: 6": NaN,
+          "Unnamed: 7": NaN,
+          "Unnamed: 8": NaN,
+          "Unnamed: 9": NaN,
+          "Unnamed: 10": NaN
+        },
+        {
+          "Unnamed: 0": NaN,
+          "Unnamed: 1": "Invoice Travel Bonus?",
+          "Unnamed: 2": NaN,
+          "Unnamed: 3": "YES",
+          "Unnamed: 4": NaN,
+          "Unnamed: 5": NaN,
+          "Unnamed: 6": NaN,
+          "Unnamed: 7": NaN,
+          "Unnamed: 8": NaN,
+          "Unnamed: 9": NaN,
+          "Unnamed: 10": NaN
+        },
+        {
+          "Unnamed: 0": NaN,
+          "Unnamed: 1": NaN,
+          "Unnamed: 2": NaN,
+          "Unnamed: 3": NaN,
+          "Unnamed: 4": NaN,
+          "Unnamed: 5": NaN,
+          "Unnamed: 6": NaN,
+          "Unnamed: 7": NaN,
+          "Unnamed: 8": NaN,
+          "Unnamed: 9": NaN,
+          "Unnamed: 10": NaN
+        },
+        {
+          "Unnamed: 0": NaN,
+          "Unnamed: 1": "TRAVEL EXPENSES",
+          "Unnamed: 2": NaN,
+          "Unnamed: 3": NaN,
+          "Unnamed: 4": NaN,
+          "Unnamed: 5": NaN,
+          "Unnamed: 6": NaN,
+          "Unnamed: 7": NaN,
+          "Unnamed: 8": NaN,
+          "Unnamed: 9": NaN,
+          "Unnamed: 10": NaN
+        }
+      ]
+    },
+    {
+      "name": "Material List",
+      "rows": 59,
+      "columns": [
+        "Unnamed: 0",
+        "Unnamed: 1",
+        "Unnamed: 2",
+        "Unnamed: 3",
+        "Unnamed: 4",
+        "Unnamed: 5",
+        "Unnamed: 6",
+        "Unnamed: 7",
+        "Unnamed: 8",
+        "Unnamed: 9"
+      ],
+      "sample_data": [
+        {
+          "Unnamed: 0": NaN,
+          "Unnamed: 1": "Item #",
+          "Unnamed: 2": "Description",
+          "Unnamed: 3": "Manufacturer",
+          "Unnamed: 4": "Model",
+          "Unnamed: 5": "Quantity",
+          "Unnamed: 6": "Supplier",
+          "Unnamed: 7": "UPC",
+          "Unnamed: 8": "ESCO Cost",
+          "Unnamed: 9": "Extended "
+        },
+        {
+          "Unnamed: 0": NaN,
+          "Unnamed: 1": 1,
+          "Unnamed: 2": "Freight",
+          "Unnamed: 3": NaN,
+          "Unnamed: 4": NaN,
+          "Unnamed: 5": NaN,
+          "Unnamed: 6": NaN,
+          "Unnamed: 7": NaN,
+          "Unnamed: 8": 250,
+          "Unnamed: 9": 0
+        },
+        {
+          "Unnamed: 0": NaN,
+          "Unnamed: 1": 2,
+          "Unnamed: 2": NaN,
+          "Unnamed: 3": NaN,
+          "Unnamed: 4": NaN,
+          "Unnamed: 5": NaN,
+          "Unnamed: 6": NaN,
+          "Unnamed: 7": NaN,
+          "Unnamed: 8": 0,
+          "Unnamed: 9": 0
+        },
+        {
+          "Unnamed: 0": NaN,
+          "Unnamed: 1": 3,
+          "Unnamed: 2": NaN,
+          "Unnamed: 3": NaN,
+          "Unnamed: 4": NaN,
+          "Unnamed: 5": NaN,
+          "Unnamed: 6": NaN,
+          "Unnamed: 7": NaN,
+          "Unnamed: 8": 0,
+          "Unnamed: 9": 0
+        },
+        {
+          "Unnamed: 0": NaN,
+          "Unnamed: 1": 4,
+          "Unnamed: 2": NaN,
+          "Unnamed: 3": NaN,
+          "Unnamed: 4": NaN,
+          "Unnamed: 5": NaN,
+          "Unnamed: 6": NaN,
+          "Unnamed: 7": NaN,
+          "Unnamed: 8": 0,
+          "Unnamed: 9": 0
+        }
+      ]
+    },
+    {
+      "name": "Labor & Project Summary",
+      "rows": 66,
+      "columns": [
+        "Unnamed: 0",
+        "Unnamed: 1",
+        "Unnamed: 2",
+        "Unnamed: 3",
+        "Unnamed: 4",
+        "Unnamed: 5",
+        "Unnamed: 6",
+        "Unnamed: 7",
+        "Unnamed: 8",
+        "Unnamed: 9",
+        "Unnamed: 10",
+        "Unnamed: 11",
+        "Unnamed: 12",
+        "Unnamed: 13",
+        "Unnamed: 14",
+        "Unnamed: 15",
+        "Unnamed: 16",
+        "Unnamed: 17"
+      ],
+      "sample_data": [
+        {
+          "Unnamed: 0": NaN,
+          "Unnamed: 1": NaN,
+          "Unnamed: 2": NaN,
+          "Unnamed: 3": NaN,
+          "Unnamed: 4": NaN,
+          "Unnamed: 5": NaN,
+          "Unnamed: 6": NaN,
+          "Unnamed: 7": NaN,
+          "Unnamed: 8": NaN,
+          "Unnamed: 9": NaN,
+          "Unnamed: 10": NaN,
+          "Unnamed: 11": NaN,
+          "Unnamed: 12": NaN,
+          "Unnamed: 13": NaN,
+          "Unnamed: 14": NaN,
+          "Unnamed: 15": NaN,
+          "Unnamed: 16": NaN,
+          "Unnamed: 17": NaN
+        },
+        {
+          "Unnamed: 0": NaN,
+          "Unnamed: 1": "LABOR SUMMARY",
+          "Unnamed: 2": NaN,
+          "Unnamed: 3": NaN,
+          "Unnamed: 4": NaN,
+          "Unnamed: 5": NaN,
+          "Unnamed: 6": NaN,
+          "Unnamed: 7": NaN,
+          "Unnamed: 8": NaN,
+          "Unnamed: 9": NaN,
+          "Unnamed: 10": NaN,
+          "Unnamed: 11": NaN,
+          "Unnamed: 12": NaN,
+          "Unnamed: 13": "Direct Cost",
+          "Unnamed: 14": NaN,
+          "Unnamed: 15": NaN,
+          "Unnamed: 16": NaN,
+          "Unnamed: 17": NaN
+        },
+        {
+          "Unnamed: 0": NaN,
+          "Unnamed: 1": NaN,
+          "Unnamed: 2": "Estimated Hours",
+          "Unnamed: 3": NaN,
+          "Unnamed: 4": NaN,
+          "Unnamed: 5": NaN,
+          "Unnamed: 6": "Billing Rates",
+          "Unnamed: 7": NaN,
+          "Unnamed: 8": NaN,
+          "Unnamed: 9": NaN,
+          "Unnamed: 10": NaN,
+          "Unnamed: 11": NaN,
+          "Unnamed: 12": NaN,
+          "Unnamed: 13": NaN,
+          "Unnamed: 14": NaN,
+          "Unnamed: 15": NaN,
+          "Unnamed: 16": NaN,
+          "Unnamed: 17": NaN
+        },
+        {
+          "Unnamed: 0": NaN,
+          "Unnamed: 1": "Category",
+          "Unnamed: 2": "Labor",
+          "Unnamed: 3": "Travel",
+          "Unnamed: 4": "Contingency",
+          "Unnamed: 5": "Internal Training",
+          "Unnamed: 6": "Full Rates",
+          "Unnamed: 7": "Travel Rates",
+          "Unnamed: 8": "Target Labor Cost ",
+          "Unnamed: 9": "Labor Contingency Cost",
+          "Unnamed: 10": "Target Labor Sell Price ",
+          "Unnamed: 11": "Labor Contingency Sell Price",
+          "Unnamed: 12": NaN,
+          "Unnamed: 13": "NEW",
+          "Unnamed: 14": NaN,
+          "Unnamed: 15": "OLD Rate",
+          "Unnamed: 16": "T63 NN",
+          "Unnamed: 17": "T63 N"
+        },
+        {
+          "Unnamed: 0": NaN,
+          "Unnamed: 1": "Senior Project Manager",
+          "Unnamed: 2": 0,
+          "Unnamed: 3": 0,
+          "Unnamed: 4": 0,
+          "Unnamed: 5": 0,
+          "Unnamed: 6": 160,
+          "Unnamed: 7": 160,
+          "Unnamed: 8": 0,
+          "Unnamed: 9": 0,
+          "Unnamed: 10": 0,
+          "Unnamed: 11": 0,
+          "Unnamed: 12": NaN,
+          "Unnamed: 13": 82.5,
+          "Unnamed: 14": 62.5,
+          "Unnamed: 15": 75,
+          "Unnamed: 16": 195,
+          "Unnamed: 17": 160
+        }
+      ]
+    },
+    {
+      "name": "Accounting Setup",
+      "rows": 63,
+      "columns": [
+        "ACCOUNTING PROPOSAL SETUP",
+        "Unnamed: 1",
+        "Unnamed: 2",
+        "Unnamed: 3",
+        "Unnamed: 4",
+        "Unnamed: 5",
+        "Unnamed: 6",
+        "Unnamed: 7",
+        "Unnamed: 8"
+      ],
+      "sample_data": [
+        {
+          "ACCOUNTING PROPOSAL SETUP": NaN,
+          "Unnamed: 1": NaN,
+          "Unnamed: 2": NaN,
+          "Unnamed: 3": NaN,
+          "Unnamed: 4": NaN,
+          "Unnamed: 5": NaN,
+          "Unnamed: 6": NaN,
+          "Unnamed: 7": "Version:",
+          "Unnamed: 8": "1.2.0"
+        },
+        {
+          "ACCOUNTING PROPOSAL SETUP": NaN,
+          "Unnamed: 1": "Proposal ",
+          "Unnamed: 2": "Input",
+          "Unnamed: 3": NaN,
+          "Unnamed: 4": NaN,
+          "Unnamed: 5": NaN,
+          "Unnamed: 6": NaN,
+          "Unnamed: 7": "Revision Date:",
+          "Unnamed: 8": "2025-03-25 00:00:00"
+        },
+        {
+          "ACCOUNTING PROPOSAL SETUP": NaN,
+          "Unnamed: 1": "Project Number ",
+          "Unnamed: 2": NaN,
+          "Unnamed: 3": NaN,
+          "Unnamed: 4": NaN,
+          "Unnamed: 5": NaN,
+          "Unnamed: 6": NaN,
+          "Unnamed: 7": "Publication Date:",
+          "Unnamed: 8": "2025-03-25 00:00:00"
+        },
+        {
+          "ACCOUNTING PROPOSAL SETUP": NaN,
+          "Unnamed: 1": "Description",
+          "Unnamed: 2": NaN,
+          "Unnamed: 3": NaN,
+          "Unnamed: 4": NaN,
+          "Unnamed: 5": NaN,
+          "Unnamed: 6": NaN,
+          "Unnamed: 7": NaN,
+          "Unnamed: 8": NaN
+        },
+        {
+          "ACCOUNTING PROPOSAL SETUP": NaN,
+          "Unnamed: 1": "Customer ID",
+          "Unnamed: 2": NaN,
+          "Unnamed: 3": NaN,
+          "Unnamed: 4": NaN,
+          "Unnamed: 5": NaN,
+          "Unnamed: 6": NaN,
+          "Unnamed: 7": NaN,
+          "Unnamed: 8": NaN
+        }
+      ]
+    },
+    {
+      "name": "PriceByTask",
+      "rows": 17,
+      "columns": [
+        "Description",
+        "Senior Project Manager",
+        "Project Manager",
+        "Associate Project Manager",
+        "Solution Architect",
+        "Principal Engineer",
+        "Senior Engineer",
+        "Engineer",
+        "Principal Designer",
+        "Senior Designer",
+        "Designer",
+        "Project Assistant",
+        "Associate Intern",
+        "Panel Shop"
+      ],
+      "sample_data": [
+        {
+          "Description": " Full Rates",
+          "Senior Project Manager": 160.0,
+          "Project Manager": 0.0,
+          "Associate Project Manager": 0.0,
+          "Solution Architect": 0.0,
+          "Principal Engineer": 0.0,
+          "Senior Engineer": 0.0,
+          "Engineer": 0.0,
+          "Principal Designer": 0.0,
+          "Senior Designer": 0.0,
+          "Designer": 0.0,
+          "Project Assistant": 0.0,
+          "Associate Intern": 0.0,
+          "Panel Shop": 0.0
+        },
+        {
+          "Description": "Travel Rates",
+          "Senior Project Manager": 160.0,
+          "Project Manager": 0.0,
+          "Associate Project Manager": 0.0,
+          "Solution Architect": 0.0,
+          "Principal Engineer": 0.0,
+          "Senior Engineer": 0.0,
+          "Engineer": 0.0,
+          "Principal Designer": 0.0,
+          "Senior Designer": 0.0,
+          "Designer": 0.0,
+          "Project Assistant": 0.0,
+          "Associate Intern": 0.0,
+          "Panel Shop": 0.0
+        },
+        {
+          "Description": NaN,
+          "Senior Project Manager": NaN,
+          "Project Manager": NaN,
+          "Associate Project Manager": NaN,
+          "Solution Architect": NaN,
+          "Principal Engineer": NaN,
+          "Senior Engineer": NaN,
+          "Engineer": NaN,
+          "Principal Designer": NaN,
+          "Senior Designer": NaN,
+          "Designer": NaN,
+          "Project Assistant": NaN,
+          "Associate Intern": NaN,
+          "Panel Shop": NaN
+        },
+        {
+          "Description": "Project Management",
+          "Senior Project Manager": 0.0,
+          "Project Manager": 0.0,
+          "Associate Project Manager": 0.0,
+          "Solution Architect": 0.0,
+          "Principal Engineer": 0.0,
+          "Senior Engineer": 0.0,
+          "Engineer": 0.0,
+          "Principal Designer": 0.0,
+          "Senior Designer": 0.0,
+          "Designer": 0.0,
+          "Project Assistant": 0.0,
+          "Associate Intern": 0.0,
+          "Panel Shop": 0.0
+        },
+        {
+          "Description": "Meetings",
+          "Senior Project Manager": 0.0,
+          "Project Manager": 0.0,
+          "Associate Project Manager": 0.0,
+          "Solution Architect": 0.0,
+          "Principal Engineer": 0.0,
+          "Senior Engineer": 0.0,
+          "Engineer": 0.0,
+          "Principal Designer": 0.0,
+          "Senior Designer": 0.0,
+          "Designer": 0.0,
+          "Project Assistant": 0.0,
+          "Associate Intern": 0.0,
+          "Panel Shop": 0.0
+        }
+      ]
+    },
+    {
+      "name": "Sheet2",
+      "rows": 13,
+      "columns": [
+        "PM'S",
+        "Unnamed: 1",
+        "AM'S"
+      ],
+      "sample_data": [
+        {
+          "PM'S": "EARLS, JOSHUA D.",
+          "Unnamed: 1": NaN,
+          "AM'S": "BURLINGHAM, CHAD"
+        },
+        {
+          "PM'S": "FRAKE, NICOLE A.",
+          "Unnamed: 1": NaN,
+          "AM'S": "KRAFT, MARK A."
+        },
+        {
+          "PM'S": "HALE, JIM E.",
+          "Unnamed: 1": NaN,
+          "AM'S": "MILLER, THOMAS A."
+        },
+        {
+          "PM'S": "HARP, WILLIAM T.",
+          "Unnamed: 1": NaN,
+          "AM'S": NaN
+        },
+        {
+          "PM'S": "HASKIN, RYAN A.",
+          "Unnamed: 1": NaN,
+          "AM'S": NaN
+        }
+      ]
+    }
+  ],
+  "data_models": [
+    {
+      "name": "LaborEstimates",
+      "source_sheet": "Labor Estimates",
+      "fields": [
+        {
+          "name": "unnamed:_0",
+          "original_name": "Unnamed: 0",
+          "type": "string"
+        },
+        {
+          "name": "cost_code",
+          "original_name": "Cost Code",
+          "type": "integer"
+        },
+        {
+          "name": "description",
+          "original_name": "Description",
+          "type": "string"
+        },
+        {
+          "name": "senior_project_manager",
+          "original_name": "Senior Project Manager",
+          "type": "integer"
+        },
+        {
+          "name": "project_manager",
+          "original_name": "Project Manager",
+          "type": "integer"
+        },
+        {
+          "name": "associate_project_manager",
+          "original_name": "Associate Project Manager",
+          "type": "integer"
+        },
+        {
+          "name": "solution_architect",
+          "original_name": "Solution Architect",
+          "type": "integer"
+        },
+        {
+          "name": "principal_engineer",
+          "original_name": "Principal Engineer",
+          "type": "integer"
+        },
+        {
+          "name": "senior_engineer",
+          "original_name": "Senior Engineer",
+          "type": "integer"
+        },
+        {
+          "name": "engineer",
+          "original_name": "Engineer",
+          "type": "integer"
+        },
+        {
+          "name": "principal_designer",
+          "original_name": "Principal Designer",
+          "type": "integer"
+        },
+        {
+          "name": "senior_designer",
+          "original_name": "Senior Designer",
+          "type": "integer"
+        },
+        {
+          "name": "designer",
+          "original_name": "Designer",
+          "type": "integer"
+        },
+        {
+          "name": "project_assistant",
+          "original_name": "Project Assistant",
+          "type": "integer"
+        },
+        {
+          "name": "associate_intern",
+          "original_name": "Associate Intern",
+          "type": "integer"
+        },
+        {
+          "name": "panel_shop",
+          "original_name": "Panel Shop",
+          "type": "integer"
+        },
+        {
+          "name": "line_total",
+          "original_name": "Line Total",
+          "type": "integer"
+        },
+        {
+          "name": "total_hours",
+          "original_name": "Total Hours",
+          "type": "integer"
+        },
+        {
+          "name": "unnamed:_18",
+          "original_name": "Unnamed: 18",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "Subcontract_Travel",
+      "source_sheet": "Subcontract_Travel",
+      "fields": [
+        {
+          "name": "unnamed:_0",
+          "original_name": "Unnamed: 0",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_1",
+          "original_name": "Unnamed: 1",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_2",
+          "original_name": "Unnamed: 2",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_3",
+          "original_name": "Unnamed: 3",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_4",
+          "original_name": "Unnamed: 4",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_5",
+          "original_name": "Unnamed: 5",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_6",
+          "original_name": "Unnamed: 6",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_7",
+          "original_name": "Unnamed: 7",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_8",
+          "original_name": "Unnamed: 8",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_9",
+          "original_name": "Unnamed: 9",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_10",
+          "original_name": "Unnamed: 10",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "name": "MaterialList",
+      "source_sheet": "Material List",
+      "fields": [
+        {
+          "name": "unnamed:_0",
+          "original_name": "Unnamed: 0",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_1",
+          "original_name": "Unnamed: 1",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_2",
+          "original_name": "Unnamed: 2",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_3",
+          "original_name": "Unnamed: 3",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_4",
+          "original_name": "Unnamed: 4",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_5",
+          "original_name": "Unnamed: 5",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_6",
+          "original_name": "Unnamed: 6",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_7",
+          "original_name": "Unnamed: 7",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_8",
+          "original_name": "Unnamed: 8",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_9",
+          "original_name": "Unnamed: 9",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "Labor&ProjectSummary",
+      "source_sheet": "Labor & Project Summary",
+      "fields": [
+        {
+          "name": "unnamed:_0",
+          "original_name": "Unnamed: 0",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_1",
+          "original_name": "Unnamed: 1",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_2",
+          "original_name": "Unnamed: 2",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_3",
+          "original_name": "Unnamed: 3",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_4",
+          "original_name": "Unnamed: 4",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_5",
+          "original_name": "Unnamed: 5",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_6",
+          "original_name": "Unnamed: 6",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_7",
+          "original_name": "Unnamed: 7",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_8",
+          "original_name": "Unnamed: 8",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_9",
+          "original_name": "Unnamed: 9",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_10",
+          "original_name": "Unnamed: 10",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_11",
+          "original_name": "Unnamed: 11",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_12",
+          "original_name": "Unnamed: 12",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_13",
+          "original_name": "Unnamed: 13",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_14",
+          "original_name": "Unnamed: 14",
+          "type": "float"
+        },
+        {
+          "name": "unnamed:_15",
+          "original_name": "Unnamed: 15",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_16",
+          "original_name": "Unnamed: 16",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_17",
+          "original_name": "Unnamed: 17",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "AccountingSetup",
+      "source_sheet": "Accounting Setup",
+      "fields": [
+        {
+          "name": "accounting_proposal_setup",
+          "original_name": "ACCOUNTING PROPOSAL SETUP",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_1",
+          "original_name": "Unnamed: 1",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_2",
+          "original_name": "Unnamed: 2",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_3",
+          "original_name": "Unnamed: 3",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_4",
+          "original_name": "Unnamed: 4",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_5",
+          "original_name": "Unnamed: 5",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_6",
+          "original_name": "Unnamed: 6",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_7",
+          "original_name": "Unnamed: 7",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_8",
+          "original_name": "Unnamed: 8",
+          "type": "string"
+        }
+      ]
+    },
+    {
+      "name": "PriceByTask",
+      "source_sheet": "PriceByTask",
+      "fields": [
+        {
+          "name": "description",
+          "original_name": "Description",
+          "type": "string"
+        },
+        {
+          "name": "senior_project_manager",
+          "original_name": "Senior Project Manager",
+          "type": "integer"
+        },
+        {
+          "name": "project_manager",
+          "original_name": "Project Manager",
+          "type": "integer"
+        },
+        {
+          "name": "associate_project_manager",
+          "original_name": "Associate Project Manager",
+          "type": "integer"
+        },
+        {
+          "name": "solution_architect",
+          "original_name": "Solution Architect",
+          "type": "integer"
+        },
+        {
+          "name": "principal_engineer",
+          "original_name": "Principal Engineer",
+          "type": "integer"
+        },
+        {
+          "name": "senior_engineer",
+          "original_name": "Senior Engineer",
+          "type": "integer"
+        },
+        {
+          "name": "engineer",
+          "original_name": "Engineer",
+          "type": "integer"
+        },
+        {
+          "name": "principal_designer",
+          "original_name": "Principal Designer",
+          "type": "integer"
+        },
+        {
+          "name": "senior_designer",
+          "original_name": "Senior Designer",
+          "type": "integer"
+        },
+        {
+          "name": "designer",
+          "original_name": "Designer",
+          "type": "integer"
+        },
+        {
+          "name": "project_assistant",
+          "original_name": "Project Assistant",
+          "type": "integer"
+        },
+        {
+          "name": "associate_intern",
+          "original_name": "Associate Intern",
+          "type": "integer"
+        },
+        {
+          "name": "panel_shop",
+          "original_name": "Panel Shop",
+          "type": "integer"
+        }
+      ]
+    },
+    {
+      "name": "Sheet2",
+      "source_sheet": "Sheet2",
+      "fields": [
+        {
+          "name": "pm's",
+          "original_name": "PM'S",
+          "type": "string"
+        },
+        {
+          "name": "unnamed:_1",
+          "original_name": "Unnamed: 1",
+          "type": "string"
+        },
+        {
+          "name": "am's",
+          "original_name": "AM'S",
+          "type": "string"
+        }
+      ]
+    }
+  ],
+  "relations": []
+}
