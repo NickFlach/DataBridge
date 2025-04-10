@@ -31,7 +31,7 @@ describe('Project Management Integration Tests', () => {
 
   test('Project list view should load without errors', async () => {
     // Mock the fetch response for projects
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as any).mockResolvedValueOnce({
       ok: true,
       json: async () => ([]),
     });
@@ -49,7 +49,7 @@ describe('Estimation & Sales Integration Tests', () => {
 
   test('Estimation dashboard should not interfere with core functionality', async () => {
     // Mock the fetch response for estimations
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as any).mockResolvedValueOnce({
       ok: true,
       json: async () => ([]),
     });
@@ -59,7 +59,7 @@ describe('Estimation & Sales Integration Tests', () => {
 
   test('ERP Integration should handle connection errors gracefully', async () => {
     // Mock a failed connection
-    (global.fetch as jest.Mock).mockResolvedValueOnce({
+    (global.fetch as any).mockResolvedValueOnce({
       ok: false,
       status: 500,
       json: async () => ({ error: 'Connection failed' }),
