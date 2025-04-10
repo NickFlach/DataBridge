@@ -1,15 +1,129 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import VoynichGlyph from "./VoynichGlyph";
-import { Plus, Minus, Maximize2 } from "lucide-react";
+import { useWebSocket } from "@/context/WebSocketContext";
+import { Plus, Minus, Maximize2, AlertTriangle, BarChart2, Users, Clock } from "lucide-react";
 
 // Map view options
-const VIEW_OPTIONS = ["OPERATIONAL", "DEPLOYMENT", "CUSTOMER ACTIVITY"];
+const VIEW_OPTIONS = ["OPERATIONAL", "PROJECT STATUS", "RESOURCES", "ESTIMATION"];
+
+// Marker types
+type MarkerType = "project" | "resource" | "alert" | "estimation";
+
+interface MapMarker {
+  id: string;
+  type: MarkerType;
+  x: number;
+  y: number;
+  label: string;
+  status?: "active" | "warning" | "critical" | "completed";
+  lastUpdate?: string;
+  details?: {
+    [key: string]: any;
+  };
+}
+
+// Sample project data - in a real implementation, this would come from an API call
+const SAMPLE_MARKERS: MapMarker[] = [
+  { 
+    id: "P001", 
+    type: "project", 
+    x: 30, 
+    y: 20, 
+    label: "Coastal Installation", 
+    status: "active",
+    lastUpdate: "2025-04-10T08:30:00Z",
+    details: {
+      progress: 72,
+      budget: 423000,
+      team: ["FLAUKOWSKI", "DAVINCI", "MORENO"]
+    }
+  },
+  { 
+    id: "P002", 
+    type: "project", 
+    x: 70, 
+    y: 25, 
+    label: "Urban Center", 
+    status: "warning",
+    lastUpdate: "2025-04-09T15:45:00Z", 
+    details: {
+      progress: 43,
+      budget: 185000,
+      team: ["WATSON", "MORENO"]
+    }
+  },
+  { 
+    id: "R001", 
+    type: "resource", 
+    x: 35, 
+    y: 15, 
+    label: "Field Team Alpha", 
+    status: "active",
+    details: {
+      members: 3,
+      utilization: 87
+    }
+  },
+  { 
+    id: "R002", 
+    type: "resource", 
+    x: 75, 
+    y: 20, 
+    label: "Field Team Beta", 
+    status: "active",
+    details: {
+      members: 2,
+      utilization: 65
+    }
+  },
+  { 
+    id: "A001", 
+    type: "alert", 
+    x: 20, 
+    y: 70, 
+    label: "Resource Conflict", 
+    status: "critical",
+    lastUpdate: "2025-04-10T07:15:00Z",
+    details: {
+      description: "Schedule overlap detected for Team Beta",
+      relatedProjects: ["P002", "P004"]
+    }
+  },
+  { 
+    id: "E001", 
+    type: "estimation", 
+    x: 65, 
+    y: 65, 
+    label: "New Bid", 
+    status: "active",
+    lastUpdate: "2025-04-10T09:30:00Z",
+    details: {
+      client: "TechSolutions Inc.",
+      value: 295000,
+      probability: 78
+    }
+  }
+];
 
 const SituationalMap = () => {
   const [currentView, setCurrentView] = useState<string>(VIEW_OPTIONS[0]);
   const [zoomLevel, setZoomLevel] = useState<number>(1);
+  const [markers, setMarkers] = useState<MapMarker[]>(SAMPLE_MARKERS);
+  const [selectedMarker, setSelectedMarker] = useState<MapMarker | null>(null);
+  const [hoveredMarker, setHoveredMarker] = useState<string | null>(null);
+  const { isConnected, sendMessage, lastMessage } = useWebSocket();
 
+  // Handle incoming WebSocket messages that might update the map
+  useEffect(() => {
+    if (lastMessage && (lastMessage.type === 'map_update' || lastMessage.type === 'project_update')) {
+      // In a real implementation, this would update the markers based on the received data
+      console.log('Received map update:', lastMessage);
+      // For this demo, we're just using the static markers
+    }
+  }, [lastMessage]);
+
+  // Handle zoom controls
   const handleZoomIn = () => {
     if (zoomLevel < 2) setZoomLevel(zoomLevel + 0.25);
   };
@@ -22,8 +136,68 @@ const SituationalMap = () => {
     setZoomLevel(1);
   };
 
+  // Handle view switching
   const handleViewChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     setCurrentView(e.target.value);
+    setSelectedMarker(null); // Clear selection when changing views
+  };
+
+  // Filter markers based on the current view
+  const getVisibleMarkers = () => {
+    switch (currentView) {
+      case 'PROJECT STATUS':
+        return markers.filter(marker => marker.type === 'project');
+      case 'RESOURCES':
+        return markers.filter(marker => marker.type === 'resource');
+      case 'ESTIMATION':
+        return markers.filter(marker => marker.type === 'estimation');
+      default:
+        return markers; // OPERATIONAL view shows all
+    }
+  };
+
+  // Handle marker selection
+  const handleMarkerClick = (marker: MapMarker) => {
+    setSelectedMarker(marker);
+    // In a real implementation, we might also send a WebSocket message to notify other users
+    if (isConnected) {
+      sendMessage({
+        type: 'map_selection',
+        data: {
+          markerId: marker.id,
+          userId: 1, // This would be the actual user ID in a real implementation
+          timestamp: new Date().toISOString()
+        }
+      });
+    }
+  };
+
+  // Format time for display
+  const formatTime = (timeString?: string) => {
+    if (!timeString) return 'Unknown';
+    const date = new Date(timeString);
+    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  };
+
+  // Get marker color based on status
+  const getMarkerColor = (status?: string) => {
+    switch (status) {
+      case 'active': return 'bg-phosphor';
+      case 'warning': return 'bg-amber';
+      case 'critical': return 'bg-danger';
+      case 'completed': return 'bg-static';
+      default: return 'bg-static-dark';
+    }
+  };
+
+  // Get marker icon based on type
+  const getMarkerIcon = (type: MarkerType) => {
+    switch (type) {
+      case 'project': return <BarChart2 className="h-3 w-3" />;
+      case 'resource': return <Users className="h-3 w-3" />;
+      case 'alert': return <AlertTriangle className="h-3 w-3" />;
+      case 'estimation': return <Clock className="h-3 w-3" />;
+    }
   };
 
   return (
@@ -65,7 +239,7 @@ const SituationalMap = () => {
             }}
           ></div>
           
-          {/* Map visualization - grid layout of a factory floor plan */}
+          {/* Map visualization - grid layout with dynamic markers */}
           <div className="absolute inset-6" style={{ transform: `scale(${zoomLevel})`, transformOrigin: "center", transition: "all 0.3s ease" }}>
             {/* Section borders */}
             <div className="absolute left-0 top-0 bottom-0 border-l border-static-dark opacity-30"></div>
@@ -81,33 +255,152 @@ const SituationalMap = () => {
             <div className="absolute bottom-1 left-1 text-static-dark text-xs font-mono">SECTOR C</div>
             <div className="absolute bottom-1 right-1 text-static-dark text-xs font-mono text-right">SECTOR D</div>
             
-            {/* Active nodes (production units) */}
-            <div className="absolute top-[20%] left-[30%] w-3 h-3 bg-phosphor rounded-full animate-glow">
-              <div className="absolute -top-6 left-1/2 transform -translate-x-1/2 text-phosphor text-xs font-mono">A-1</div>
-            </div>
-            
-            <div className="absolute top-[25%] left-[70%] w-3 h-3 bg-phosphor rounded-full animate-glow">
-              <div className="absolute -top-6 left-1/2 transform -translate-x-1/2 text-phosphor text-xs font-mono">B-2</div>
-            </div>
-            
-            {/* Anomaly indicator */}
-            <div className="absolute top-[70%] left-[20%] w-3 h-3 bg-danger rounded-full animate-pulse">
-              <div className="absolute -top-6 left-1/2 transform -translate-x-1/2 text-danger text-xs font-mono">C-7</div>
-            </div>
-            
-            {/* Operator positions */}
-            <div className="absolute top-[15%] left-[35%] w-4 h-4 border border-amber rounded-full flex items-center justify-center animate-glow">
-              <span className="text-amber text-[8px] font-mono">O1</span>
-            </div>
-            
-            <div className="absolute top-[20%] left-[75%] w-4 h-4 border border-amber rounded-full flex items-center justify-center animate-glow">
-              <span className="text-amber text-[8px] font-mono">O2</span>
-            </div>
-            
-            <div className="absolute top-[65%] left-[22%] w-4 h-4 border border-amber rounded-full flex items-center justify-center animate-glow">
-              <span className="text-amber text-[8px] font-mono">O3</span>
-            </div>
+            {/* Dynamic Project and Resource Markers */}
+            {getVisibleMarkers().map(marker => (
+              <div 
+                key={marker.id}
+                className={`absolute cursor-pointer group ${hoveredMarker === marker.id ? 'z-10' : 'z-0'}`}
+                style={{ 
+                  top: `${marker.y}%`, 
+                  left: `${marker.x}%`,
+                  transform: 'translate(-50%, -50%)'
+                }}
+                onClick={() => handleMarkerClick(marker)}
+                onMouseEnter={() => setHoveredMarker(marker.id)}
+                onMouseLeave={() => setHoveredMarker(null)}
+              >
+                {/* Marker dot with appropriate styling based on type and status */}
+                <div className={`w-4 h-4 ${getMarkerColor(marker.status)} rounded-full flex items-center justify-center 
+                  ${marker.status === 'active' ? 'animate-glow' : marker.status === 'critical' ? 'animate-pulse' : ''}`}>
+                  {getMarkerIcon(marker.type)}
+                </div>
+                
+                {/* Marker label */}
+                <div className={`absolute -top-6 left-1/2 transform -translate-x-1/2 text-xs font-mono whitespace-nowrap
+                  ${marker.type === 'project' ? 'text-phosphor' : 
+                    marker.type === 'resource' ? 'text-amber' : 
+                    marker.type === 'alert' ? 'text-danger' : 'text-static'}`}>
+                  {marker.id}
+                </div>
+                
+                {/* Hover tooltip */}
+                <div className={`absolute top-full left-1/2 transform -translate-x-1/2 mt-1 px-2 py-1 bg-obsidian border border-static-dark
+                  text-xs font-mono rounded shadow-lg pointer-events-none transition-opacity duration-200 
+                  ${hoveredMarker === marker.id ? 'opacity-100' : 'opacity-0'}`}>
+                  <div className="text-amber">{marker.label}</div>
+                  <div className="text-static-dark">{marker.status}</div>
+                  {marker.lastUpdate && (
+                    <div className="text-static-dark">{formatTime(marker.lastUpdate)}</div>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
+          
+          {/* Selected marker details panel */}
+          {selectedMarker && (
+            <div className="absolute right-4 top-4 w-64 bg-obsidian-dark border border-obsidian-light rounded shadow-lg z-20">
+              <div className="p-3 border-b border-obsidian-light flex items-center justify-between">
+                <div className="flex items-center space-x-2">
+                  {getMarkerIcon(selectedMarker.type)}
+                  <h3 className="text-amber font-mono text-sm">{selectedMarker.id}</h3>
+                </div>
+                <button 
+                  onClick={() => setSelectedMarker(null)}
+                  className="text-static-dark hover:text-static text-xs"
+                >×</button>
+              </div>
+              <div className="p-3">
+                <div className="mb-2">
+                  <div className="text-phosphor font-mono text-sm">{selectedMarker.label}</div>
+                  <div className="text-static-dark text-xs flex items-center mt-1">
+                    <span className={`h-2 w-2 rounded-full ${getMarkerColor(selectedMarker.status)} mr-2`}></span>
+                    <span className="capitalize">{selectedMarker.status}</span>
+                  </div>
+                </div>
+                
+                {selectedMarker.lastUpdate && (
+                  <div className="flex items-center text-xs text-static-dark mb-2">
+                    <Clock className="h-3 w-3 mr-2" />
+                    <span>Last updated: {formatTime(selectedMarker.lastUpdate)}</span>
+                  </div>
+                )}
+                
+                {selectedMarker.details && (
+                  <div className="border-t border-obsidian-light pt-2 mt-2">
+                    {selectedMarker.type === 'project' && (
+                      <>
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="text-static-dark">Progress:</span>
+                          <span className="text-phosphor">{selectedMarker.details.progress}%</span>
+                        </div>
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="text-static-dark">Budget:</span>
+                          <span className="text-amber">${selectedMarker.details.budget?.toLocaleString()}</span>
+                        </div>
+                        {selectedMarker.details.team && (
+                          <div className="text-xs mb-1">
+                            <span className="text-static-dark">Team:</span>
+                            <div className="flex flex-wrap gap-1 mt-1">
+                              {selectedMarker.details.team.map((member: string, idx: number) => (
+                                <span key={idx} className="bg-obsidian px-1 rounded text-phosphor">{member}</span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    )}
+                    
+                    {selectedMarker.type === 'resource' && (
+                      <>
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="text-static-dark">Members:</span>
+                          <span className="text-phosphor">{selectedMarker.details.members}</span>
+                        </div>
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="text-static-dark">Utilization:</span>
+                          <span className="text-amber">{selectedMarker.details.utilization}%</span>
+                        </div>
+                      </>
+                    )}
+                    
+                    {selectedMarker.type === 'alert' && (
+                      <>
+                        <div className="text-xs mb-1 text-danger">{selectedMarker.details.description}</div>
+                        {selectedMarker.details.relatedProjects && (
+                          <div className="text-xs mb-1">
+                            <span className="text-static-dark">Related:</span>
+                            <div className="flex flex-wrap gap-1 mt-1">
+                              {selectedMarker.details.relatedProjects.map((id: string, idx: number) => (
+                                <span key={idx} className="bg-obsidian px-1 rounded text-phosphor">{id}</span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </>
+                    )}
+                    
+                    {selectedMarker.type === 'estimation' && (
+                      <>
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="text-static-dark">Client:</span>
+                          <span className="text-phosphor">{selectedMarker.details.client}</span>
+                        </div>
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="text-static-dark">Value:</span>
+                          <span className="text-amber">${selectedMarker.details.value?.toLocaleString()}</span>
+                        </div>
+                        <div className="flex justify-between text-xs mb-1">
+                          <span className="text-static-dark">Probability:</span>
+                          <span className="text-phosphor">{selectedMarker.details.probability}%</span>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
           
           {/* Scan line effect */}
           <div className="scan-line"></div>
