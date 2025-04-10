@@ -1,10 +1,29 @@
+import { STORAGE_KEYS, retrieveData, storeData } from './persistentStorage';
+
+// WebSocket configuration constants
+const HEARTBEAT_INTERVAL = 30000; // 30 seconds
+const MAX_RECONNECT_ATTEMPTS = 10;
+const PENDING_MESSAGES_KEY = STORAGE_KEYS.CACHED_OPERATIONAL_DATA + '.pendingMessages';
+const CONNECTION_STATE_KEY = STORAGE_KEYS.CACHED_OPERATIONAL_DATA + '.connectionState';
+
 // Global variables for WebSocket management
 let socket: WebSocket | null = null;
 let connectionStatusListeners: Array<(status: boolean) => void> = [];
 let messageListeners: Array<(message: any) => void> = [];
 let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
 let reconnectAttempts = 0;
-const maxReconnectAttempts = 10;
+let heartbeatInterval: ReturnType<typeof setInterval> | null = null;
+
+// Define interface for message tracking
+interface PendingMessage {
+  id: string;
+  message: any;
+  timestamp: number;
+  attempts: number;
+}
+
+// Persistent storage for messages that failed to send during connection loss
+let pendingMessages: PendingMessage[] = [];
 
 // Initialize reconnection timer with exponential backoff
 const getReconnectDelay = (attempt: number) => {
@@ -13,12 +32,72 @@ const getReconnectDelay = (attempt: number) => {
   return Math.min(30000, 1000 * Math.pow(2, attempt));
 };
 
+// Load pending messages from persistent storage
+function loadPendingMessages() {
+  const stored = retrieveData<PendingMessage[]>(PENDING_MESSAGES_KEY);
+  if (stored && Array.isArray(stored)) {
+    pendingMessages = stored;
+    console.log(`Loaded ${pendingMessages.length} pending messages from storage`);
+  }
+}
+
+// Save pending messages to persistent storage
+function savePendingMessages() {
+  storeData(PENDING_MESSAGES_KEY, pendingMessages);
+  console.log(`Saved ${pendingMessages.length} pending messages to storage`);
+}
+
+// Try to send all pending messages
+function processPendingMessages() {
+  if (pendingMessages.length === 0) return;
+  
+  console.log(`Processing ${pendingMessages.length} pending messages`);
+  
+  // Only process messages if we have an open socket
+  if (socket && socket.readyState === WebSocket.OPEN) {
+    // Create a copy of the pending messages array to avoid modification during iteration
+    const messagesToSend = [...pendingMessages];
+    
+    // Clear pending messages array
+    pendingMessages = [];
+    
+    // Save the empty array to storage
+    savePendingMessages();
+    
+    // Try to send each message
+    for (const pendingMessage of messagesToSend) {
+      try {
+        socket.send(JSON.stringify(pendingMessage.message));
+        console.log(`Successfully sent pending message: ${pendingMessage.id}`);
+      } catch (error) {
+        console.error(`Failed to send pending message: ${pendingMessage.id}`, error);
+        
+        // If the send fails, increment attempts and add back to pending messages
+        if (pendingMessage.attempts < 3) {
+          pendingMessage.attempts++;
+          pendingMessages.push(pendingMessage);
+        } else {
+          console.warn(`Dropping message ${pendingMessage.id} after ${pendingMessage.attempts} failed attempts`);
+        }
+      }
+    }
+    
+    // If any messages failed to send, save the updated pending messages list
+    if (pendingMessages.length > 0) {
+      savePendingMessages();
+    }
+  }
+}
+
 // Connect to WebSocket
 export function connectWebSocket() {
   // If we already have a socket, don't connect again
   if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
     return;
   }
+  
+  // Load any pending messages from storage
+  loadPendingMessages();
   
   try {
     // Clear any pending reconnect timeouts
@@ -40,14 +119,33 @@ export function connectWebSocket() {
     socket.onopen = () => {
       console.log('WebSocket connection established');
       reconnectAttempts = 0; // Reset reconnect attempts on successful connection
+      
+      // Update connection state in storage
+      storeData(CONNECTION_STATE_KEY, {
+        connected: true,
+        timestamp: Date.now()
+      });
+      
       notifyConnectionStatus(true);
       
       // Start heartbeat ping to keep connection alive
       startHeartbeat();
+      
+      // Try to send any pending messages that were stored while offline
+      processPendingMessages();
     };
     
     socket.onclose = (event) => {
       console.log(`WebSocket connection closed: ${event.code}, ${event.reason}`);
+      
+      // Update connection state in storage
+      storeData(CONNECTION_STATE_KEY, {
+        connected: false,
+        lastDisconnect: Date.now(),
+        code: event.code,
+        reason: event.reason
+      });
+      
       notifyConnectionStatus(false);
       
       // Handle different close codes
@@ -56,19 +154,39 @@ export function connectWebSocket() {
       }
       
       // Don't attempt to reconnect if this was a normal closure or max attempts reached
-      if (event.code !== 1000 && reconnectAttempts < maxReconnectAttempts) {
+      if (event.code !== 1000 && reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
         scheduleReconnect();
       }
     };
     
     socket.onerror = (error) => {
       console.error('WebSocket error:', error);
+      
+      // Update connection state in storage
+      storeData(CONNECTION_STATE_KEY, {
+        connected: false,
+        lastError: Date.now(),
+        errorMessage: "Connection error"
+      });
+      
       // Connection errors are followed by onclose, so no need to handle reconnect here
     };
     
     socket.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);
+        
+        // Handle receipt acknowledgments for pending messages
+        if (data.type === 'ack' && data.messageId) {
+          // Remove the acknowledged message from pending messages
+          pendingMessages = pendingMessages.filter(msg => msg.id !== data.messageId);
+          
+          // Save the updated pending messages list
+          if (pendingMessages.length > 0) {
+            savePendingMessages();
+          }
+        }
+        
         // Call all registered message listeners
         messageListeners.forEach(listener => {
           try {
@@ -83,6 +201,14 @@ export function connectWebSocket() {
     };
   } catch (error) {
     console.error('Failed to create WebSocket connection:', error);
+    
+    // Update connection state in storage
+    storeData(CONNECTION_STATE_KEY, {
+      connected: false,
+      lastError: Date.now(),
+      errorMessage: "Failed to create connection"
+    });
+    
     notifyConnectionStatus(false);
     // Schedule reconnect in case of immediate connection error
     scheduleReconnect();
@@ -156,6 +282,25 @@ export function sendWebSocketMessage(
   if (!socket || socket.readyState !== WebSocket.OPEN) {
     console.error('Cannot send message: WebSocket is not connected');
     
+    // Add to pending messages if we want to keep it for later
+    if (maxRetries > 0) {
+      const messageId = `msg_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
+      pendingMessages.push({
+        id: messageId,
+        message: {
+          ...message,
+          messageId: messageId // Add tracking ID to the message
+        },
+        timestamp: Date.now(),
+        attempts: 0
+      });
+      
+      // Save to persistent storage
+      savePendingMessages();
+      
+      console.log(`Message stored for later delivery. ID: ${messageId}`);
+    }
+    
     // If retry is enabled, attempt to reconnect and then retry sending
     if (maxRetries > 0) {
       console.log(`Will retry sending message in ${retryDelay}ms (${maxRetries} retries left)`);
@@ -164,12 +309,6 @@ export function sendWebSocketMessage(
         if (!socket || socket.readyState !== WebSocket.OPEN) {
           connectWebSocket();
         }
-        
-        // Retry with one less retry
-        sendWebSocketMessage(message, {
-          maxRetries: maxRetries - 1,
-          retryDelay: retryDelay * 2 // Exponential backoff
-        });
       }, retryDelay);
     }
     
@@ -183,15 +322,23 @@ export function sendWebSocketMessage(
   } catch (error) {
     console.error('Error sending WebSocket message:', error);
     
-    // Retry if enabled
+    // Add to pending messages for persistency
     if (maxRetries > 0) {
-      console.log(`Will retry sending message in ${retryDelay}ms (${maxRetries} retries left)`);
-      setTimeout(() => {
-        sendWebSocketMessage(message, {
-          maxRetries: maxRetries - 1,
-          retryDelay: retryDelay * 2 // Exponential backoff
-        });
-      }, retryDelay);
+      const messageId = `msg_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
+      pendingMessages.push({
+        id: messageId,
+        message: {
+          ...message,
+          messageId: messageId // Add tracking ID to the message
+        },
+        timestamp: Date.now(),
+        attempts: 0
+      });
+      
+      // Save to persistent storage
+      savePendingMessages();
+      
+      console.log(`Failed message stored for later retry. ID: ${messageId}`);
     }
     
     return false;
@@ -241,9 +388,6 @@ export function getWebSocketInstance() {
 }
 
 // Heartbeat/ping implementation to keep connection alive
-let heartbeatInterval: ReturnType<typeof setInterval> | null = null;
-const HEARTBEAT_INTERVAL = 30000; // 30 seconds
-
 function startHeartbeat() {
   // Clear any existing heartbeat
   stopHeartbeat();
@@ -272,6 +416,30 @@ function stopHeartbeat() {
     clearInterval(heartbeatInterval);
     heartbeatInterval = null;
   }
+}
+
+// Track most recent message for useWebSocket hook
+let lastReceivedMessage: any = null;
+
+// Add a custom hook for React components to use WebSocket
+export function useWebSocket() {
+  // Update last received message when a new message arrives
+  if (!messageListeners.includes(msg => {
+    lastReceivedMessage = msg;
+  })) {
+    subscribeToMessages(msg => {
+      lastReceivedMessage = msg;
+    });
+  }
+  
+  return {
+    isConnected: socket && socket.readyState === WebSocket.OPEN,
+    sendMessage: sendWebSocketMessage,
+    reconnect: forceReconnect,
+    subscribeToMessages,
+    subscribeToConnectionState,
+    lastMessage: lastReceivedMessage
+  };
 }
 
 // Initialize WebSocket connection automatically when module is imported

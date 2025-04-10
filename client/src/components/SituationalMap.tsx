@@ -23,20 +23,23 @@ interface MapMarker {
   };
 }
 
-// Sample project data - in a real implementation, this would come from an API call
-const SAMPLE_MARKERS: MapMarker[] = [
+// Industrial Automation and System Integration sample data
+const INDUSTRIAL_SAMPLE_MARKERS: MapMarker[] = [
   { 
     id: "P001", 
     type: "project", 
     x: 30, 
     y: 20, 
-    label: "Coastal Installation", 
+    label: "SCADA Modernization", 
     status: "active",
     lastUpdate: "2025-04-10T08:30:00Z",
     details: {
       progress: 72,
       budget: 423000,
-      team: ["FLAUKOWSKI", "DAVINCI", "MORENO"]
+      team: ["FLAUKOWSKI", "DAVINCI", "MORENO"],
+      description: "Upgrading legacy SCADA systems to modern cloud-connected platform",
+      sector: "Manufacturing",
+      equipment: ["PLCs", "HMIs", "RTUs", "Historian Servers"]
     }
   },
   { 
@@ -44,13 +47,50 @@ const SAMPLE_MARKERS: MapMarker[] = [
     type: "project", 
     x: 70, 
     y: 25, 
-    label: "Urban Center", 
+    label: "Process Automation", 
     status: "warning",
     lastUpdate: "2025-04-09T15:45:00Z", 
     details: {
       progress: 43,
       budget: 185000,
-      team: ["WATSON", "MORENO"]
+      team: ["WATSON", "MORENO"],
+      description: "Installing automated process control systems for chemical plant",
+      sector: "Chemical Processing",
+      equipment: ["Flow Controllers", "Chemical Sensors", "Automated Valves"]
+    }
+  },
+  { 
+    id: "P003", 
+    type: "project", 
+    x: 55, 
+    y: 45, 
+    label: "Smart Factory Deployment", 
+    status: "active",
+    lastUpdate: "2025-04-10T11:15:00Z", 
+    details: {
+      progress: 61,
+      budget: 750000,
+      team: ["FLAUKOWSKI", "TORRES", "ZHANG"],
+      description: "IoT-enabled factory floor with predictive maintenance",
+      sector: "Automotive",
+      equipment: ["IoT Sensors", "Edge Computing Units", "Digital Twins"]
+    }
+  },
+  { 
+    id: "P004", 
+    type: "project", 
+    x: 25, 
+    y: 60, 
+    label: "Energy Management System", 
+    status: "completed",
+    lastUpdate: "2025-04-07T14:30:00Z", 
+    details: {
+      progress: 100,
+      budget: 320000,
+      team: ["CHEN", "WATSON"],
+      description: "Smart grid integration with industrial energy monitoring",
+      sector: "Energy",
+      equipment: ["Smart Meters", "Load Balancers", "Energy Storage Systems"]
     }
   },
   { 
@@ -58,11 +98,13 @@ const SAMPLE_MARKERS: MapMarker[] = [
     type: "resource", 
     x: 35, 
     y: 15, 
-    label: "Field Team Alpha", 
+    label: "Integration Team Alpha", 
     status: "active",
     details: {
       members: 3,
-      utilization: 87
+      utilization: 87,
+      specialization: "PLC Programming & SCADA Integration",
+      equipment: ["Allen-Bradley Tools", "Siemens TIA Portal", "Ignition SCADA"]
     }
   },
   { 
@@ -70,11 +112,27 @@ const SAMPLE_MARKERS: MapMarker[] = [
     type: "resource", 
     x: 75, 
     y: 20, 
-    label: "Field Team Beta", 
+    label: "Control Systems Team", 
     status: "active",
     details: {
       members: 2,
-      utilization: 65
+      utilization: 65,
+      specialization: "Process Control & Instrumentation",
+      equipment: ["DCS Configurators", "Field Calibrators", "OPC UA Servers"]
+    }
+  },
+  { 
+    id: "R003", 
+    type: "resource", 
+    x: 50, 
+    y: 35, 
+    label: "IoT Development Team", 
+    status: "active",
+    details: {
+      members: 4,
+      utilization: 95,
+      specialization: "Industrial IoT & Edge Computing",
+      equipment: ["Cloud Development Tools", "Embedded Systems", "MQTT Brokers"]
     }
   },
   { 
@@ -82,12 +140,31 @@ const SAMPLE_MARKERS: MapMarker[] = [
     type: "alert", 
     x: 20, 
     y: 70, 
-    label: "Resource Conflict", 
+    label: "PLC Communication Failure", 
     status: "critical",
     lastUpdate: "2025-04-10T07:15:00Z",
     details: {
-      description: "Schedule overlap detected for Team Beta",
-      relatedProjects: ["P002", "P004"]
+      description: "Primary PLC in Line 3 has lost connectivity",
+      relatedProjects: ["P002"],
+      impact: "Production halted for processing unit B",
+      equipment: "Allen-Bradley ControlLogix L82E",
+      failureType: "Network Communication"
+    }
+  },
+  { 
+    id: "A002", 
+    type: "alert", 
+    x: 60, 
+    y: 75, 
+    label: "Pressure Sensor Drift", 
+    status: "warning",
+    lastUpdate: "2025-04-10T09:45:00Z",
+    details: {
+      description: "Pressure readings showing 5% drift compared to redundant sensor",
+      relatedProjects: ["P003"],
+      impact: "Quality control requires recalibration",
+      equipment: "Rosemount 3051S Pressure Transmitter",
+      failureType: "Calibration Drift"
     }
   },
   { 
@@ -95,31 +172,111 @@ const SAMPLE_MARKERS: MapMarker[] = [
     type: "estimation", 
     x: 65, 
     y: 65, 
-    label: "New Bid", 
+    label: "Digital Twin Implementation", 
     status: "active",
     lastUpdate: "2025-04-10T09:30:00Z",
     details: {
-      client: "TechSolutions Inc.",
+      client: "Aerospace Dynamics Inc.",
       value: 295000,
-      probability: 78
+      probability: 78,
+      scope: "Digital twin modeling for production line optimization",
+      technologies: ["Physics Simulation", "Machine Learning", "Real-time Analytics"],
+      timeline: "6 months"
+    }
+  },
+  { 
+    id: "E002", 
+    type: "estimation", 
+    x: 40, 
+    y: 80, 
+    label: "MES Integration", 
+    status: "active",
+    lastUpdate: "2025-04-09T16:20:00Z",
+    details: {
+      client: "Global Pharmaceuticals",
+      value: 420000,
+      probability: 65,
+      scope: "Manufacturing Execution System integration with ERP",
+      technologies: ["SAP Integration", "Custom Middleware", "Process Validation"],
+      timeline: "9 months"
     }
   }
 ];
 
+// Import storage utilities at the top level
+import { STORAGE_KEYS, retrieveData, storeData } from '@/lib/persistentStorage';
+
 const SituationalMap = () => {
-  const [currentView, setCurrentView] = useState<string>(VIEW_OPTIONS[0]);
-  const [zoomLevel, setZoomLevel] = useState<number>(1);
-  const [markers, setMarkers] = useState<MapMarker[]>(SAMPLE_MARKERS);
-  const [selectedMarker, setSelectedMarker] = useState<MapMarker | null>(null);
+  // Load preferences from persistent storage
+  const savedView = retrieveData<string>(STORAGE_KEYS.USER_PREFERENCES + '.mapView');
+  const savedZoom = retrieveData<number>(STORAGE_KEYS.USER_PREFERENCES + '.mapZoom');
+  
+  const [currentView, setCurrentView] = useState<string>(savedView || VIEW_OPTIONS[0]);
+  const [zoomLevel, setZoomLevel] = useState<number>(savedZoom || 1);
   const [hoveredMarker, setHoveredMarker] = useState<string | null>(null);
   const { isConnected, sendMessage, lastMessage } = useWebSocket();
+  
+  // Initialize markers with persistent storage or fallback to sample data
+  const initializeMarkers = () => {
+    // Try to get stored markers from persistent storage first
+    const storedMarkers = retrieveData<MapMarker[]>(STORAGE_KEYS.MAP_MARKERS);
+    
+    if (storedMarkers && storedMarkers.length > 0) {
+      console.log('Loaded map markers from persistent storage:', storedMarkers.length);
+      return storedMarkers;
+    }
+    
+    // If no stored markers, use the industrial sample data
+    console.log('Using sample industrial markers');
+    
+    // Save the sample data to storage for future use
+    storeData(STORAGE_KEYS.MAP_MARKERS, INDUSTRIAL_SAMPLE_MARKERS);
+    
+    return INDUSTRIAL_SAMPLE_MARKERS;
+  };
+  
+  const [markers, setMarkers] = useState<MapMarker[]>(initializeMarkers());
+  const [selectedMarker, setSelectedMarker] = useState<MapMarker | null>(null);
 
+  // Save preferences when they change
+  useEffect(() => {
+    storeData(STORAGE_KEYS.USER_PREFERENCES + '.mapView', currentView);
+  }, [currentView]);
+  
+  useEffect(() => {
+    storeData(STORAGE_KEYS.USER_PREFERENCES + '.mapZoom', zoomLevel);
+  }, [zoomLevel]);
+  
   // Handle incoming WebSocket messages that might update the map
   useEffect(() => {
-    if (lastMessage && (lastMessage.type === 'map_update' || lastMessage.type === 'project_update')) {
-      // In a real implementation, this would update the markers based on the received data
-      console.log('Received map update:', lastMessage);
-      // For this demo, we're just using the static markers
+    if (lastMessage) {
+      if (lastMessage.type === 'map_update') {
+        // Update all markers
+        if (lastMessage.data && Array.isArray(lastMessage.data.markers)) {
+          const newMarkers = lastMessage.data.markers as MapMarker[];
+          setMarkers(newMarkers);
+          // Also update persistent storage
+          storeData(STORAGE_KEYS.MAP_MARKERS, newMarkers);
+        }
+      } 
+      else if (lastMessage.type === 'project_update') {
+        // Update a single marker
+        if (lastMessage.data && lastMessage.data.marker) {
+          const updatedMarker = lastMessage.data.marker as MapMarker;
+          
+          setMarkers(prevMarkers => {
+            // Find and replace the updated marker
+            const newMarkers = prevMarkers.map(marker => 
+              marker.id === updatedMarker.id ? updatedMarker : marker
+            );
+            
+            // Also update persistent storage
+            storeData(STORAGE_KEYS.MAP_MARKERS, newMarkers);
+            
+            return newMarkers;
+          });
+        }
+      }
     }
   }, [lastMessage]);
 
