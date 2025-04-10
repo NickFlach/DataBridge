@@ -66,6 +66,12 @@ const MainInterface = () => {
             TEAM MANAGEMENT
           </button>
           <button 
+            onClick={() => setLocation('/project-management')}
+            className="text-phosphor text-xs font-mono border border-phosphor px-2 py-1 rounded-sm hover:bg-phosphor hover:bg-opacity-10 transition"
+          >
+            PROJECT MANAGEMENT
+          </button>
+          <button 
             onClick={() => setLocation('/engagement')}
             className="text-phosphor text-xs font-mono border border-phosphor px-2 py-1 rounded-sm hover:bg-phosphor hover:bg-opacity-10 transition"
           >

@@ -449,13 +449,16 @@ const TeamManagement = () => {
         
         <div className="flex items-center space-x-4">
           <Link href="/" className="text-static-dark text-xs hover:text-static transition">
-            BACK TO DASHBOARD
+            DASHBOARD
+          </Link>
+          <Link href="/project-management" className="text-static-dark text-xs hover:text-static transition">
+            PROJECT MANAGEMENT
           </Link>
           <button 
             onClick={handleLogout}
             className="text-static-dark text-xs hover:text-static transition"
           >
-            EXIT TO LOGIN
+            EXIT
           </button>
         </div>
       </header>
