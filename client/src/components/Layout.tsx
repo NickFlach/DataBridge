@@ -12,7 +12,8 @@ import {
   LayoutPanelLeft,
   FileStack,
   UserCog,
-  Database
+  Database,
+  FileText
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
@@ -38,6 +39,13 @@ export const Layout = ({ children }: LayoutProps) => {
     { path: "/project-management/projects", label: "Projects", icon: <FolderKanban className="h-5 w-5" /> },
     { path: "/project-management/resources", label: "Resources", icon: <UserCog className="h-5 w-5" /> },
     { path: "/project-management/erp", label: "ERP Integration", icon: <Database className="h-5 w-5" /> },
+  ];
+  
+  // Estimation & Sales navigation items
+  const estimationSalesNavItems = [
+    { path: "/estimation-sales/estimations", label: "Estimations", icon: <FileText className="h-5 w-5" /> },
+    { path: "/estimation-sales/estimations/new", label: "New Estimation", icon: <FileStack className="h-5 w-5" /> },
+    { path: "/estimation-sales/erp", label: "ERP Integration", icon: <Database className="h-5 w-5" /> },
   ];
   
   // Security and advanced features are only visible to administrators
@@ -99,6 +107,31 @@ export const Layout = ({ children }: LayoutProps) => {
           </div>
           <div className="space-y-1 px-2">
             {projectManagementNavItems.map((item) => (
+              <Link 
+                key={item.path}
+                href={item.path}
+                className={`flex items-center px-2 py-3 rounded-md text-sm font-medium ${
+                  location === item.path || location.startsWith(item.path + '/')
+                    ? "bg-phosphor bg-opacity-10 text-phosphor"
+                    : "text-static hover:bg-obsidian-light"
+                }`}
+              >
+                <div className="mr-3">{item.icon}</div>
+                <span className="hidden md:block">{item.label}</span>
+              </Link>
+            ))}
+          </div>
+          
+          {/* Estimation & Sales navigation */}
+          <div className="mt-8 mb-2 px-4 hidden md:block">
+            <Link href="/estimation-sales" className="hover:underline">
+              <p className="text-static-dark text-xs font-medium uppercase tracking-wider">
+                Estimation & Sales
+              </p>
+            </Link>
+          </div>
+          <div className="space-y-1 px-2">
+            {estimationSalesNavItems.map((item) => (
               <Link 
                 key={item.path}
                 href={item.path}
