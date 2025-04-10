@@ -29,6 +29,7 @@ export const Layout = ({ children }: LayoutProps) => {
     { path: "/team", label: "Team", icon: <Users className="h-5 w-5" /> },
     { path: "/engagement", label: "Verification", icon: <CheckSquare className="h-5 w-5" /> },
     { path: "/project-management", label: "Project Management", icon: <FolderKanban className="h-5 w-5" /> },
+    { path: "/estimation-sales", label: "Estimation & Sales", icon: <FileText className="h-5 w-5" /> },
   ];
   
   // Project Management navigation items
@@ -75,7 +76,9 @@ export const Layout = ({ children }: LayoutProps) => {
                 key={item.path}
                 href={item.path}
                 className={`flex items-center px-2 py-3 rounded-md text-sm font-medium ${
-                  location === item.path || (item.path === "/project-management" && location.startsWith("/project-management"))
+                  location === item.path || 
+                  (item.path === "/project-management" && location.startsWith("/project-management")) ||
+                  (item.path === "/estimation-sales" && location.startsWith("/estimation-sales"))
                     ? "bg-phosphor bg-opacity-10 text-phosphor"
                     : "text-static hover:bg-obsidian-light"
                 }`}

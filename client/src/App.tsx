@@ -15,6 +15,14 @@ import {
   Resources,
   ERPIntegrations
 } from "@/pages/project-management";
+// Import Estimation & Sales pages
+import {
+  EstimationDashboard,
+  Estimations,
+  EstimationDetail,
+  NewEstimation,
+  ERPIntegration
+} from "@/pages/estimation-sales";
 import AuthScreen from "./components/AuthScreen";
 import AgentCommandLine from "./components/AgentCommandLine";
 import { useState, useEffect } from "react";
@@ -90,6 +98,13 @@ function Router() {
         <Route path="/project-management/projects/:id" component={ProjectDetail} />
         <Route path="/project-management/resources" component={Resources} />
         <Route path="/project-management/erp" component={ERPIntegrations} />
+        
+        {/* Estimation & Sales Routes */}
+        <Route path="/estimation-sales" component={EstimationDashboard} />
+        <Route path="/estimation-sales/estimations" component={Estimations} />
+        <Route path="/estimation-sales/estimations/new" component={NewEstimation} />
+        <Route path="/estimation-sales/estimations/:id" component={EstimationDetail} />
+        <Route path="/estimation-sales/erp" component={ERPIntegration} />
         
         <Route component={NotFound} />
       </Switch>

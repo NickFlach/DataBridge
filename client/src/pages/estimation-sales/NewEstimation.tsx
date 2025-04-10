@@ -34,8 +34,8 @@ import {
 } from "@/components/ui/select";
 import { ArrowLeft, Plus, Trash } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
-import { queryClient } from "@lib/queryClient";
-import { apiRequest } from "@lib/queryClient";
+import { queryClient } from "../../lib/queryClient";
+import { apiRequest } from "../../lib/queryClient";
 
 // Define the form schema with Zod
 const formSchema = z.object({
