@@ -126,7 +126,7 @@ export default function ProjectDetail() {
                         <div className="text-3xl font-semibold">{project.progress}%</div>
                       </div>
                     </div>
-                    <Badge variant="success">On Track</Badge>
+                    <Badge variant="outline">On Track</Badge>
                   </div>
                   <Progress value={project.progress} className="h-2 mt-4" />
                 </CardContent>
@@ -326,7 +326,7 @@ function renderWbsItems(
       // Calculate padding based on nesting level
       const paddingLeft = level * 20 + 12;
       
-      // Using Fragment properly to avoid metadata injection
+      // Return a proper JSX fragment to avoid metadata injection
       return (
         <React.Fragment key={item.id}>
           <tr className={`border-b ${level > 0 ? 'bg-gray-50' : ''}`}>
@@ -375,13 +375,19 @@ function renderWbsItems(
 
 // Status badge component
 function StatusBadge({ status }: { status: string }) {
-  const variant = {
-    'on-track': 'success',
-    'delayed': 'warning',
-    'at-risk': 'destructive',
-    'completed': 'default',
-    'not-started': 'secondary'
-  }[status] as 'success' | 'warning' | 'destructive' | 'default' | 'secondary';
+  // Convert our status to proper badge variants accepted by the component
+  const getVariant = (status: string) => {
+    switch(status) {
+      case 'on-track': return 'outline'; // Using outline instead of success
+      case 'delayed': return 'outline'; // Using outline instead of warning
+      case 'at-risk': return 'destructive';
+      case 'completed': return 'default';
+      case 'not-started': return 'secondary';
+      default: return 'outline';
+    }
+  };
+  
+  const variant = getVariant(status);
 
   const label = {
     'on-track': 'On Track',
