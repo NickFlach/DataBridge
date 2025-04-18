@@ -307,72 +307,6 @@ function formatDate(dateString: string) {
   }).format(date);
 }
 
-// Utility function to render WBS items recursively
-function renderWbsItems(
-  items: WbsItem[], 
-  parentId: number, 
-  expandedItems: Set<number>,
-  toggleExpanded: (id: number) => void,
-  level = 0
-) {
-  return items
-    .filter(item => item.parentId === parentId)
-    .map(item => {
-      // Check if this item has children
-      const hasChildren = items.some(i => i.parentId === item.id);
-      // Determine if this item is expanded
-      const isExpanded = expandedItems.has(item.id);
-      
-      // Calculate padding based on nesting level
-      const paddingLeft = level * 20 + 12;
-      
-      // Return a proper JSX fragment to avoid metadata injection
-      return (
-        <React.Fragment key={item.id}>
-          <tr className={`border-b ${level > 0 ? 'bg-gray-50' : ''}`}>
-            <td className="py-3 px-4 text-sm">{item.id}</td>
-            <td className="py-3 px-4">
-              <div className="flex items-center" style={{ paddingLeft: `${paddingLeft}px` }}>
-                {hasChildren && (
-                  <button 
-                    onClick={() => toggleExpanded(item.id)}
-                    className="mr-2 text-gray-500 hover:text-gray-700"
-                  >
-                    {isExpanded ? (
-                      <ChevronDown className="h-4 w-4" />
-                    ) : (
-                      <ChevronRight className="h-4 w-4" />
-                    )}
-                  </button>
-                )}
-                <span className={`${hasChildren ? 'font-medium' : ''}`}>{item.name}</span>
-              </div>
-            </td>
-            <td className="py-3 px-4">
-              <div className="flex items-center gap-2">
-                <Progress value={item.progress} className="h-2 w-16" />
-                <span className="text-xs">{item.progress}%</span>
-              </div>
-            </td>
-            <td className="py-3 px-4">
-              <StatusBadge status={item.status} />
-            </td>
-            <td className="py-3 px-4 text-sm">{item.assignee}</td>
-            <td className="py-3 px-4 text-sm">{formatDate(item.dueDate)}</td>
-            <td className="py-3 px-4 text-right">
-              <Button variant="ghost" size="sm">
-                <MoreHorizontal className="h-4 w-4" />
-              </Button>
-            </td>
-          </tr>
-          
-          {/* Render children if expanded */}
-          {isExpanded && hasChildren && renderWbsItems(items, item.id, expandedItems, toggleExpanded, level + 1)}
-        </React.Fragment>
-      );
-    });
-}
-
 // Status badge component
 function StatusBadge({ status }: { status: string }) {
   // Convert our status to proper badge variants accepted by the component
@@ -398,6 +332,79 @@ function StatusBadge({ status }: { status: string }) {
   }[status];
 
   return <Badge variant={variant}>{label}</Badge>;
+}
+
+// Utility function to render WBS items recursively
+function renderWbsItems(
+  items: WbsItem[], 
+  parentId: number, 
+  expandedItems: Set<number>,
+  toggleExpanded: (id: number) => void,
+  level = 0
+) {
+  // Get all items at this level
+  const levelItems = items.filter(item => item.parentId === parentId);
+  
+  // Create row elements
+  const rows: JSX.Element[] = [];
+  
+  // Process each item
+  levelItems.forEach(item => {
+    // Check if this item has children
+    const hasChildren = items.some(i => i.parentId === item.id);
+    // Determine if this item is expanded
+    const isExpanded = expandedItems.has(item.id);
+    // Calculate padding based on nesting level
+    const paddingLeft = level * 20 + 12;
+    
+    // Add the item row
+    rows.push(
+      <tr className={`border-b ${level > 0 ? 'bg-gray-50' : ''}`} key={`row-${item.id}`}>
+        <td className="py-3 px-4 text-sm">{item.id}</td>
+        <td className="py-3 px-4">
+          <div className="flex items-center" style={{ paddingLeft: `${paddingLeft}px` }}>
+            {hasChildren && (
+              <button 
+                onClick={() => toggleExpanded(item.id)}
+                className="mr-2 text-gray-500 hover:text-gray-700"
+              >
+                {isExpanded ? (
+                  <ChevronDown className="h-4 w-4" />
+                ) : (
+                  <ChevronRight className="h-4 w-4" />
+                )}
+              </button>
+            )}
+            <span className={`${hasChildren ? 'font-medium' : ''}`}>{item.name}</span>
+          </div>
+        </td>
+        <td className="py-3 px-4">
+          <div className="flex items-center gap-2">
+            <Progress value={item.progress} className="h-2 w-16" />
+            <span className="text-xs">{item.progress}%</span>
+          </div>
+        </td>
+        <td className="py-3 px-4">
+          <StatusBadge status={item.status} />
+        </td>
+        <td className="py-3 px-4 text-sm">{item.assignee}</td>
+        <td className="py-3 px-4 text-sm">{formatDate(item.dueDate)}</td>
+        <td className="py-3 px-4 text-right">
+          <Button variant="ghost" size="sm">
+            <MoreHorizontal className="h-4 w-4" />
+          </Button>
+        </td>
+      </tr>
+    );
+    
+    // If expanded, recursively add child rows
+    if (isExpanded && hasChildren) {
+      const childRows = renderWbsItems(items, item.id, expandedItems, toggleExpanded, level + 1);
+      childRows.forEach(childRow => rows.push(childRow));
+    }
+  });
+  
+  return rows;
 }
 
 // Types for WBS items
