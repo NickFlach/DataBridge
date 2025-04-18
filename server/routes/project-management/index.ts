@@ -3,6 +3,7 @@ import projectsRouter from './projects';
 import wbsItemsRouter from './wbs-items';
 import portfoliosRouter from './portfolios';
 import erpIntegrationsRouter from './erp-integrations';
+import resourcesRouter from './resources';
 
 /**
  * Project Management API Router
@@ -12,6 +13,7 @@ import erpIntegrationsRouter from './erp-integrations';
  * - /api/project-management/wbs-items - Work Breakdown Structure items
  * - /api/project-management/portfolios - Project portfolio management
  * - /api/project-management/erp-integrations - External ERP system integrations
+ * - /api/project-management/resources - Resource management (team members, assignments)
  */
 const router = Router();
 
@@ -20,5 +22,6 @@ router.use('/projects', projectsRouter);
 router.use('/wbs-items', wbsItemsRouter);
 router.use('/portfolios', portfoliosRouter);
 router.use('/erp-integrations', erpIntegrationsRouter);
+router.use('/resources', resourcesRouter);
 
 export default router;

@@ -90,17 +90,15 @@ async function addResourceManagementSchema() {
   }
 }
 
-// Run the script if executed directly
-if (require.main === module) {
-  addResourceManagementSchema()
-    .then(() => {
-      console.log("Resource management schema update completed");
-      process.exit(0);
-    })
-    .catch((error) => {
-      console.error("Resource management schema update failed:", error);
-      process.exit(1);
-    });
-}
+// Run the script immediately as ES module
+addResourceManagementSchema()
+  .then(() => {
+    console.log("Resource management schema update completed");
+    process.exit(0);
+  })
+  .catch((error) => {
+    console.error("Resource management schema update failed:", error);
+    process.exit(1);
+  });
 
 export { addResourceManagementSchema };
