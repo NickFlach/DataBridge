@@ -421,15 +421,15 @@ function stopHeartbeat() {
 // Track most recent message for direct websocket access
 let lastReceivedMessage: any = null;
 
-// Update last received message when a new message arrives
-subscribeToMessages(msg => {
-  lastReceivedMessage = msg;
-});
-
 // Get the last received message
 export function getLastMessage() {
   return lastReceivedMessage;
 }
+
+// Add an initial listener to track last message
+messageListeners.push(msg => {
+  lastReceivedMessage = msg;
+});
 
 // Initialize WebSocket connection automatically when module is imported
 connectWebSocket();
