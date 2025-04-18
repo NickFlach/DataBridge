@@ -156,7 +156,7 @@ export default function ResourceManagementPage() {
   // Handle resource assignment form submission
   const handleAssignmentSubmit = async (data: ResourceAssignmentFormData) => {
     try {
-      await apiRequest<any>('/api/project-management/resources/assignments', {
+      await apiRequest('/api/project-management/resources/assignments', {
         method: 'POST',
         body: JSON.stringify(data),
       });
@@ -184,14 +184,17 @@ export default function ResourceManagementPage() {
 
   // Get details about a team member by ID
   const getTeamMemberDetails = (id: number) => {
-    const allTeamMembers = [...(projectManagers || []), ...(engineers || [])];
+    const pmArray = Array.isArray(projectManagers) ? projectManagers : [];
+    const engArray = Array.isArray(engineers) ? engineers : [];
+    const allTeamMembers = [...pmArray, ...engArray];
     const filtered = allTeamMembers.filter(tm => tm.id === id);
     return filtered.length > 0 ? filtered[0] : null;
   };
 
   // Get project details by ID
   const getProjectDetails = (id: number) => {
-    const filtered = (projects || []).filter(p => p.id === id);
+    const projectsArray = Array.isArray(projects) ? projects : [];
+    const filtered = projectsArray.filter((p: any) => p.id === id);
     return filtered.length > 0 ? filtered[0] : null;
   };
 
@@ -278,7 +281,7 @@ export default function ResourceManagementPage() {
                       <SelectValue placeholder="Select Team Member" />
                     </SelectTrigger>
                     <SelectContent>
-                      {projectManagers && projectManagers.length > 0 && (
+                      {Array.isArray(projectManagers) && projectManagers.length > 0 && (
                         <div>
                           <p className="px-2 py-1 text-xs text-muted-foreground">Project Managers</p>
                           {projectManagers.map((pm: TeamMember) => (
@@ -289,7 +292,7 @@ export default function ResourceManagementPage() {
                         </div>
                       )}
                       
-                      {engineers && engineers.length > 0 && (
+                      {Array.isArray(engineers) && engineers.length > 0 && (
                         <div>
                           <p className="px-2 py-1 text-xs text-muted-foreground">Engineers</p>
                           {engineers.map((eng: TeamMember) => (
@@ -316,7 +319,7 @@ export default function ResourceManagementPage() {
                       <SelectValue placeholder="Select Project" />
                     </SelectTrigger>
                     <SelectContent>
-                      {projects && projects.map((project: Project) => (
+                      {Array.isArray(projects) && projects.map((project: Project) => (
                         <SelectItem key={project.id} value={project.id.toString()}>
                           {project.name}
                         </SelectItem>
@@ -443,7 +446,7 @@ export default function ResourceManagementPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {resourceAssignments && resourceAssignments.length > 0 ? (
+              {Array.isArray(resourceAssignments) && resourceAssignments.length > 0 ? (
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -496,7 +499,7 @@ export default function ResourceManagementPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {projectManagers && projectManagers.length > 0 ? (
+              {Array.isArray(projectManagers) && projectManagers.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {projectManagers.map((pm: TeamMember) => (
                     <Card key={pm.id} className="overflow-hidden">
@@ -540,7 +543,7 @@ export default function ResourceManagementPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {engineers && engineers.length > 0 ? (
+              {Array.isArray(engineers) && engineers.length > 0 ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {engineers.map((eng: TeamMember) => (
                     <Card key={eng.id} className="overflow-hidden">
