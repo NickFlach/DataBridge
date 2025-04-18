@@ -418,28 +418,17 @@ function stopHeartbeat() {
   }
 }
 
-// Track most recent message for useWebSocket hook
+// Track most recent message for direct websocket access
 let lastReceivedMessage: any = null;
 
-// Add a custom hook for React components to use WebSocket
-export function useWebSocket() {
-  // Update last received message when a new message arrives
-  if (!messageListeners.includes(msg => {
-    lastReceivedMessage = msg;
-  })) {
-    subscribeToMessages(msg => {
-      lastReceivedMessage = msg;
-    });
-  }
-  
-  return {
-    isConnected: socket && socket.readyState === WebSocket.OPEN,
-    sendMessage: sendWebSocketMessage,
-    reconnect: forceReconnect,
-    subscribeToMessages,
-    subscribeToConnectionState,
-    lastMessage: lastReceivedMessage
-  };
+// Update last received message when a new message arrives
+subscribeToMessages(msg => {
+  lastReceivedMessage = msg;
+});
+
+// Get the last received message
+export function getLastMessage() {
+  return lastReceivedMessage;
 }
 
 // Initialize WebSocket connection automatically when module is imported

@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import VoynichGlyph from "./VoynichGlyph";
 import { useWebSocket } from "@/context/WebSocketContext";
 import { Plus, Minus, Maximize2, AlertTriangle, BarChart2, Users, Clock } from "lucide-react";
+import { STORAGE_KEYS, retrieveData, storeData } from '@/lib/persistentStorage';
 
 // Map view options
 const VIEW_OPTIONS = ["OPERATIONAL", "PROJECT STATUS", "RESOURCES", "ESTIMATION"];
@@ -203,8 +204,7 @@ const INDUSTRIAL_SAMPLE_MARKERS: MapMarker[] = [
   }
 ];
 
-// Import storage utilities at the top level
-import { STORAGE_KEYS, retrieveData, storeData } from '@/lib/persistentStorage';
+
 
 const SituationalMap = () => {
   // Load preferences from persistent storage
