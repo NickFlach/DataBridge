@@ -5,22 +5,12 @@
  * for tracking team member assignments to projects and their utilization.
  */
 import { db, pool } from "../server/db";
-import { pg } from 'drizzle-orm/pg-core';
-import { drizzle } from 'drizzle-orm/node-postgres';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import { sql } from 'drizzle-orm';
 import {
   projects,
   teamMembers,
   users,
-  wbsItems,
-  // New tables
-  resourceAssignments,
-  resourceSkills,
-  resourceCalendars,
-  // Insert schemas and types
-  InsertResourceAssignment,
-  InsertResourceSkill,
-  InsertResourceCalendar
+  wbsItems
 } from "../shared/schema";
 
 /**
@@ -31,7 +21,7 @@ async function addResourceManagementSchema() {
 
   try {
     // Create the resource assignments table if it doesn't exist
-    await db.execute(pg`
+    await db.execute(sql`
       CREATE TABLE IF NOT EXISTS resource_assignments (
         id SERIAL PRIMARY KEY,
         team_member_id INTEGER NOT NULL REFERENCES team_members(id),
@@ -54,7 +44,7 @@ async function addResourceManagementSchema() {
     console.log("Resource assignments table created or verified");
 
     // Create the resource skills table if it doesn't exist
-    await db.execute(pg`
+    await db.execute(sql`
       CREATE TABLE IF NOT EXISTS resource_skills (
         id SERIAL PRIMARY KEY,
         team_member_id INTEGER NOT NULL REFERENCES team_members(id),
@@ -73,7 +63,7 @@ async function addResourceManagementSchema() {
     console.log("Resource skills table created or verified");
 
     // Create the resource calendars table if it doesn't exist
-    await db.execute(pg`
+    await db.execute(sql`
       CREATE TABLE IF NOT EXISTS resource_calendars (
         id SERIAL PRIMARY KEY,
         team_member_id INTEGER NOT NULL REFERENCES team_members(id),

@@ -926,3 +926,168 @@ export type ErpEstimationSetting = typeof erpEstimationSettings.$inferSelect;
 
 export type InsertErpEstimationExport = z.infer<typeof insertErpEstimationExportSchema>;
 export type ErpEstimationExport = typeof erpEstimationExports.$inferSelect;
+
+/**
+ * Resource Management Schema
+ * 
+ * Tables to support resource management functionality including:
+ * - Resource assignments to projects
+ * - Resource skills tracking
+ * - Resource availability calendar
+ */
+
+// Resource assignment status enum
+export const resourceAssignmentStatusEnum = pgEnum('resource_assignment_status', [
+  'PROPOSED', 'ACTIVE', 'COMPLETED', 'ON_HOLD', 'CANCELLED'
+]);
+
+// Skill proficiency level enum
+export const skillProficiencyEnum = pgEnum('skill_proficiency', [
+  'BEGINNER', 'INTERMEDIATE', 'ADVANCED', 'EXPERT'
+]);
+
+// Resource calendar event type enum
+export const resourceCalendarEventTypeEnum = pgEnum('resource_calendar_event_type', [
+  'PTO', 'TRAINING', 'PROJECT_WORK', 'MEETING', 'UNAVAILABLE', 'OTHER'
+]);
+
+// Resource assignments table - links team members to projects with role and utilization info
+export const resourceAssignments = pgTable("resource_assignments", {
+  id: serial("id").primaryKey(),
+  teamMemberId: integer("team_member_id").references(() => teamMembers.id).notNull(),
+  projectId: integer("project_id").references(() => projects.id).notNull(),
+  roleType: text("role_type").notNull(), // e.g., project_manager, engineer, etc.
+  utilizationPercentage: integer("utilization_percentage").notNull().default(100),
+  assignedAt: timestamp("assigned_at").notNull().defaultNow(),
+  startDate: date("start_date"),
+  endDate: date("end_date"),
+  status: text("status").notNull().default("ACTIVE"),
+  billable: boolean("billable").notNull().default(true),
+  hourlyRate: decimal("hourly_rate", { precision: 10, scale: 2 }),
+  approvedById: integer("approved_by_id").references(() => users.id),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Resource skills table - tracks skills and proficiency for team members
+export const resourceSkills = pgTable("resource_skills", {
+  id: serial("id").primaryKey(),
+  teamMemberId: integer("team_member_id").references(() => teamMembers.id).notNull(),
+  skillName: text("skill_name").notNull(),
+  proficiencyLevel: text("proficiency_level").notNull().default("INTERMEDIATE"),
+  yearsExperience: integer("years_experience"),
+  certified: boolean("certified").notNull().default(false),
+  certificationName: text("certification_name"),
+  certificationDate: date("certification_date"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Resource calendar table - tracks availability and time off
+export const resourceCalendars = pgTable("resource_calendars", {
+  id: serial("id").primaryKey(),
+  teamMemberId: integer("team_member_id").references(() => teamMembers.id).notNull(),
+  eventType: text("event_type").notNull(),
+  eventName: text("event_name").notNull(),
+  startDate: timestamp("start_date").notNull(),
+  endDate: timestamp("end_date").notNull(),
+  isAllDay: boolean("is_all_day").notNull().default(false),
+  isRecurring: boolean("is_recurring").notNull().default(false),
+  recurrencePattern: text("recurrence_pattern"),
+  notes: text("notes"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+// Create insert schemas
+export const insertResourceAssignmentSchema = createInsertSchema(resourceAssignments).pick({
+  teamMemberId: true,
+  projectId: true,
+  roleType: true,
+  utilizationPercentage: true,
+  assignedAt: true,
+  startDate: true,
+  endDate: true,
+  status: true,
+  billable: true,
+  hourlyRate: true,
+  approvedById: true,
+  notes: true
+});
+
+export const insertResourceSkillSchema = createInsertSchema(resourceSkills).pick({
+  teamMemberId: true,
+  skillName: true,
+  proficiencyLevel: true,
+  yearsExperience: true,
+  certified: true,
+  certificationName: true,
+  certificationDate: true,
+  notes: true
+});
+
+export const insertResourceCalendarSchema = createInsertSchema(resourceCalendars).pick({
+  teamMemberId: true,
+  eventType: true,
+  eventName: true,
+  startDate: true,
+  endDate: true,
+  isAllDay: true,
+  isRecurring: true,
+  recurrencePattern: true,
+  notes: true
+});
+
+// Define relations
+export const resourceAssignmentsRelations = relations(resourceAssignments, ({ one }) => ({
+  teamMember: one(teamMembers, {
+    fields: [resourceAssignments.teamMemberId],
+    references: [teamMembers.id]
+  }),
+  project: one(projects, {
+    fields: [resourceAssignments.projectId],
+    references: [projects.id]
+  }),
+  approvedBy: one(users, {
+    fields: [resourceAssignments.approvedById],
+    references: [users.id]
+  })
+}));
+
+export const resourceSkillsRelations = relations(resourceSkills, ({ one }) => ({
+  teamMember: one(teamMembers, {
+    fields: [resourceSkills.teamMemberId],
+    references: [teamMembers.id]
+  })
+}));
+
+export const resourceCalendarsRelations = relations(resourceCalendars, ({ one }) => ({
+  teamMember: one(teamMembers, {
+    fields: [resourceCalendars.teamMemberId],
+    references: [teamMembers.id]
+  })
+}));
+
+// Add relations to teamMembers
+export const teamMembersRelations = relations(teamMembers, ({ many }) => ({
+  resourceAssignments: many(resourceAssignments),
+  resourceSkills: many(resourceSkills),
+  resourceCalendars: many(resourceCalendars)
+}));
+
+// Add relations to projects
+export const projectsRelations = relations(projects, ({ many }) => ({
+  resourceAssignments: many(resourceAssignments)
+}));
+
+// Types for resource management
+export type InsertResourceAssignment = z.infer<typeof insertResourceAssignmentSchema>;
+export type ResourceAssignment = typeof resourceAssignments.$inferSelect;
+
+export type InsertResourceSkill = z.infer<typeof insertResourceSkillSchema>;
+export type ResourceSkill = typeof resourceSkills.$inferSelect;
+
+export type InsertResourceCalendar = z.infer<typeof insertResourceCalendarSchema>;
+export type ResourceCalendar = typeof resourceCalendars.$inferSelect;
