@@ -326,6 +326,7 @@ function renderWbsItems(
       // Calculate padding based on nesting level
       const paddingLeft = level * 20 + 12;
       
+      // Using Fragment properly to avoid metadata injection
       return (
         <React.Fragment key={item.id}>
           <tr className={`border-b ${level > 0 ? 'bg-gray-50' : ''}`}>
