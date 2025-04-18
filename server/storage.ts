@@ -245,7 +245,9 @@ export class MemStorage implements IStorage {
       clearanceLevel: "LEVEL_5",
       specialization: "Cryptography",
       fieldExperience: 12,
-      activeDeployment: false
+      activeDeployment: false,
+      isProjectManager: true,
+      isEngineer: false
     });
     
     const analystMember = this.createTeamMemberInternal({
@@ -258,7 +260,9 @@ export class MemStorage implements IStorage {
       clearanceLevel: "LEVEL_4",
       specialization: "Data Analytics",
       fieldExperience: 8,
-      activeDeployment: false
+      activeDeployment: false,
+      isProjectManager: false,
+      isEngineer: true
     });
     
     const operatorMember = this.createTeamMemberInternal({
@@ -271,7 +275,9 @@ export class MemStorage implements IStorage {
       clearanceLevel: "LEVEL_3",
       specialization: "Field Ops",
       fieldExperience: 15,
-      activeDeployment: true
+      activeDeployment: true,
+      isProjectManager: false,
+      isEngineer: true
     });
     
     // Create sample objectives
@@ -409,6 +415,8 @@ export class MemStorage implements IStorage {
     const specialization = insertMember.specialization ?? null;
     const fieldExperience = insertMember.fieldExperience ?? 0;
     const activeDeployment = insertMember.activeDeployment ?? false;
+    const isProjectManager = insertMember.isProjectManager ?? false;
+    const isEngineer = insertMember.isEngineer ?? false;
     
     // Create TeamMember object with all required fields
     const teamMember: TeamMember = { 
@@ -422,7 +430,9 @@ export class MemStorage implements IStorage {
       clearanceLevel,
       specialization,
       fieldExperience,
-      activeDeployment
+      activeDeployment,
+      isProjectManager,
+      isEngineer
     };
     this.teamMembers.set(id, teamMember);
     return teamMember;
