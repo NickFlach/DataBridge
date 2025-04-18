@@ -156,7 +156,7 @@ export default function ResourceManagementPage() {
   // Handle resource assignment form submission
   const handleAssignmentSubmit = async (data: ResourceAssignmentFormData) => {
     try {
-      await apiRequest('/api/project-management/resources/assignments', {
+      await apiRequest<any>('/api/project-management/resources/assignments', {
         method: 'POST',
         body: JSON.stringify(data),
       });
