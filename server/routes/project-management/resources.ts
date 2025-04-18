@@ -14,6 +14,23 @@ import {
 } from '@shared/schema';
 import { z } from 'zod';
 
+// Extend the Express Request interface to add session property
+declare module 'express-session' {
+  interface SessionData {
+    userId?: number;
+  }
+}
+
+// Extend Express Request to include our session
+declare module 'express' {
+  interface Request {
+    session: {
+      userId?: number;
+      [key: string]: any;
+    }
+  }
+}
+
 /**
  * Resource Management API Router
  * 
@@ -29,7 +46,7 @@ import { z } from 'zod';
 const router = Router();
 
 // Middleware to check if user is authenticated
-const isAuthenticated = (req, res, next) => {
+const isAuthenticated = (req: Request, res: Response, next: NextFunction) => {
   if (!req.session || !req.session.userId) {
     return res.status(401).json({ message: "Unauthorized" });
   }
@@ -41,7 +58,7 @@ const isAuthenticated = (req, res, next) => {
  * 
  * List all resource assignments with team member and project details
  */
-router.get('/assignments', isAuthenticated, async (req, res) => {
+router.get('/assignments', isAuthenticated, async (req: Request, res: Response) => {
   try {
     const results = await db.execute(sql`
       SELECT 
@@ -67,7 +84,7 @@ router.get('/assignments', isAuthenticated, async (req, res) => {
  * 
  * Get a specific resource assignment by ID
  */
-router.get('/assignments/:id', isAuthenticated, async (req, res) => {
+router.get('/assignments/:id', isAuthenticated, async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const parsedId = parseInt(id, 10);
@@ -104,7 +121,7 @@ router.get('/assignments/:id', isAuthenticated, async (req, res) => {
  * 
  * List all resource assignments for a specific team member
  */
-router.get('/assignments/team/:teamMemberId', isAuthenticated, async (req, res) => {
+router.get('/assignments/team/:teamMemberId', isAuthenticated, async (req: Request, res: Response) => {
   try {
     const { teamMemberId } = req.params;
     const parsedId = parseInt(teamMemberId, 10);
