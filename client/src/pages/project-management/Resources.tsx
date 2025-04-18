@@ -87,14 +87,14 @@ interface ResourceAssignment {
 
 // Validation schema for resource assignment form
 const resourceAssignmentSchema = z.object({
-  team_member_id: z.coerce.number().min(1, 'Please select a team member'),
-  project_id: z.coerce.number().min(1, 'Please select a project'),
-  role_type: z.string().min(1, 'Please select a role type'),
-  utilization_percentage: z.coerce.number().min(1).max(100, 'Utilization must be between 1-100%'),
+  teamMemberId: z.coerce.number().min(1, 'Please select a team member'),
+  projectId: z.coerce.number().min(1, 'Please select a project'),
+  roleType: z.string().min(1, 'Please select a role type'),
+  utilizationPercentage: z.coerce.number().min(1).max(100, 'Utilization must be between 1-100%'),
   status: z.string().default('ACTIVE'),
   billable: z.boolean().default(true),
-  start_date: z.string().optional().nullable(),
-  end_date: z.string().optional().nullable(),
+  startDate: z.string().optional().nullable(),
+  endDate: z.string().optional().nullable(),
   notes: z.string().optional().nullable(),
 });
 
@@ -141,14 +141,14 @@ export default function ResourceManagementPage() {
   const form = useForm<ResourceAssignmentFormData>({
     resolver: zodResolver(resourceAssignmentSchema),
     defaultValues: {
-      team_member_id: 0,
-      project_id: 0,
-      role_type: '',
-      utilization_percentage: 100,
+      teamMemberId: 0,
+      projectId: 0,
+      roleType: '',
+      utilizationPercentage: 100,
       status: 'ACTIVE',
       billable: true,
-      start_date: new Date().toISOString().split('T')[0],
-      end_date: null,
+      startDate: new Date().toISOString().split('T')[0],
+      endDate: null,
       notes: '',
     },
   });
