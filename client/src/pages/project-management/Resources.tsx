@@ -269,9 +269,9 @@ export default function ResourceManagementPage() {
             <form onSubmit={form.handleSubmit(handleAssignmentSubmit)} className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="team_member_id">Team Member</Label>
+                  <Label htmlFor="teamMemberId">Team Member</Label>
                   <Select 
-                    onValueChange={(value) => form.setValue('team_member_id', parseInt(value))}
+                    onValueChange={(value) => form.setValue('teamMemberId', parseInt(value))}
                     defaultValue=""
                   >
                     <SelectTrigger>
@@ -301,15 +301,15 @@ export default function ResourceManagementPage() {
                       )}
                     </SelectContent>
                   </Select>
-                  {form.formState.errors.team_member_id && (
-                    <p className="text-sm text-red-500">{form.formState.errors.team_member_id.message}</p>
+                  {form.formState.errors.teamMemberId && (
+                    <p className="text-sm text-red-500">{form.formState.errors.teamMemberId.message}</p>
                   )}
                 </div>
                 
                 <div className="space-y-2">
-                  <Label htmlFor="project_id">Project</Label>
+                  <Label htmlFor="projectId">Project</Label>
                   <Select 
-                    onValueChange={(value) => form.setValue('project_id', parseInt(value))}
+                    onValueChange={(value) => form.setValue('projectId', parseInt(value))}
                     defaultValue=""
                   >
                     <SelectTrigger>
@@ -323,17 +323,17 @@ export default function ResourceManagementPage() {
                       ))}
                     </SelectContent>
                   </Select>
-                  {form.formState.errors.project_id && (
-                    <p className="text-sm text-red-500">{form.formState.errors.project_id.message}</p>
+                  {form.formState.errors.projectId && (
+                    <p className="text-sm text-red-500">{form.formState.errors.projectId.message}</p>
                   )}
                 </div>
               </div>
               
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="role_type">Role Type</Label>
+                  <Label htmlFor="roleType">Role Type</Label>
                   <Select 
-                    onValueChange={(value) => form.setValue('role_type', value)}
+                    onValueChange={(value) => form.setValue('roleType', value)}
                     defaultValue=""
                   >
                     <SelectTrigger>
@@ -347,42 +347,42 @@ export default function ResourceManagementPage() {
                       <SelectItem value="ADVISOR">Advisor</SelectItem>
                     </SelectContent>
                   </Select>
-                  {form.formState.errors.role_type && (
-                    <p className="text-sm text-red-500">{form.formState.errors.role_type.message}</p>
+                  {form.formState.errors.roleType && (
+                    <p className="text-sm text-red-500">{form.formState.errors.roleType.message}</p>
                   )}
                 </div>
                 
                 <div className="space-y-2">
-                  <Label htmlFor="utilization_percentage">Utilization %</Label>
+                  <Label htmlFor="utilizationPercentage">Utilization %</Label>
                   <Input
-                    id="utilization_percentage"
+                    id="utilizationPercentage"
                     type="number"
                     min={1}
                     max={100}
-                    {...form.register('utilization_percentage', { valueAsNumber: true })}
+                    {...form.register('utilizationPercentage', { valueAsNumber: true })}
                   />
-                  {form.formState.errors.utilization_percentage && (
-                    <p className="text-sm text-red-500">{form.formState.errors.utilization_percentage.message}</p>
+                  {form.formState.errors.utilizationPercentage && (
+                    <p className="text-sm text-red-500">{form.formState.errors.utilizationPercentage.message}</p>
                   )}
                 </div>
               </div>
               
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="start_date">Start Date</Label>
+                  <Label htmlFor="startDate">Start Date</Label>
                   <Input
-                    id="start_date"
+                    id="startDate"
                     type="date"
-                    {...form.register('start_date')}
+                    {...form.register('startDate')}
                   />
                 </div>
                 
                 <div className="space-y-2">
-                  <Label htmlFor="end_date">End Date</Label>
+                  <Label htmlFor="endDate">End Date</Label>
                   <Input
-                    id="end_date"
+                    id="endDate"
                     type="date"
-                    {...form.register('end_date')}
+                    {...form.register('endDate')}
                   />
                 </div>
               </div>
