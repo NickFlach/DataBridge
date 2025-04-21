@@ -61,6 +61,25 @@ async function testAgentContexts() {
   // Process each query
   console.log('\n===== TESTING NIGEL AGENT CONTEXT DETECTION AND PROCESSING =====\n');
   
+  // First, test the direct context detection
+  console.log('\n🔍 TESTING CONTEXT DETECTION DIRECTLY\n');
+  
+  for (const test of testQueries) {
+    try {
+      const detectedContext = await nigelAgent.detectQueryContext(test.query);
+      console.log(`Query: "${test.query.substring(0, 50)}${test.query.length > 50 ? '...' : ''}"`);
+      console.log(`Expected context: ${test.context}`);
+      console.log(`Detected context: ${detectedContext}`);
+      console.log(`✅ ${detectedContext === test.context ? 'MATCH' : '❌ MISMATCH'}`);
+      console.log('-'.repeat(60));
+    } catch (error) {
+      console.error(`❌ ERROR: ${error.message || error}`);
+    }
+  }
+  
+  // Then, test the full query processing
+  console.log('\n🔄 TESTING FULL QUERY PROCESSING\n');
+  
   for (const test of testQueries) {
     console.log(`\n🔄 TESTING ${test.context.toUpperCase()} CONTEXT`);
     console.log(`📝 QUERY: "${test.query}"`);
