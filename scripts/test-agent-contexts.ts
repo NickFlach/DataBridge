@@ -5,32 +5,59 @@
  * the agent's ability to detect context and provide appropriate responses.
  */
 
-import { nigelAgent } from '../server/nigelService';
+import { processNigelQuery } from '../server/nigelService';
+import { storage } from '../server/storage';
 import { User, TeamMember } from '../shared/schema';
 
 async function testAgentContexts() {
-  // Setup mock user and team member
-  const user: User = {
-    id: 1,
-    username: 'test_user',
-    passwordHash: '',
-    role: 'Administrator',
-    codeName: 'ORACLE',
-    createdAt: new Date(),
-    updatedAt: new Date()
-  };
-  
-  const teamMember: TeamMember = {
-    id: 1,
-    userId: 1,
-    role: 'Technical Lead',
-    status: 'active',
-    clearanceLevel: 'TOP_SECRET',
-    specialty: 'Systems Architecture',
-    codeName: 'ORACLE',
-    createdAt: new Date(),
-    updatedAt: new Date()
-  };
+  // Get a real user from the database if possible
+  let user: User | undefined;
+  let teamMember: TeamMember | undefined;
+
+  try {
+    // Try to get a real user from the database
+    const users = await storage.getAllUsers();
+    if (users.length > 0) {
+      user = users[0];
+      console.log(`Using existing user: ${user.codeName || user.id}`);
+      
+      // Get the matching team member
+      teamMember = await storage.getTeamMemberByUserId(user.id);
+      if (teamMember) {
+        console.log(`Using existing team member: ${teamMember.codeName || teamMember.id}`);
+      }
+    }
+  } catch (error) {
+    console.warn('Could not fetch real users from database:', error);
+  }
+
+  // If we couldn't get real data, create mock data
+  if (!user) {
+    console.log('Creating mock user and team member...');
+    user = {
+      id: 1,
+      accessCode: 'TEST123',
+      passwordHash: '',
+      role: 'Administrator',
+      codeName: 'ORACLE',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    } as User;
+    
+    teamMember = {
+      id: 1,
+      userId: 1,
+      role: 'Technical Lead',
+      status: 'active',
+      clearanceLevel: 'TOP_SECRET',
+      specialization: 'Systems Architecture',
+      codeName: 'ORACLE',
+      initials: 'ORA',
+      color: '#FF0000',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    } as TeamMember;
+  }
   
   // Test queries for different contexts
   const testQueries = [
@@ -64,8 +91,8 @@ async function testAgentContexts() {
     console.log(`📝 QUERY: "${test.query}"`);
     
     try {
-      // Process the query
-      const response = await nigelAgent.processQuery(test.query, user, teamMember);
+      // Process the query using processNigelQuery from nigelService
+      const response = await processNigelQuery(test.query, user.id);
       
       console.log(`✅ RESPONSE RECEIVED (truncated):`);
       console.log(`${response.substring(0, 150)}${response.length > 150 ? '...' : ''}`);

@@ -1497,7 +1497,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const schema = z.object({
         query: z.string().min(1),
         // Context is now optional as we auto-detect it
-        context: z.enum(['operations', 'career', 'technical']).optional()
+        context: z.enum(['operations', 'career', 'technical', 'project-management', 'estimation-sales']).optional()
       });
       
       const { query } = schema.parse(req.body);
