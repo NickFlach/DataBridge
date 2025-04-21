@@ -58,6 +58,7 @@ import {
   InsertZkProofSubmission,
   InsertZkEngagementRitual
 } from "@shared/schema";
+import { isProduction, FEATURES, SECURITY } from "./utils/environment";
 
 // Import our custom proof generation and verification utilities
 import { generateProof, hashChallenge } from "./utils/generateProof";
@@ -273,17 +274,22 @@ export async function saveEngagementProof(
   proofData: EngagementProofData
 ): Promise<ZkProofSubmission | null> {
   try {
-    // In a real production environment, we would strictly enforce nullifier uniqueness
-    // For testing purposes, we'll check if a proof with this nullifier already exists
+    // Check for nullifier uniqueness
     const isUnique = await checkNullifierUniqueness(proofData.nullifierHash);
     if (!isUnique) {
-      console.warn("Proof with this nullifier has already been submitted - continuing for test purposes");
-      // For testing only - get the existing proof
-      const existingProofs = await storage.getZkProofSubmissions();
-      const existingProof = existingProofs.find(p => p.nullifierHash === proofData.nullifierHash);
-      if (existingProof) {
-        console.warn(`Using existing proof with ID: ${existingProof.id}`);
-        return existingProof;
+      // In production, we strictly enforce nullifier uniqueness for security
+      if (FEATURES.STRICT_NULLIFIER_UNIQUENESS) {
+        console.error("SECURITY: Duplicate nullifier detected. Rejecting proof submission.");
+        return null;
+      } else {
+        // For development only - allow duplicate nullifiers and return existing proof
+        console.warn("DEVELOPMENT MODE: Proof with this nullifier already exists - continuing for testing");
+        const existingProofs = await storage.getZkProofSubmissions();
+        const existingProof = existingProofs.find(p => p.nullifierHash === proofData.nullifierHash);
+        if (existingProof) {
+          console.warn(`Using existing proof with ID: ${existingProof.id}`);
+          return existingProof;
+        }
       }
     }
     
