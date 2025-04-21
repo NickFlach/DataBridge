@@ -186,14 +186,23 @@ function convertToSemaphoreIdentity(identity: ZkIdentity): Identity {
     let nullifierStr: string;
     
     try {
-      // Try newer version method
-      if (typeof secureIdentity.getTrapdoor === 'function') {
-        trapdoorStr = secureIdentity.getTrapdoor().toString();
-        nullifierStr = secureIdentity.getNullifier().toString();
-      } else {
-        // Fall back to direct property access (older versions)
-        trapdoorStr = secureIdentity.trapdoor.toString();
-        nullifierStr = secureIdentity.nullifier.toString();
+      // Handle different versions of the Identity class by trying different property access methods
+      // First try with the modern method getter approach
+      if (typeof secureIdentity.getTrapdoor === 'function' && secureIdentity.getTrapdoor() !== undefined) {
+        trapdoorStr = secureIdentity.getTrapdoor()?.toString() || '';
+        nullifierStr = secureIdentity.getNullifier()?.toString() || '';
+      } 
+      // Then try with direct property access for older versions
+      else if (secureIdentity.trapdoor !== undefined) {
+        trapdoorStr = String(secureIdentity.trapdoor || '');
+        nullifierStr = String(secureIdentity.nullifier || '');
+      }
+      // Fallback to using the commitment value if we can't get direct components
+      else {
+        console.warn('Could not access identity components directly, using derived values');
+        const commitmentStr = secureIdentity.commitment.toString();
+        trapdoorStr = `derived-trapdoor-${commitmentStr.substring(0, 16)}`;
+        nullifierStr = `derived-nullifier-${commitmentStr.substring(16, 32)}`;
       }
       
       // Store the identity components in the database for future use

@@ -1,15 +1,32 @@
 # ESCO Automation Command Interface
 
-A high-security intelligence team management dashboard designed for robust operational coordination and secure team communication, with enhanced authentication and streamlined user experience.
+A high-security intelligence team management dashboard designed for robust operational coordination and secure team communication, with enhanced authentication and streamlined user experience. The platform features privacy-preserving engagement verification through zero-knowledge proofs and secure multi-context agent assistance.
 
 ## Core Technologies
 
-- TypeScript React frontend
-- Express backend with WebSockets
-- Advanced authentication mechanisms
-- Secure role-based access control
-- Dynamic team synchronization infrastructure
+- TypeScript React frontend with Shadcn UI
+- Express backend with WebSockets for real-time updates
+- Zero-Knowledge proof system for privacy-preserving verification
+- Semaphore protocol for anonymous credential generation
+- Advanced authentication mechanisms with threat detection
+- Context-aware AI agent for secure collaboration assistance
 - PostgreSQL database with Drizzle ORM
+
+## Production and Development Environments
+
+The system features different behavior in production and development environments to facilitate testing while ensuring security in production. See [Production Readiness Guide](docs/production-readiness.md) for complete details.
+
+### Development Mode (NODE_ENV ≠ "production")
+- **Deterministic identity generation**: Creates predictable identities for testing
+- **Relaxed nullifier uniqueness**: Allows duplicate proofs for easier testing
+- **Verbose logging**: Provides detailed debug information
+- **Extended request timeouts**: Allows longer API response times
+
+### Production Mode (NODE_ENV = "production")
+- **Secure identity generation**: Creates cryptographically secure identities
+- **Strict nullifier uniqueness**: Prevents replay attacks
+- **Minimal logging**: Reduces information exposure
+- **Optimized request handling**: Shorter API timeouts
 
 ## Development
 
@@ -20,6 +37,11 @@ A high-security intelligence team management dashboard designed for robust opera
 3. Start the development server: `npm run dev`
 
 The application will be available at http://localhost:5000.
+
+To test production mode locally:
+```bash
+NODE_ENV=production npm run dev
+```
 
 ### Testing
 
@@ -66,6 +88,25 @@ Our CI/CD pipeline is implemented in GitHub Actions (see `.github/workflows/ci.y
 - Session-based authentication
 - Role-based access control
 - PostgreSQL with Drizzle ORM
+- Environment-specific behavior detection
+- Zero-Knowledge engagement verification
+
+### Zero-Knowledge Privacy System
+
+The Zero-Knowledge (ZK) verification system allows team members to prove engagement without revealing sensitive information:
+
+1. **Identity Management**: Secure identity generation varies by environment
+   - Development: Deterministic identities for consistent testing
+   - Production: Cryptographically secure, unique identities
+
+2. **Engagement Verification**: Team members can cryptographically prove participation without revealing:
+   - Location data
+   - Timing patterns
+   - Behavioral signatures
+
+3. **Nullifier Protection**: Prevents replay attacks and ensures proof uniqueness
+   - Development: Relaxed for easier testing
+   - Production: Strict enforcement for security
 
 ### Data Flow
 
