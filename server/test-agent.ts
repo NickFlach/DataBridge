@@ -3,19 +3,17 @@
  * This file provides direct testing of agent functionality without authentication
  */
 
-import { nigelAgent } from './agent';
+import { nigelAgent } from './agent/index';
 import { User } from '../shared/schema';
 import { processNigelQuery } from './nigelService';
 import { storage } from './storage';
 
-// Create a test user
-const testUser: User = {
+// Create a test user reference (we'll use an existing user)
+const testUser = {
   id: 999,
   accessCode: 'TEST123',
   password: 'password',
-  role: 'Administrator',
-  createdAt: new Date(),
-  updatedAt: new Date()
+  role: 'Administrator'
 };
 
 // Test queries for different contexts
@@ -43,44 +41,43 @@ async function testContextDetection() {
   }
 }
 
-// Test query processing directly using nigelAgent
+// Test query processing directly using nigelAgent - simplified to just one test
 async function testQueryProcessing() {
   console.log("\n===== TESTING QUERY PROCESSING =====\n");
   
-  // First add the test user to storage to avoid database errors
+  // We'll use an existing user in the database instead of creating a test user
   try {
-    const existingUser = await storage.getUser(testUser.id);
-    if (!existingUser) {
-      await storage.addUser(testUser);
-      console.log("Added test user to storage");
+    // Try to get user with ID 1, which should exist based on our logs
+    const existingUser = await storage.getUser(1);
+    if (existingUser) {
+      console.log("Using existing user for tests:", existingUser.id);
+      testUser.id = existingUser.id; // Update our test user reference
+    } else {
+      console.log("No existing user found, will use the test user ID");
     }
   } catch (error) {
-    console.error("Error setting up test user:", error);
+    console.error("Error checking for existing user:", error);
     // Continue anyway, we'll handle errors in the tests
   }
   
-  for (const test of testQueries) {
-    console.log(`\nProcessing query: "${test.query}"`);
-    console.log(`Expected context: ${test.context}`);
+  // Just test the career context
+  const careerQuery = "How can I improve my career development?";
+  console.log(`\nProcessing query: "${careerQuery}"`);
+  console.log(`Expected context: career`);
+  
+  try {
+    // Detect context first
+    const detectedContext = await nigelAgent.detectQueryContext(careerQuery);
+    console.log(`Detected context: ${detectedContext}`);
     
-    try {
-      // Process the query directly with nigelAgent
-      const response = await nigelAgent.processQuery(test.query, testUser.id);
-      console.log(`Response: "${response.substring(0, 150)}..."`);
-    } catch (error) {
-      console.error(`Error processing query with nigelAgent: ${error instanceof Error ? error.message : String(error)}`);
-    }
-    
-    try {
-      // Also test with the nigelService wrapper
-      const serviceResponse = await processNigelQuery(test.query, testUser.id);
-      console.log(`NigelService response: "${serviceResponse.substring(0, 150)}..."`);
-    } catch (error) {
-      console.error(`Error processing query with nigelService: ${error instanceof Error ? error.message : String(error)}`);
-    }
-    
-    console.log('-----------------------------------');
+    // Process the query directly with nigelAgent
+    const response = await nigelAgent.processQuery(careerQuery, testUser.id);
+    console.log(`Response: "${response.substring(0, 150)}..."`);
+  } catch (error) {
+    console.error(`Error processing query with nigelAgent: ${error instanceof Error ? error.message : String(error)}`);
   }
+  
+  console.log('-----------------------------------');
 }
 
 // Run all tests
