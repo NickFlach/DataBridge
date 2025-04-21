@@ -773,6 +773,8 @@ export class MemStorage implements IStorage {
       userId: insertIdentity.userId,
       identityCommitment: insertIdentity.identityCommitment,
       enabled: insertIdentity.enabled ?? true,
+      identityTrapdoor: insertIdentity.identityTrapdoor || null,
+      identityNullifier: insertIdentity.identityNullifier || null,
       createdAt,
       updatedAt
     };

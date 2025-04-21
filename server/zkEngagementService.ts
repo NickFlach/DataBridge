@@ -160,7 +160,16 @@ function convertToSemaphoreIdentity(identity: ZkIdentity): Identity {
       try {
         // Recreate identity from stored components
         console.log(`Using stored identity components for identity #${identity.id}`);
-        return new Identity(identity.identityTrapdoor, identity.identityNullifier);
+        
+        // Handle different Identity constructor versions
+        try {
+          // First try with both parameters
+          return new Identity(identity.identityTrapdoor, identity.identityNullifier);
+        } catch (error) {
+          // If that fails, try creating with a "secret" parameter that combines both values
+          const secret = Buffer.from(identity.identityTrapdoor + identity.identityNullifier).toString('hex');
+          return new Identity(secret);
+        }
       } catch (error) {
         console.error(`Error recreating identity from stored components:`, error);
         // Fall through to create a new identity if recreation fails
@@ -171,15 +180,34 @@ function convertToSemaphoreIdentity(identity: ZkIdentity): Identity {
     console.log(`Creating new secure identity for identity #${identity.id}`);
     const secureIdentity = new Identity();
     
-    // Store the identity components in the database for future use
-    // (This would be done asynchronously, but we don't await it to avoid
-    // changing the function signature)
-    storage.updateZkIdentity(identity.id, {
-      identityTrapdoor: secureIdentity.getTrapdoor().toString(),
-      identityNullifier: secureIdentity.getNullifier().toString()
-    }).catch(error => {
-      console.error(`Error storing identity components:`, error);
-    });
+    // Get the trapdoor and nullifier values as strings
+    // The Semaphore Identity class uses different methods in different versions
+    let trapdoorStr: string;
+    let nullifierStr: string;
+    
+    try {
+      // Try newer version method
+      if (typeof secureIdentity.getTrapdoor === 'function') {
+        trapdoorStr = secureIdentity.getTrapdoor().toString();
+        nullifierStr = secureIdentity.getNullifier().toString();
+      } else {
+        // Fall back to direct property access (older versions)
+        trapdoorStr = secureIdentity.trapdoor.toString();
+        nullifierStr = secureIdentity.nullifier.toString();
+      }
+      
+      // Store the identity components in the database for future use
+      // (This would be done asynchronously, but we don't await it to avoid
+      // changing the function signature)
+      storage.updateZkIdentity(identity.id, {
+        identityTrapdoor: trapdoorStr,
+        identityNullifier: nullifierStr
+      }).catch(error => {
+        console.error(`Error storing identity components:`, error);
+      });
+    } catch (error) {
+      console.error(`Error extracting identity components:`, error);
+    }
     
     return secureIdentity;
   } else {
