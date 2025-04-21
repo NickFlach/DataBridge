@@ -116,7 +116,7 @@ export class NigelAgent {
           .slice(0, 5)
           .map(item => ({ query: item.query, context: item.context }));
           
-        this.activeContext = mcp.determineContext(query, recentConversations);
+        this.activeContext = await mcp.determineContext(query, recentConversations);
       }
       
       console.log(`Query will be processed in ${this.activeContext} context`);

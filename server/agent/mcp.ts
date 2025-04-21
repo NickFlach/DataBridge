@@ -93,10 +93,10 @@ export class ModelContextProtocol {
    * Determine the most appropriate context based on query content
    * Enhanced with phrase detection and conversational context
    */
-  determineContext(
+  async determineContext(
     query: string, 
     conversationHistory: { query: string, context: AgentContext }[] = []
-  ): AgentContext {
+  ): Promise<AgentContext> {
     const lowerQuery = query.toLowerCase();
     
     // Generic greeting detection - will use conversation history or default to operations
