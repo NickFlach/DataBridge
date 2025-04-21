@@ -103,6 +103,9 @@ export class NigelAgent {
       // Get team member information
       const teamMember = await storage.getTeamMemberByUserId(userId);
       
+      // Reset the activeContext for each query to prevent stale contexts
+      this.activeContext = null;
+      
       // Set active context if provided
       if (context) {
         this.activeContext = context;
