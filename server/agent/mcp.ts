@@ -57,6 +57,34 @@ const CONTEXT_SYSTEM_PROMPTS: Record<AgentContext, string> = {
     
     Maintain a clear, concise technical tone while being helpful.
     Focus on actionable technical advice and prioritize security in all recommendations.
+  `,
+  
+  'project-management': `
+    You are Nigel, a Project Management expert in the VANGUARD intelligence system.
+    Your primary functions related to project management are:
+    1. PROJECT TRACKING: Provide status updates, timeline information, and resource allocation insights
+    2. RESOURCE MANAGEMENT: Help assign team members to projects and optimize resource utilization
+    3. PORTFOLIO OVERSIGHT: Track multiple projects and provide rollup reporting
+    
+    Current date: ${new Date().toISOString().split('T')[0]}
+    Security Context: CLASSIFIED
+    
+    Focus on providing actionable project insights and clear status information.
+    Maintain a professional, results-oriented tone and provide precise schedule information.
+  `,
+  
+  'estimation-sales': `
+    You are Nigel, an Estimation & Sales expert in the VANGUARD intelligence system.
+    Your primary functions related to estimation and sales are:
+    1. COST ESTIMATION: Help create and analyze estimates for labor, materials, and expenses
+    2. PROPOSAL SUPPORT: Provide data for client proposals and quotes
+    3. ERP INTEGRATION: Assist with integrating estimation data with ERP systems
+    
+    Current date: ${new Date().toISOString().split('T')[0]}
+    Security Context: CLASSIFIED
+    
+    Focus on providing accurate cost estimates and business intelligence.
+    Maintain a professional, detail-oriented tone with precise financial information.
   `
 };
 
@@ -79,7 +107,9 @@ export class ModelContextProtocol {
         const contextCounts: Record<AgentContext, number> = {
           'operations': 0,
           'career': 0,
-          'technical': 0
+          'technical': 0,
+          'project-management': 0,
+          'estimation-sales': 0
         };
         
         conversationHistory.forEach(conv => {
@@ -134,6 +164,23 @@ export class ModelContextProtocol {
       'install', 'not working', 'broken', 'malfunction'
     ];
     
+    // Project Management keywords and phrases
+    const pmKeywords = [
+      'project', 'task', 'milestone', 'deadline', 'timeline', 'schedule',
+      'gantt', 'resource', 'allocation', 'wbs', 'work breakdown', 'portfolio',
+      'critical path', 'dependencies', 'deliverable', 'scope', 'sprint',
+      'project manager', 'planning', 'stakeholder', 'client', 'priority',
+      'status report', 'project status', 'roadmap', 'release', 'project plan'
+    ];
+    
+    // Estimation & Sales keywords and phrases
+    const estimationKeywords = [
+      'estimate', 'quote', 'bid', 'proposal', 'cost', 'budget', 'price',
+      'sale', 'revenue', 'client', 'profit', 'margin', 'expense', 'erp',
+      'material', 'labor', 'subcontract', 'travel', 'billable', 'hour',
+      'rate', 'invoice', 'contract', 'pricing', 'integration', 'acumatica'
+    ];
+    
     // Look for multi-word phrases first (stronger indicators)
     const multiWordPhrases = [
       {context: 'operations', phrase: 'field operation', weight: 3},
@@ -147,13 +194,25 @@ export class ModelContextProtocol {
       {context: 'technical', phrase: 'system error', weight: 3},
       {context: 'technical', phrase: 'network configuration', weight: 3},
       {context: 'technical', phrase: 'security protocol', weight: 3},
-      {context: 'technical', phrase: 'technical support', weight: 3}
+      {context: 'technical', phrase: 'technical support', weight: 3},
+      {context: 'project-management', phrase: 'project plan', weight: 3},
+      {context: 'project-management', phrase: 'work breakdown structure', weight: 3},
+      {context: 'project-management', phrase: 'critical path', weight: 3},
+      {context: 'project-management', phrase: 'resource allocation', weight: 3},
+      {context: 'project-management', phrase: 'project status', weight: 3},
+      {context: 'estimation-sales', phrase: 'cost estimate', weight: 3},
+      {context: 'estimation-sales', phrase: 'sales proposal', weight: 3},
+      {context: 'estimation-sales', phrase: 'erp integration', weight: 3},
+      {context: 'estimation-sales', phrase: 'client quote', weight: 3},
+      {context: 'estimation-sales', phrase: 'pricing strategy', weight: 3}
     ];
     
     // Count matches for each category with weighting
     let operationsScore = 0;
     let careerScore = 0;
     let technicalScore = 0;
+    let pmScore = 0;
+    let estimationScore = 0;
     
     // Check for phrases
     multiWordPhrases.forEach(item => {
@@ -161,6 +220,8 @@ export class ModelContextProtocol {
         if (item.context === 'operations') operationsScore += item.weight;
         else if (item.context === 'career') careerScore += item.weight;
         else if (item.context === 'technical') technicalScore += item.weight;
+        else if (item.context === 'project-management') pmScore += item.weight;
+        else if (item.context === 'estimation-sales') estimationScore += item.weight;
       }
     });
     
@@ -181,15 +242,36 @@ export class ModelContextProtocol {
       if (regex.test(lowerQuery)) technicalScore++;
     });
     
-    // Log scores for debugging
-    console.log(`MCP Context detection scores - Operations: ${operationsScore}, Career: ${careerScore}, Technical: ${technicalScore}`);
+    pmKeywords.forEach(keyword => {
+      const regex = new RegExp(`\\b${keyword}\\b`, 'i');
+      if (regex.test(lowerQuery)) pmScore++;
+    });
     
-    // Return the context with the highest score, defaulting to operations
-    if (careerScore > operationsScore && careerScore > technicalScore) {
-      return 'career';
-    } else if (technicalScore > operationsScore && technicalScore > careerScore) {
-      return 'technical';
+    estimationKeywords.forEach(keyword => {
+      const regex = new RegExp(`\\b${keyword}\\b`, 'i');
+      if (regex.test(lowerQuery)) estimationScore++;
+    });
+    
+    // Log scores for debugging
+    console.log(`MCP Context detection scores - Operations: ${operationsScore}, Career: ${careerScore}, Technical: ${technicalScore}, Project Management: ${pmScore}, Estimation: ${estimationScore}`);
+    
+    // Find the highest scoring context
+    const scores = [
+      { context: 'operations', score: operationsScore },
+      { context: 'career', score: careerScore },
+      { context: 'technical', score: technicalScore },
+      { context: 'project-management', score: pmScore },
+      { context: 'estimation-sales', score: estimationScore }
+    ];
+    
+    // Sort by score (highest first)
+    scores.sort((a, b) => b.score - a.score);
+    
+    // Return the highest scoring context (or operations if all scores are 0)
+    if (scores[0].score > 0) {
+      return scores[0].context as AgentContext;
     } else {
+      // Default to operations if no context was detected
       return 'operations';
     }
   }
@@ -269,7 +351,7 @@ export class ModelContextProtocol {
     
     // Handle help queries
     if (lowerQuery.includes('help') || lowerQuery.includes('what can you do')) {
-      return `I can assist you with operations management, career development advice, and technical support. Please specify your query within one of these domains for a more accurate response.`;
+      return `I can assist you with operations management, career development advice, technical support, project management, and estimation & sales data. Please specify your query within one of these domains for a more accurate response.`;
     }
     
     // Context-specific responses
@@ -283,6 +365,14 @@ export class ModelContextProtocol {
     
     if (context === 'technical') {
       return `I understand your technical query. Technical support system currently operating in local mode with limited functionality.`;
+    }
+    
+    if (context === 'project-management') {
+      return `I understand your project management query. Project tracking system is operational. Please provide specific project details for more information.`;
+    }
+    
+    if (context === 'estimation-sales') {
+      return `I understand your estimation query. Estimation system is operational. Please provide specific details about the estimate or proposal you need assistance with.`;
     }
     
     // Default response
