@@ -1336,6 +1336,75 @@ export class MemStorage implements IStorage {
     
     return updatedThreats;
   }
+  
+  // Project Management operations - MemStorage implementations
+  private projectsList: Map<number, Project> = new Map();
+  private portfoliosList: Map<number, Portfolio> = new Map();
+  private wbsItemsList: Map<number, WbsItem> = new Map();
+  private resourceAssignmentsList: Map<number, any> = new Map();
+  
+  async getProjects(): Promise<Project[]> {
+    return Array.from(this.projectsList.values());
+  }
+  
+  async getProject(id: number): Promise<Project | undefined> {
+    return this.projectsList.get(id);
+  }
+  
+  async getPortfolios(): Promise<Portfolio[]> {
+    return Array.from(this.portfoliosList.values());
+  }
+  
+  async getPortfolio(id: number): Promise<Portfolio | undefined> {
+    return this.portfoliosList.get(id);
+  }
+  
+  async getWbsItems(projectId?: number): Promise<WbsItem[]> {
+    if (projectId) {
+      return Array.from(this.wbsItemsList.values())
+        .filter(item => item.projectId === projectId);
+    }
+    return Array.from(this.wbsItemsList.values());
+  }
+  
+  async getResourceAssignments(): Promise<any[]> {
+    return Array.from(this.resourceAssignmentsList.values());
+  }
+  
+  // Estimation & Sales operations - MemStorage implementations
+  private estimationsList: Map<number, any> = new Map();
+  private laborEstimatesList: Map<number, any> = new Map();
+  private materialItemsList: Map<number, any> = new Map();
+  private erpSettingsList: Map<number, any> = new Map();
+  
+  async getEstimations(): Promise<any[]> {
+    return Array.from(this.estimationsList.values());
+  }
+  
+  async getEstimation(id: number): Promise<any | undefined> {
+    return this.estimationsList.get(id);
+  }
+  
+  async getLaborEstimates(estimationId?: number): Promise<any[]> {
+    if (estimationId) {
+      return Array.from(this.laborEstimatesList.values())
+        .filter(item => item.estimationId === estimationId);
+    }
+    return Array.from(this.laborEstimatesList.values());
+  }
+  
+  async getMaterialItems(estimationId?: number): Promise<any[]> {
+    if (estimationId) {
+      return Array.from(this.materialItemsList.values())
+        .filter(item => item.estimationId === estimationId);
+    }
+    return Array.from(this.materialItemsList.values());
+  }
+  
+  async getErpEstimationSettings(): Promise<any | undefined> {
+    const items = Array.from(this.erpSettingsList.values());
+    return items.length > 0 ? items[0] : undefined;
+  }
 }
 
 

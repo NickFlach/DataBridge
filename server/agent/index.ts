@@ -26,7 +26,7 @@ import { User, TeamMember } from '../../shared/schema';
 import { mcp } from './mcp';
 import { ocp } from './ocp';
 
-export type AgentContext = 'operations' | 'career' | 'technical';
+export type AgentContext = 'operations' | 'career' | 'technical' | 'project-management' | 'estimation-sales';
 
 export interface AgentMemory {
   conversations: ConversationItem[];
@@ -279,8 +279,8 @@ export class NigelAgent {
         // Add details for a few recent projects
         if (projects.length > 0) {
           contextData += 'RECENT PROJECTS:\n';
-          projects.slice(0, 3).forEach(project => {
-            contextData += `- ${project.name} (Status: ${project.status})\n`;
+          projects.slice(0, 3).forEach((project: any) => {
+            contextData += `- ${project.name || 'Unnamed Project'} (Status: ${project.status || 'Unknown'})\n`;
           });
         }
       } else {
@@ -292,16 +292,16 @@ export class NigelAgent {
         // Add details for a few recent estimations
         if (estimations.length > 0) {
           contextData += 'RECENT ESTIMATIONS:\n';
-          estimations.slice(0, 3).forEach(est => {
-            contextData += `- ${est.clientName}: $${est.totalAmount} (Status: ${est.status})\n`;
+          estimations.slice(0, 3).forEach((est: any) => {
+            contextData += `- ${est.clientName || 'Client'}: $${est.totalAmount || 0} (Status: ${est.status || 'Unknown'})\n`;
           });
         }
         
         // Add ERP integration status if available
         const erpSettings = await storage.getErpEstimationSettings();
         if (erpSettings) {
-          contextData += `ERP INTEGRATION: ${erpSettings.integrationStatus}\n`;
-          contextData += `LAST SYNC: ${erpSettings.lastSyncTimestamp}\n`;
+          contextData += `ERP INTEGRATION: ${(erpSettings as any).integrationStatus || 'Not configured'}\n`;
+          contextData += `LAST SYNC: ${(erpSettings as any).lastSyncTimestamp || 'Never'}\n`;
         }
       }
     } catch (error) {
