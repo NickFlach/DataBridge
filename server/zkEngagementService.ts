@@ -151,14 +151,42 @@ export async function createEngagementRitual(
  * @returns A Semaphore Identity object suitable for proof generation
  */
 function convertToSemaphoreIdentity(identity: ZkIdentity): Identity {
-  // FUTURE IMPLEMENTATION NOTE:
-  // In production, retrieve the actual trapdoor and nullifier values
-  // from secure storage and create the Identity from those values:
-  // return new Identity(retrievedTrapdoor, retrievedNullifier);
-  
-  // TEMPORARY DEVELOPMENT IMPLEMENTATION:
-  // Creates a deterministic identity for testing purposes
-  return new Identity("test-seed-" + identity.id);
+  // In production, we NEVER use deterministic identities
+  if (!FEATURES.USE_DETERMINISTIC_ZK_IDENTITIES) {
+    // In production, we use proper secure identity generation
+    // Check if we have stored identity trapdoor and nullifier
+    if (identity.identityTrapdoor && identity.identityNullifier) {
+      try {
+        // Recreate identity from stored components
+        console.log(`Using stored identity components for identity #${identity.id}`);
+        return new Identity(identity.identityTrapdoor, identity.identityNullifier);
+      } catch (error) {
+        console.error(`Error recreating identity from stored components:`, error);
+        // Fall through to create a new identity if recreation fails
+      }
+    }
+    
+    // If we need to create a new identity in production
+    console.log(`Creating new secure identity for identity #${identity.id}`);
+    const secureIdentity = new Identity();
+    
+    // Store the identity components in the database for future use
+    // (This would be done asynchronously, but we don't await it to avoid
+    // changing the function signature)
+    storage.updateZkIdentity(identity.id, {
+      identityTrapdoor: secureIdentity.getTrapdoor().toString(),
+      identityNullifier: secureIdentity.getNullifier().toString()
+    }).catch(error => {
+      console.error(`Error storing identity components:`, error);
+    });
+    
+    return secureIdentity;
+  } else {
+    // DEVELOPMENT/TESTING ONLY:
+    // Creates a deterministic identity for testing purposes
+    console.log(`DEVELOPMENT MODE: Using deterministic identity for identity #${identity.id}`);
+    return new Identity("test-seed-" + identity.id);
+  }
 }
 
 /**

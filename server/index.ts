@@ -3,6 +3,10 @@ import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import session from 'express-session';
 import MemoryStore from 'memorystore';
+import { isProduction, isDevelopment, logEnvironmentInfo } from './utils/environment';
+
+// Log environment information on startup
+logEnvironmentInfo();
 
 // Properly declare session to fix type issues
 declare module 'express-session' {
@@ -16,18 +20,41 @@ const app = express();
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
-// Set up session middleware
+// Validate required environment variables for production
+if (isProduction) {
+  const requiredEnvVars = [
+    'SESSION_SECRET',
+    'DATABASE_URL',
+    'OPENAI_API_KEY'
+  ];
+  
+  const missingVars = requiredEnvVars.filter(varName => !process.env[varName]);
+  
+  if (missingVars.length > 0) {
+    console.error('FATAL: Missing required environment variables for production:');
+    console.error(missingVars.join(', '));
+    console.error('Application startup aborted for security reasons.');
+    process.exit(1);
+  }
+}
+
+// Set up session middleware with environment-specific settings
 app.use(session({
-  secret: 'esco-automation-secret-key',
+  secret: isProduction 
+    ? process.env.SESSION_SECRET! 
+    : 'esco-automation-dev-secret-key',
   resave: false,
   saveUninitialized: false,
   store: new MemoryStoreSession({
     checkPeriod: 86400000 // Prune expired entries every 24h
   }),
   cookie: {
-    secure: process.env.NODE_ENV === 'production',
-    httpOnly: true,
-    maxAge: 24 * 60 * 60 * 1000 // 24 hours
+    secure: isProduction, // HTTPS only in production
+    httpOnly: true,       // No JS access to cookies
+    sameSite: isProduction ? 'strict' : 'lax', // CSRF protection in production
+    maxAge: isProduction 
+      ? 8 * 60 * 60 * 1000   // 8 hours in production
+      : 24 * 60 * 60 * 1000  // 24 hours in development
   }
 }));
 
@@ -90,6 +117,12 @@ app.use((req, res, next) => {
     host: "0.0.0.0",
     reusePort: true,
   }, () => {
-    log(`serving on port ${port}`);
+    log(`Server running in ${isProduction ? 'PRODUCTION' : 'DEVELOPMENT'} mode on port ${port}`);
+    
+    // Additional startup diagnostics in development mode
+    if (isDevelopment) {
+      log(`API URL: http://localhost:${port}/api`);
+      log(`Development server: http://localhost:${port}`);
+    }
   });
 })();
