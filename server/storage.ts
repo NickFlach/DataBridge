@@ -2020,7 +2020,7 @@ export class DrizzleStorage implements IStorage {
     }
   }
 
-  async getWbsItems(projectId?: number): Promise<WbsItem[]> {
+  async getWbsItems(projectId?: number): Promise<any[]> {
     try {
       if (projectId) {
         return await db.select().from(wbsItems).where(eq(wbsItems.projectId, projectId));
