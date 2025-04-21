@@ -213,7 +213,7 @@ const NigelAI: React.FC = () => {
           </Button>
         </DialogTrigger>
         
-        <DialogContent className="sm:max-w-[500px] md:max-w-[600px] lg:max-w-[700px] bg-obsidian border-phosphor flex flex-col h-[80vh] max-h-[700px] overflow-hidden">
+        <DialogContent className="sm:max-w-[500px] md:max-w-[600px] lg:max-w-[700px] bg-obsidian border-phosphor flex flex-col h-[80vh] max-h-[700px] overflow-hidden relative">
           <DialogHeader className="shrink-0">
             <DialogTitle className="flex items-center text-phosphor">
               <Bot className="mr-2 h-5 w-5" />
@@ -321,7 +321,7 @@ const NigelAI: React.FC = () => {
           </ScrollArea>
           
           {/* Input area pinned to bottom */}
-          <div className="flex items-start space-x-2 mt-4 shrink-0">
+          <div className="flex items-start space-x-2 mt-4 shrink-0 sticky bottom-0 bg-obsidian p-2 border-t border-obsidian-light">
             <Textarea
               value={query}
               onChange={(e) => setQuery(e.target.value)}
