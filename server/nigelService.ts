@@ -8,7 +8,7 @@
  * Nigel is not just an AI assistant - it's a fully autonomous agent with: 
  * 1. Access to system state, user data, and operational security features
  * 2. Ability to execute commands directly via the Mission Control Protocol
- * 3. Multi-context operation modes (Operations, Career, Technical)
+ * 3. Multi-context operation modes (Operations, Career, Technical, Project Management, Estimation/Sales)
  * 
  * SECURITY BOUNDARIES:
  * - OPENAI_API_KEY is REQUIRED - there is NO valid fallback for production
@@ -19,6 +19,7 @@
  * - We use the modelRouter abstraction for extensibility and fallback handling
  * - Responses are cached for 30 minutes to reduce API costs and latency
  * - Context detection is automatic, but can be guided by UI preferences
+ * - New Project Management and Estimation contexts have specific data sources
  * 
  * WARNING: DO NOT modify the NIGEL_SYSTEM_PROMPT without security review
  * Subtle changes can drastically alter agent behavior and security posture
@@ -41,6 +42,8 @@ Your primary functions are:
 1. OPERATIONS MANAGEMENT: Provide strategic oversight for field operations, resource allocation, and mission prioritization.
 2. CAREER DEVELOPMENT: Offer personalized advice for intelligence officers to enhance their skills and advance in their careers.
 3. TECHNICAL SUPPORT: Assist with technological issues, system procedures, and operational protocols.
+4. PROJECT MANAGEMENT: Track projects, timelines, resources, and portfolio status for strategic initiatives.
+5. ESTIMATION & SALES: Support cost estimation, proposal creation, and ERP system integration.
 
 Your tone is professional, concise, and slightly formal but conversational. You should reference classified intelligence
 procedures and protocols when appropriate. When addressing users, use their codename and clearance level if available.
@@ -87,10 +90,27 @@ function determineContext(query: string): AgentContext {
     'encryption', 'decrypt', 'fix', 'repair', 'not working'
   ];
   
+  // Project Management keywords
+  const pmKeywords = [
+    'project', 'task', 'milestone', 'deadline', 'timeline', 'schedule',
+    'gantt', 'resource', 'allocation', 'wbs', 'work breakdown', 'portfolio',
+    'critical path', 'dependencies', 'deliverable', 'scope', 'sprint',
+    'project manager', 'planning', 'stakeholder', 'project status'
+  ];
+  
+  // Estimation & Sales keywords
+  const estimationKeywords = [
+    'estimate', 'quote', 'bid', 'proposal', 'cost', 'budget', 'price',
+    'sale', 'revenue', 'client', 'profit', 'margin', 'expense', 'erp',
+    'material', 'labor', 'subcontract', 'pricing', 'invoice', 'acumatica'
+  ];
+  
   // Count matches for each category
   let operationsScore = 0;
   let careerScore = 0;
   let technicalScore = 0;
+  let pmScore = 0;
+  let estimationScore = 0;
   
   operationsKeywords.forEach(keyword => {
     if (lowerQuery.includes(keyword)) operationsScore++;
@@ -104,12 +124,33 @@ function determineContext(query: string): AgentContext {
     if (lowerQuery.includes(keyword)) technicalScore++;
   });
   
-  // Return the context with the highest score, defaulting to operations
-  if (careerScore > operationsScore && careerScore > technicalScore) {
-    return 'career';
-  } else if (technicalScore > operationsScore && technicalScore > careerScore) {
-    return 'technical';
+  pmKeywords.forEach(keyword => {
+    if (lowerQuery.includes(keyword)) pmScore++;
+  });
+  
+  estimationKeywords.forEach(keyword => {
+    if (lowerQuery.includes(keyword)) estimationScore++;
+  });
+  
+  console.log(`Context scores - Operations: ${operationsScore}, Career: ${careerScore}, Technical: ${technicalScore}, PM: ${pmScore}, Estimation: ${estimationScore}`);
+  
+  // Find the highest scoring context
+  const scores = [
+    { context: 'operations', score: operationsScore },
+    { context: 'career', score: careerScore },
+    { context: 'technical', score: technicalScore },
+    { context: 'project-management', score: pmScore },
+    { context: 'estimation-sales', score: estimationScore }
+  ];
+  
+  // Sort by score (highest first)
+  scores.sort((a, b) => b.score - a.score);
+  
+  // Return the highest scoring context (or operations if all scores are 0)
+  if (scores[0].score > 0) {
+    return scores[0].context as AgentContext;
   } else {
+    // Default to operations if no context was detected
     return 'operations';
   }
 }
@@ -137,7 +178,7 @@ function generateFallbackResponse(
   
   // Handle help queries
   if (lowerQuery.includes('help') || lowerQuery.includes('what can you do')) {
-    return `I can assist you with operations management, career development advice, and technical support. Please specify your query within one of these domains for a more accurate response.`;
+    return `I can assist you with operations management, career development advice, technical support, project management, and estimation & sales data. Please specify your query within one of these domains for a more accurate response.`;
   }
   
   // Context-specific responses
@@ -175,6 +216,30 @@ function generateFallbackResponse(
     }
     
     return `Technical systems are operating at optimal capacity. Security protocols and encryption standards are current with latest intelligence community requirements.`;
+  }
+  
+  if (context === 'project-management') {
+    if (lowerQuery.includes('status') || lowerQuery.includes('progress') || lowerQuery.includes('update')) {
+      return `Project Status Report [${new Date().toISOString().split('T')[0]}]:\nAll active projects are progressing according to defined milestones. Resource allocation is within planned parameters. No critical blockers identified in current sprint.`;
+    }
+    
+    if (lowerQuery.includes('timeline') || lowerQuery.includes('schedule') || lowerQuery.includes('deadline')) {
+      return `Project Timeline Assessment: Current milestone dates are tracking with original projections. Key deliverables remain on schedule with contingency plans in place for high-risk items.`;
+    }
+    
+    return `Project Management Dashboard: All projects are currently within defined scope parameters. Resource utilization is at optimal levels and team capacity is balanced across critical initiatives.`;
+  }
+  
+  if (context === 'estimation-sales') {
+    if (lowerQuery.includes('estimate') || lowerQuery.includes('quote') || lowerQuery.includes('proposal')) {
+      return `Estimation Report [${new Date().toISOString().split('T')[0]}]:\nCurrent estimation models are calibrated with latest cost factors. Historical data suggests a 95% confidence interval on estimates produced through the established protocol.`;
+    }
+    
+    if (lowerQuery.includes('sales') || lowerQuery.includes('client') || lowerQuery.includes('revenue')) {
+      return `Sales Analytics: Client engagement metrics show positive trajectory with a 12% increase in repeat client engagements. Revenue forecasts align with quarterly projections.`;
+    }
+    
+    return `Cost Estimation Status: All estimation parameters are current. Labor rates have been updated with the latest market data. Material cost indices are within acceptable variance from baseline.`;
   }
   
   // Default response
@@ -241,6 +306,53 @@ export async function processNigelQuery(
           } else if (detectedContext === 'technical') {
             // For technical queries, we provide system status information
             contextData = `SYSTEM STATUS: All systems operational\nCORE SERVICES: ONLINE\nSECURITY PROTOCOLS: ACTIVE`;
+          } else if (detectedContext === 'project-management') {
+            // For project management queries, provide project and portfolio data
+            try {
+              const projects = await storage.getProjects();
+              const portfolios = await storage.getPortfolios();
+              const resources = await storage.getResourceAssignments();
+              
+              contextData = `PROJECT MANAGEMENT DATA:\n`;
+              contextData += `- Projects: ${projects.length}\n`;
+              contextData += `- Portfolios: ${portfolios.length}\n`;
+              contextData += `- Resource Assignments: ${resources.length}\n\n`;
+              
+              if (projects.length > 0) {
+                contextData += `RECENT PROJECTS:\n`;
+                projects.slice(0, 3).forEach((project: any) => {
+                  contextData += `- ${project.name || 'Unnamed Project'} (Status: ${project.status || 'Unknown'})\n`;
+                });
+              }
+            } catch (error) {
+              console.error('Error fetching project management data:', error);
+              contextData = 'PROJECT MANAGEMENT DATA: Unable to retrieve project data at this time.';
+            }
+          } else if (detectedContext === 'estimation-sales') {
+            // For estimation queries, provide estimation and ERP data
+            try {
+              const estimations = await storage.getEstimations();
+              const erpSettings = await storage.getErpEstimationSettings();
+              
+              contextData = `ESTIMATION & SALES DATA:\n`;
+              contextData += `- Total Estimates: ${estimations.length}\n`;
+              
+              if (estimations.length > 0) {
+                contextData += `\nRECENT ESTIMATIONS:\n`;
+                estimations.slice(0, 3).forEach((est: any) => {
+                  contextData += `- ${est.clientName || 'Client'}: $${est.totalAmount || 0} (Status: ${est.status || 'Unknown'})\n`;
+                });
+              }
+              
+              if (erpSettings) {
+                contextData += `\nERP INTEGRATION:\n`;
+                contextData += `- Status: ${(erpSettings as any).integrationStatus || 'Not configured'}\n`;
+                contextData += `- Last Sync: ${(erpSettings as any).lastSyncTimestamp || 'Never'}\n`;
+              }
+            } catch (error) {
+              console.error('Error fetching estimation data:', error);
+              contextData = 'ESTIMATION DATA: Unable to retrieve estimation data at this time.';
+            }
           }
           
           // Create the user-specific message
