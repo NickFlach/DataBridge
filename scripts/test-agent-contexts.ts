@@ -8,6 +8,7 @@
 import { processNigelQuery } from '../server/nigelService';
 import { storage } from '../server/storage';
 import { User, TeamMember } from '../shared/schema';
+import { nigelAgent } from '../server/agent';
 
 async function testAgentContexts() {
   // Preset user ID to test with
