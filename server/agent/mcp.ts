@@ -219,15 +219,30 @@ export class ModelContextProtocol {
       // Process the query through the appropriate context-specific MCP
       console.log(`MCP processing query using ${context} context`);
       
-      switch (context) {
-        case 'operations':
-          return await operationsMCP.processQuery(query, user, teamMember, fullContextData);
-        case 'technical':
-          return await technicalMCP.processQuery(query, user, teamMember, fullContextData);
-        case 'career':
-          return await careerMCP.processQuery(query, user, teamMember, fullContextData);
-        default:
-          throw new Error(`Unknown context: ${context}`);
+      try {
+        // First attempt to use specialized context processors
+        switch (context) {
+          case 'operations':
+            return await operationsMCP.processQuery(query, user, teamMember, fullContextData);
+          case 'technical':
+            return await technicalMCP.processQuery(query, user, teamMember, fullContextData);
+          case 'career':
+            return await careerMCP.processQuery(query, user, teamMember, fullContextData);
+          default:
+            throw new Error(`Unknown context: ${context}`);
+        }
+      } catch (specializedError) {
+        // If specialized processors fail, use the generic modelRouter as fallback
+        console.error(`Specialized ${context} processor failed, falling back to modelRouter:`, specializedError);
+        
+        // Import the modelRouter from its module using dynamic import to avoid circular dependencies
+        const { modelRouter } = await import('./modelRouter');
+        
+        // Prepare the message with full context for the modelRouter
+        const userMessage = `${userContext}\n\n${contextData ? contextData + '\n\n' : ''}QUERY: ${query}`;
+        
+        // Use the modelRouter with the appropriate system prompt
+        return await modelRouter.processQuery(userMessage, systemPrompt, context);
       }
     } catch (error) {
       console.error('Error in MCP processing:', error);

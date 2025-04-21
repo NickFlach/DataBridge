@@ -84,6 +84,7 @@ export class NigelAgent {
   
   /**
    * Process a user query through the MCP/OCP hybrid architecture
+   * with support for Project Management and Estimation & Sales contexts
    */
   async processQuery(
     query: string,
@@ -120,6 +121,48 @@ export class NigelAgent {
       
       console.log(`Query will be processed in ${this.activeContext} context`);
       
+      // Check if this is a Project Management or Estimation & Sales query
+      const isPmQuery = this.isProjectManagementQuery(query);
+      const isEstimationQuery = this.isEstimationSalesQuery(query);
+      
+      if (isPmQuery || isEstimationQuery) {
+        // For Project Management and Estimation queries, we'll use a specialized approach
+        try {
+          // Get appropriate contextual data
+          let contextData = await this.getModuleSpecificContextData(
+            isPmQuery ? 'project-management' : 'estimation-sales',
+            user,
+            teamMember
+          );
+          
+          // Use modelRouter directly with specialized prompt for these modules
+          const { modelRouter } = await import('./modelRouter');
+          
+          // Create specialized system prompt for PM/Estimation
+          const systemPrompt = isPmQuery 
+            ? this.getProjectManagementSystemPrompt()
+            : this.getEstimationSalesSystemPrompt();
+            
+          const userContext = teamMember 
+            ? `USER: ${teamMember.codeName || "Agent"}, ROLE: ${teamMember.role}, CLEARANCE: ${teamMember.clearanceLevel || 'STANDARD'}`
+            : `USER: Agent, ROLE: ${user.role}`;
+          
+          const userMessage = `${userContext}\n\n${contextData ? contextData + '\n\n' : ''}QUERY: ${query}`;
+          
+          // Process with specialized module handling
+          const response = await modelRouter.processQuery(userMessage, systemPrompt);
+          
+          // Store in agent memory
+          this.recordConversation(userId, query, response, this.activeContext);
+          
+          return response;
+        } catch (moduleError) {
+          console.error('Module-specific processing error:', moduleError);
+          // Will fall through to standard processing
+        }
+      }
+      
+      // Standard processing path
       // Approach 1: First check if OCP can directly handle the query with specialized handlers
       try {
         // Use OCP to execute the command
@@ -182,6 +225,127 @@ export class NigelAgent {
       console.error('Critical error in Nigel Agent processing:', error);
       return 'I encountered an issue while processing your request. Please try again shortly.';
     }
+  }
+  
+  /**
+   * Check if query is related to Project Management
+   */
+  private isProjectManagementQuery(query: string): boolean {
+    const lowerQuery = query.toLowerCase();
+    const pmKeywords = [
+      'project', 'task', 'wbs', 'timeline', 'deadline', 'milestone', 
+      'gantt', 'schedule', 'resource', 'allocation', 'project manager',
+      'dependencies', 'critical path', 'deliverable', 'sprint'
+    ];
+    
+    return pmKeywords.some(keyword => lowerQuery.includes(keyword));
+  }
+  
+  /**
+   * Check if query is related to Estimation & Sales
+   */
+  private isEstimationSalesQuery(query: string): boolean {
+    const lowerQuery = query.toLowerCase();
+    const estKeywords = [
+      'estimate', 'bid', 'quote', 'proposal', 'cost', 'budget', 'price',
+      'client', 'erp', 'sales', 'revenue', 'profit', 'margin', 'expense',
+      'material', 'labor', 'subcontract', 'travel', 'integration'
+    ];
+    
+    return estKeywords.some(keyword => lowerQuery.includes(keyword));
+  }
+  
+  /**
+   * Get specialized context data for Project Management and Estimation modules
+   */
+  private async getModuleSpecificContextData(
+    module: 'project-management' | 'estimation-sales',
+    user: User,
+    teamMember: TeamMember | undefined
+  ): Promise<string> {
+    let contextData = '';
+    
+    try {
+      if (module === 'project-management') {
+        // Fetch project management related data
+        const projects = await storage.getProjects();
+        const portfolios = await storage.getPortfolios();
+        const resources = await storage.getResourceAssignments();
+        
+        contextData = `PROJECT DATA: ${projects.length} active projects\n`;
+        contextData += `PORTFOLIO DATA: ${portfolios.length} portfolios\n`;
+        contextData += `RESOURCE ASSIGNMENTS: ${resources.length} resource assignments\n`;
+        
+        // Add details for a few recent projects
+        if (projects.length > 0) {
+          contextData += 'RECENT PROJECTS:\n';
+          projects.slice(0, 3).forEach(project => {
+            contextData += `- ${project.name} (Status: ${project.status})\n`;
+          });
+        }
+      } else {
+        // Fetch estimation & sales related data
+        const estimations = await storage.getEstimations();
+        
+        contextData = `ESTIMATIONS DATA: ${estimations.length} estimates\n`;
+        
+        // Add details for a few recent estimations
+        if (estimations.length > 0) {
+          contextData += 'RECENT ESTIMATIONS:\n';
+          estimations.slice(0, 3).forEach(est => {
+            contextData += `- ${est.clientName}: $${est.totalAmount} (Status: ${est.status})\n`;
+          });
+        }
+        
+        // Add ERP integration status if available
+        const erpSettings = await storage.getErpEstimationSettings();
+        if (erpSettings) {
+          contextData += `ERP INTEGRATION: ${erpSettings.integrationStatus}\n`;
+          contextData += `LAST SYNC: ${erpSettings.lastSyncTimestamp}\n`;
+        }
+      }
+    } catch (error) {
+      console.error(`Error fetching ${module} context data:`, error);
+      contextData = `${module.toUpperCase()} MODULE: Data unavailable at this time.`;
+    }
+    
+    return contextData;
+  }
+  
+  /**
+   * Get specialized system prompt for Project Management
+   */
+  private getProjectManagementSystemPrompt(): string {
+    return `You are Nigel, a Project Management expert in the VANGUARD intelligence system.
+Your primary functions related to project management are:
+
+1. PROJECT TRACKING: Provide status updates, timeline information, and resource allocation insights.
+2. RESOURCE MANAGEMENT: Help assign team members to projects and optimize resource utilization.
+3. PORTFOLIO OVERSIGHT: Track multiple projects and provide rollup reporting.
+
+Current date: ${new Date().toISOString().split('T')[0]}
+Security Context: CLASSIFIED
+
+Focus on providing actionable project insights and clear status information.
+`;
+  }
+  
+  /**
+   * Get specialized system prompt for Estimation & Sales
+   */
+  private getEstimationSalesSystemPrompt(): string {
+    return `You are Nigel, an Estimation & Sales expert in the VANGUARD intelligence system.
+Your primary functions related to estimation and sales are:
+
+1. COST ESTIMATION: Help create and analyze estimates for labor, materials, and expenses.
+2. PROPOSAL SUPPORT: Provide data for client proposals and quotes.
+3. ERP INTEGRATION: Assist with integrating estimation data with ERP systems.
+
+Current date: ${new Date().toISOString().split('T')[0]}
+Security Context: CLASSIFIED
+
+Focus on providing accurate cost estimates and business intelligence.
+`;
   }
   
   /**
