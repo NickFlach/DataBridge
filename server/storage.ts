@@ -17,7 +17,17 @@ import {
   // Encrypted communication
   encryptedMessages, type EncryptedMessage, type InsertEncryptedMessage,
   // Security monitoring
-  securityThreats, type SecurityThreat, type InsertSecurityThreat
+  securityThreats, type SecurityThreat, type InsertSecurityThreat,
+  // Project Management
+  portfolios, type Portfolio, 
+  projects, type Project,
+  wbsItems, type WbsItem,
+  resourceAssignments,
+  // Estimation & Sales
+  estimations,
+  laborEstimates,
+  materialItems,
+  erpEstimationSettings
 } from "@shared/schema";
 import { eq, and, desc, isNull, or } from 'drizzle-orm';
 import { db } from './db';
@@ -130,6 +140,21 @@ export interface IStorage {
   createSecurityThreat(threat: InsertSecurityThreat): Promise<SecurityThreat>;
   updateSecurityThreatBlockStatus(id: number, blockedStatus: string): Promise<SecurityThreat | undefined>;
   updateSecurityThreatByIp(ipAddress: string, blockedStatus: string): Promise<SecurityThreat[]>;
+  
+  // Project Management operations
+  getProjects(): Promise<Project[]>;
+  getProject(id: number): Promise<Project | undefined>;
+  getPortfolios(): Promise<Portfolio[]>;
+  getPortfolio(id: number): Promise<Portfolio | undefined>;
+  getWbsItems(projectId?: number): Promise<WbsItem[]>;
+  getResourceAssignments(): Promise<any[]>; // ResourceAssignment
+  
+  // Estimation & Sales operations
+  getEstimations(): Promise<any[]>; // Estimation
+  getEstimation(id: number): Promise<any | undefined>; // Estimation
+  getLaborEstimates(estimationId?: number): Promise<any[]>; // LaborEstimate
+  getMaterialItems(estimationId?: number): Promise<any[]>; // MaterialItem
+  getErpEstimationSettings(): Promise<any | undefined>; // ErpEstimationSettings
 }
 
 export class MemStorage implements IStorage {
@@ -1883,6 +1908,122 @@ export class DrizzleStorage implements IStorage {
       .where(eq(zkBadges.id, id))
       .returning();
     return results[0];
+  }
+
+  // Project Management operations
+  async getProjects(): Promise<Project[]> {
+    try {
+      // Attempt to fetch from the projects table, if it exists
+      return await db.select().from(projects);
+    } catch (error) {
+      console.warn('Projects table may not exist yet:', error);
+      // Return empty array if table doesn't exist
+      return [];
+    }
+  }
+
+  async getProject(id: number): Promise<Project | undefined> {
+    try {
+      const results = await db.select().from(projects).where(eq(projects.id, id));
+      return results[0];
+    } catch (error) {
+      console.warn('Projects table may not exist yet:', error);
+      return undefined;
+    }
+  }
+
+  async getPortfolios(): Promise<Portfolio[]> {
+    try {
+      return await db.select().from(portfolios);
+    } catch (error) {
+      console.warn('Portfolios table may not exist yet:', error);
+      return [];
+    }
+  }
+
+  async getPortfolio(id: number): Promise<Portfolio | undefined> {
+    try {
+      const results = await db.select().from(portfolios).where(eq(portfolios.id, id));
+      return results[0];
+    } catch (error) {
+      console.warn('Portfolios table may not exist yet:', error);
+      return undefined;
+    }
+  }
+
+  async getWbsItems(projectId?: number): Promise<WbsItem[]> {
+    try {
+      if (projectId) {
+        return await db.select().from(wbsItems).where(eq(wbsItems.projectId, projectId));
+      }
+      return await db.select().from(wbsItems);
+    } catch (error) {
+      console.warn('WBS Items table may not exist yet:', error);
+      return [];
+    }
+  }
+
+  async getResourceAssignments(): Promise<any[]> {
+    try {
+      return await db.select().from(resourceAssignments);
+    } catch (error) {
+      console.warn('Resource Assignments table may not exist yet:', error);
+      return [];
+    }
+  }
+
+  // Estimation & Sales operations
+  async getEstimations(): Promise<any[]> {
+    try {
+      return await db.select().from(estimations);
+    } catch (error) {
+      console.warn('Estimations table may not exist yet:', error);
+      return [];
+    }
+  }
+
+  async getEstimation(id: number): Promise<any | undefined> {
+    try {
+      const results = await db.select().from(estimations).where(eq(estimations.id, id));
+      return results[0];
+    } catch (error) {
+      console.warn('Estimations table may not exist yet:', error);
+      return undefined;
+    }
+  }
+
+  async getLaborEstimates(estimationId?: number): Promise<any[]> {
+    try {
+      if (estimationId) {
+        return await db.select().from(laborEstimates).where(eq(laborEstimates.estimationId, estimationId));
+      }
+      return await db.select().from(laborEstimates);
+    } catch (error) {
+      console.warn('Labor Estimates table may not exist yet:', error);
+      return [];
+    }
+  }
+
+  async getMaterialItems(estimationId?: number): Promise<any[]> {
+    try {
+      if (estimationId) {
+        return await db.select().from(materialItems).where(eq(materialItems.estimationId, estimationId));
+      }
+      return await db.select().from(materialItems);
+    } catch (error) {
+      console.warn('Material Items table may not exist yet:', error);
+      return [];
+    }
+  }
+
+  async getErpEstimationSettings(): Promise<any | undefined> {
+    try {
+      const results = await db.select().from(erpEstimationSettings);
+      return results[0];
+    } catch (error) {
+      console.warn('ERP Estimation Settings table may not exist yet:', error);
+      return undefined;
+    }
   }
 }
 
