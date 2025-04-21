@@ -3,21 +3,37 @@
  * NIGEL AI AGENT FRAMEWORK - MCP/OCP HYBRID ARCHITECTURE
  * =========================================================================
  * 
- * This framework implements a hybrid approach with two distinct protocols:
+ * FUTURE DEVELOPER NOTE:
+ * This framework implements a resilient hybrid approach with two distinct protocols
+ * designed for fault tolerance and extensibility:
  * 
  * 1. MODEL CONTEXT PROTOCOL (MCP) - The "brain" that:
- *    - Detects and understands query context
+ *    - Detects and understands query context across 5 domains
+ *      (operations, career, technical, project-management, estimation-sales)
  *    - Selects appropriate models and processing methods
  *    - Generates responses based on contextual understanding
+ *    - Maintains conversation memory for improved context detection
  * 
  * 2. OPERATIONAL COMMAND PROTOCOL (OCP) - The "hands" that:
  *    - Executes domain-specific actions in the system
  *    - Interacts with databases and system resources
  *    - Gathers contextual data to enhance understanding
- *    - Maintains system state and monitoring
+ *    - Maintains system state and security monitoring
+ *    - Provides direct command execution capabilities
  * 
- * Together, these protocols create a sophisticated agent architecture
- * that combines natural language understanding with autonomous action.
+ * ARCHITECTURE HIGHLIGHTS:
+ * - Multi-layered fallback system to ensure high availability
+ * - Auto-context detection for seamless user experience
+ * - Module-specific specialized handlers for new features
+ * - Memory system to track conversations and generate insights
+ * 
+ * IMPLEMENTATION DETAILS:
+ * - The agent will first try to use the OCP for direct command execution
+ * - If that fails, it will use MCP with context-specific data from OCP
+ * - If all else fails, it has hardcoded fallback responses
+ * - Project Management and Estimation have specialized processing paths
+ * 
+ * See also: mcp.ts, ocp.ts, and modelRouter.ts for implementation details
  * =========================================================================
  */
 
