@@ -11,7 +11,7 @@ import { storage } from './storage';
 // Create a test user
 const testUser: User = {
   id: 999,
-  username: 'testuser',
+  accessCode: 'TEST123',
   password: 'password',
   role: 'Administrator',
   createdAt: new Date(),
@@ -101,7 +101,5 @@ async function runAllTests() {
 // Export functions for use in other files
 export { runAllTests, testContextDetection, testQueryProcessing };
 
-// Execute tests if run directly
-if (require.main === module) {
-  runAllTests().catch(console.error);
-}
+// Execute tests immediately since this is an ES module
+runAllTests().catch(console.error);
