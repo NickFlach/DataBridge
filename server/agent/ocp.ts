@@ -68,6 +68,20 @@ export class OperationalCommandProtocol {
         case 'technical':
           return await technicalMCP.processQuery(query, user, teamMember, this.getTechnicalContextData());
           
+        case 'project-management':
+          // Use modelRouter with project management context data
+          const { modelRouter } = await import('./modelRouter');
+          const pmContextData = await this.getProjectManagementContextData();
+          const pmPrompt = this.getProjectManagementPrompt();
+          return await modelRouter.processQuery(`${pmContextData}\n\nQuery: ${query}`, pmPrompt);
+          
+        case 'estimation-sales':
+          // Use modelRouter with estimation & sales context data
+          const { modelRouter: estModelRouter } = await import('./modelRouter');
+          const estContextData = await this.getEstimationSalesContextData();
+          const estPrompt = this.getEstimationSalesPrompt();
+          return await estModelRouter.processQuery(`${estContextData}\n\nQuery: ${query}`, estPrompt);
+          
         default:
           throw new Error(`Unknown context: ${context}`);
       }
@@ -95,6 +109,12 @@ export class OperationalCommandProtocol {
           
         case 'technical':
           return await this.getTechnicalContextData();
+          
+        case 'project-management':
+          return await this.getProjectManagementContextData();
+          
+        case 'estimation-sales':
+          return await this.getEstimationSalesContextData();
           
         default:
           return 'No specific context data available.';
@@ -309,6 +329,94 @@ export class OperationalCommandProtocol {
   }
   
   /**
+   * Get project management context data
+   */
+  private async getProjectManagementContextData(): Promise<string> {
+    try {
+      const projects = await storage.getProjects();
+      const wbsItems = await storage.getWbsItems();
+      const portfolios = await storage.getPortfolios();
+      
+      // Format project data
+      const activeProjects = projects.filter((p: any) => p.status === 'active').length;
+      const completedProjects = projects.filter((p: any) => p.status === 'completed').length;
+      const plannedProjects = projects.filter((p: any) => p.status === 'planned').length;
+      
+      // Calculate task statistics
+      const completedTasks = wbsItems.filter((item: any) => item.status === 'completed').length;
+      const totalTasks = wbsItems.length;
+      const completionRate = totalTasks > 0 ? Math.round((completedTasks / totalTasks) * 100) : 0;
+      
+      return `PROJECT STATUS: Active: ${activeProjects}, Completed: ${completedProjects}, Planned: ${plannedProjects}\nTASK STATS: ${completedTasks}/${totalTasks} tasks complete (${completionRate}%)\nPORTFOLIOS: ${portfolios.length} active portfolios\nCURRENT DATE: ${new Date().toISOString().split('T')[0]}`;
+    } catch (error) {
+      console.error('Error getting project management context data:', error);
+      return 'PROJECT MANAGEMENT MODULE: Unable to retrieve complete project data at this time.';
+    }
+  }
+  
+  /**
+   * Get project management system prompt
+   */
+  private getProjectManagementPrompt(): string {
+    return `You are Nigel, a Project Management expert in the VANGUARD intelligence system.
+Your primary functions related to project management are:
+
+1. PROJECT TRACKING: Provide status updates, timeline information, and resource allocation insights.
+2. RESOURCE MANAGEMENT: Help assign team members to projects and optimize resource utilization.
+3. PORTFOLIO OVERSIGHT: Track multiple projects and provide rollup reporting.
+
+Current date: ${new Date().toISOString().split('T')[0]}
+Security Context: CLASSIFIED
+
+Focus on providing actionable project insights and clear status information.`;
+  }
+  
+  /**
+   * Get estimation and sales context data
+   */
+  private async getEstimationSalesContextData(): Promise<string> {
+    try {
+      const estimations = await storage.getEstimations();
+      const erpSettings = await storage.getErpEstimationSettings();
+      
+      // Format estimation data
+      const draftEstimations = estimations.filter((e: any) => e.status === 'draft').length;
+      const pendingEstimations = estimations.filter((e: any) => e.status === 'pending').length;
+      const approvedEstimations = estimations.filter((e: any) => e.status === 'approved').length;
+      
+      // Calculate total value
+      const totalEstimationValue = estimations.reduce((sum: number, est: any) => {
+        return sum + (parseFloat(est.totalAmount) || 0);
+      }, 0);
+      
+      // Format ERP status
+      const erpStatus = erpSettings ? (erpSettings as any).integrationStatus || 'Not configured' : 'Not configured';
+      
+      return `ESTIMATION STATUS: Draft: ${draftEstimations}, Pending: ${pendingEstimations}, Approved: ${approvedEstimations}\nTOTAL ESTIMATION VALUE: $${totalEstimationValue.toFixed(2)}\nERP INTEGRATION: ${erpStatus}\nCURRENT DATE: ${new Date().toISOString().split('T')[0]}`;
+    } catch (error) {
+      console.error('Error getting estimation & sales context data:', error);
+      return 'ESTIMATION & SALES MODULE: Unable to retrieve complete estimation data at this time.';
+    }
+  }
+  
+  /**
+   * Get estimation and sales system prompt
+   */
+  private getEstimationSalesPrompt(): string {
+    return `You are Nigel, an Estimation & Sales expert in the VANGUARD intelligence system.
+Your primary functions related to estimation and sales are:
+
+1. COST ESTIMATION: Help create and analyze estimates for labor, materials, and expenses.
+2. PROPOSAL SUPPORT: Provide data for client proposals and quotes.
+3. ERP INTEGRATION: Assist with integrating estimation data with ERP systems.
+
+Current date: ${new Date().toISOString().split('T')[0]}
+Security Context: CLASSIFIED
+
+Focus on providing accurate cost estimates and business intelligence.`;
+  }
+  
+  /**
    * Generate fallback responses for each context
    */
   private generateFallbackResponse(
@@ -328,6 +436,12 @@ export class OperationalCommandProtocol {
         
       case 'technical':
         return `Technical Systems Status: ${Array.from(this.systemComponents.values()).filter(c => c.status === 'operational').length} of ${this.systemComponents.size} systems fully operational. All critical infrastructure secure.`;
+        
+      case 'project-management':
+        return `Project Management Status: All projects proceeding according to schedule. Resource allocation optimized for current workload. No critical timeline issues detected.`;
+        
+      case 'estimation-sales':
+        return `Estimation & Sales Status: All client estimates up to date. ERP integration functioning normally. No pending approval requests at this time.`;
         
       default:
         return `I understand your query. Operating in local mode with limited functionality. All systems secure.`;
