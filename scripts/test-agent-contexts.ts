@@ -10,53 +10,27 @@ import { storage } from '../server/storage';
 import { User, TeamMember } from '../shared/schema';
 
 async function testAgentContexts() {
-  // Get a real user from the database if possible
-  let user: User | undefined;
-  let teamMember: TeamMember | undefined;
+  // Preset user ID to test with
+  let userId = 1;
 
   try {
     // Try to get a real user from the database
     const users = await storage.getAllUsers();
     if (users.length > 0) {
-      user = users[0];
-      console.log(`Using existing user: ${user.codeName || user.id}`);
+      userId = users[0].id;
+      console.log(`Using existing user with ID: ${userId}`);
       
       // Get the matching team member
-      teamMember = await storage.getTeamMemberByUserId(user.id);
+      const teamMember = await storage.getTeamMemberByUserId(userId);
       if (teamMember) {
-        console.log(`Using existing team member: ${teamMember.codeName || teamMember.id}`);
+        console.log(`Using existing team member: ${teamMember.codeName || 'ID:' + teamMember.id}`);
       }
+    } else {
+      console.log(`No users found in database. Using default ID: ${userId}`);
     }
   } catch (error) {
     console.warn('Could not fetch real users from database:', error);
-  }
-
-  // If we couldn't get real data, create mock data
-  if (!user) {
-    console.log('Creating mock user and team member...');
-    user = {
-      id: 1,
-      accessCode: 'TEST123',
-      passwordHash: '',
-      role: 'Administrator',
-      codeName: 'ORACLE',
-      createdAt: new Date(),
-      updatedAt: new Date()
-    } as User;
-    
-    teamMember = {
-      id: 1,
-      userId: 1,
-      role: 'Technical Lead',
-      status: 'active',
-      clearanceLevel: 'TOP_SECRET',
-      specialization: 'Systems Architecture',
-      codeName: 'ORACLE',
-      initials: 'ORA',
-      color: '#FF0000',
-      createdAt: new Date(),
-      updatedAt: new Date()
-    } as TeamMember;
+    console.log(`Continuing with default user ID: ${userId}`);
   }
   
   // Test queries for different contexts
@@ -92,12 +66,12 @@ async function testAgentContexts() {
     
     try {
       // Process the query using processNigelQuery from nigelService
-      const response = await processNigelQuery(test.query, user.id);
+      const response = await processNigelQuery(test.query, userId);
       
       console.log(`✅ RESPONSE RECEIVED (truncated):`);
       console.log(`${response.substring(0, 150)}${response.length > 150 ? '...' : ''}`);
     } catch (error) {
-      console.error(`❌ ERROR: ${error.message}`);
+      console.error(`❌ ERROR: ${error.message || error}`);
     }
     
     console.log('\n' + '-'.repeat(60));
