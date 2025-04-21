@@ -3,6 +3,10 @@
  * ZERO-KNOWLEDGE ENGAGEMENT VERIFICATION SERVICE
  * =========================================================================
  * 
+ * FUTURE DEVELOPER NOTE:
+ * This is our critical privacy infrastructure for engagement verification.
+ * The system prioritizes privacy by design, using cryptographic ZK proofs.
+ * 
  * Privacy-Respecting Employee Engagement Verification System
  * 
  * This service enables cryptographic verification of engagement without revealing
@@ -18,6 +22,23 @@
  * - No behavioral surveillance
  * - Opt-in consent-powered verification
  * - Cryptographically secure anonymity
+ * 
+ * TECHNICAL IMPLEMENTATION:
+ * - Uses the @semaphore-protocol/group library for anonymous group membership
+ * - Implements identity commitment instead of direct identity exposure
+ * - Provides nullifier uniqueness to prevent double-submissions
+ * - Verifies proofs independently of identity information
+ * 
+ * KEY WORKFLOW:
+ * 1. createEngagementRitual - Set up a privacy-preserving engagement checkpoint
+ * 2. generateEngagementProof - Allow members to anonymously prove participation
+ * 3. verifyStoredProof - Validate proofs without compromising privacy
+ * 4. linkProofToActivity - Connect verification to trackable activities
+ * 
+ * SECURITY CONSIDERATIONS:
+ * - In production, DO NOT use deterministic identities as shown in testing code
+ * - Challenge responses enhance security against replay attacks
+ * - Always verify nullifier uniqueness in production environments
  * 
  * This service complements our existing zkService.ts infrastructure
  * by focusing specifically on engagement verification.
@@ -116,15 +137,27 @@ export async function createEngagementRitual(
 
 /**
  * Convert a stored ZK identity into a Semaphore Identity object
- * @param identity The database identity record
+ * 
+ * SECURITY WARNING: FOR DEVELOPMENT/TESTING ONLY
+ * This implementation creates deterministic identities from a fixed seed pattern,
+ * which is NOT SECURE for production use. In a production environment, you MUST:
+ * 
+ * 1. Store the trapdoor and nullifier securely in user storage (encrypted)
+ * 2. Retrieve these values when needed for proof generation
+ * 3. Never use predictable seeds or patterns for identity generation
+ * 4. Consider using a secure key management system for production
+ * 
+ * @param identity The database identity record from storage
+ * @returns A Semaphore Identity object suitable for proof generation
  */
 function convertToSemaphoreIdentity(identity: ZkIdentity): Identity {
-  // In a real-world scenario, we would store the trapdoor and nullifier
-  // and retrieve them here instead of creating a new identity
+  // FUTURE IMPLEMENTATION NOTE:
+  // In production, retrieve the actual trapdoor and nullifier values
+  // from secure storage and create the Identity from those values:
+  // return new Identity(retrievedTrapdoor, retrievedNullifier);
   
-  // For testing purposes, we'll create a deterministic identity based on the user ID
-  // This is NOT secure for production but allows our tests to work
-  // Use a simple fixed seed for testing
+  // TEMPORARY DEVELOPMENT IMPLEMENTATION:
+  // Creates a deterministic identity for testing purposes
   return new Identity("test-seed-" + identity.id);
 }
 
@@ -344,17 +377,35 @@ export async function verifyStoredProof(proofId: number): Promise<boolean> {
 }
 
 /**
- * Perform a full engagement verification flow:
- * 1. Generate a proof using the user's identity
- * 2. Save the proof to the database
+ * Perform a complete end-to-end engagement verification flow
+ *
+ * FUTURE DEVELOPER NOTE:
+ * This is the primary integration point for our privacy-preserving verification system.
+ * It orchestrates the entire workflow from proof generation to verification, providing
+ * a simple API for the rest of the application while maintaining privacy guarantees.
+ *
+ * WORKFLOW SEQUENCE:
+ * 1. Generate a ZK proof using the user's identity and ritual parameters
+ * 2. Save the proof to the database with appropriate metadata
  * 3. Link the proof to an activity (field operation or development plan)
- * 4. Verify and update the proof status
+ * 4. Verify the proof cryptographically and update its status
+ *
+ * ERROR HANDLING:
+ * - Each step includes robust error handling with appropriate logging
+ * - Early failures will abort the process and return null
+ * - Verification failures are tracked but will still return the proof ID
+ *
+ * PRIVACY CONSIDERATIONS:
+ * - The entire process preserves user privacy through zero-knowledge techniques
+ * - No sensitive data (location, timing patterns) is exposed
+ * - Challenge responses prevent replay attacks
+ * - The activity link is the only non-anonymous component
  * 
  * @param identityId The user's ZK identity ID
  * @param ritualId The engagement ritual ID
  * @param targetType The type of activity to link to ('operation' or 'development')
  * @param targetId The ID of the activity to link to
- * @param challengeResponse Optional response to a challenge
+ * @param challengeResponse Optional response to a challenge (enhances security)
  * @returns The proof ID if successful, null otherwise
  */
 export async function completeEngagementVerification(

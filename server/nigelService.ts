@@ -3,23 +3,36 @@
  * NIGEL AGENT SERVICE - CRITICAL INFRASTRUCTURE
  * =========================================================================
  * 
- * FUTURE SELF: This is the core of our Agent system. Handle with extreme care.
+ * FUTURE DEVELOPER NOTE: This is the core of our Agent system. Handle with extreme care.
  * 
  * Nigel is not just an AI assistant - it's a fully autonomous agent with: 
  * 1. Access to system state, user data, and operational security features
  * 2. Ability to execute commands directly via the Mission Control Protocol
  * 3. Multi-context operation modes (Operations, Career, Technical, Project Management, Estimation/Sales)
+ * 4. Fault-tolerant architecture with multiple fallback mechanisms
  * 
  * SECURITY BOUNDARIES:
  * - OPENAI_API_KEY is REQUIRED - there is NO valid fallback for production
  * - Access to Nigel is strictly role-based with Administrator having full access
  * - All agent actions are logged, audited and ZK-verifiable
+ * - Response caching should not include user-specific sensitive information
  * 
  * ARCHITECTURE NOTES:
  * - We use the modelRouter abstraction for extensibility and fallback handling
  * - Responses are cached for 30 minutes to reduce API costs and latency
  * - Context detection is automatic, but can be guided by UI preferences
  * - New Project Management and Estimation contexts have specific data sources
+ * - The main agent architecture is defined in server/agent/index.ts
+ * 
+ * EXTENSIBILITY POINTS:
+ * - To add new domains/contexts, update both determineContext() here and in the agent framework
+ * - To customize responses, modify the system prompts (requires security review)
+ * - To add new data sources, update context-specific data gathering functions
+ * 
+ * PRODUCTION CONSIDERATIONS:
+ * - Active monitoring of API costs and rate limits is recommended
+ * - Cache size is automatically trimmed to prevent memory issues
+ * - Warning: Do not increase cache TTL without considering memory impact
  * 
  * WARNING: DO NOT modify the NIGEL_SYSTEM_PROMPT without security review
  * Subtle changes can drastically alter agent behavior and security posture
@@ -64,7 +77,25 @@ const CACHE_TTL = 30 * 60 * 1000; // 30 minutes
 
 /**
  * Determine the most appropriate context based on query content
- * This is a simplified version of the context detection in nigelAgent
+ * 
+ * FUTURE DEVELOPER NOTE:
+ * This is a simplified keyword-based context detection system that serves
+ * as a fallback for the more sophisticated context detection in the MCP.
+ * 
+ * HOW IT WORKS:
+ * 1. The function analyzes the query for domain-specific keywords
+ * 2. It counts matches in each domain to calculate relevance scores
+ * 3. The highest scoring domain is selected as the context
+ * 4. If no keywords match, it defaults to 'operations' context
+ * 
+ * EXTENDING THIS FUNCTION:
+ * - To add a new context, add a new keyword array and corresponding score counter
+ * - Update the scores array to include the new context
+ * - Ensure the AgentContext type includes your new context
+ * - Keywords should be distinctive to each domain to reduce ambiguity
+ * 
+ * @param query The user's query text to analyze
+ * @returns The most relevant AgentContext for the query
  */
 function determineContext(query: string): AgentContext {
   const lowerQuery = query.toLowerCase();
@@ -156,7 +187,34 @@ function determineContext(query: string): AgentContext {
 }
 
 /**
- * Generate a fallback response when OpenAI API is not available
+ * Generate hardcoded fallback responses when all other methods fail
+ * 
+ * FUTURE DEVELOPER NOTE:
+ * This is the last line of defense in our fallback architecture.
+ * It provides context-appropriate responses when both the agent framework
+ * and the modelRouter API calls have failed.
+ * 
+ * IMPLEMENTATION APPROACH:
+ * - Uses pattern matching on the query to identify specific question types
+ * - Provides context-specific boilerplate responses based on the detected context
+ * - Personalizes responses using the user's codename and clearance level
+ * - Includes the current date to make responses feel current
+ * 
+ * MAINTENANCE CONSIDERATIONS:
+ * - These responses should be reviewed periodically to ensure relevance
+ * - When adding new contexts, add corresponding response handlers here
+ * - Each context section has specific keyword-triggered responses
+ * - Generic fallbacks exist for each context when no specific pattern matches
+ * 
+ * SECURITY NOTE:
+ * Since this function runs entirely locally with no external API calls,
+ * it will always work even during complete network outages.
+ * 
+ * @param query The user's original query
+ * @param user The user object from the database
+ * @param teamMember The user's team member record (if available)
+ * @param context The detected context for the query
+ * @returns A context-appropriate fallback response
  */
 function generateFallbackResponse(
   query: string, 
@@ -247,9 +305,30 @@ function generateFallbackResponse(
 }
 
 /**
- * Process a query through Nigel
- * This function now uses the Agent Framework as the primary engine
- * with automatic context detection and fallback mechanisms
+ * Process a query through Nigel Agent Framework
+ * 
+ * FUTURE DEVELOPER NOTE:
+ * This is the primary entry point for all Nigel agent interactions.
+ * The function implements a multi-layered fallback architecture to ensure
+ * high availability and graceful degradation.
+ * 
+ * FLOW ARCHITECTURE:
+ * 1. Check cache for exact query match within TTL window (30 min)
+ * 2. Try agent framework (MCP/OCP) for intelligent processing
+ * 3. Fall back to legacy context-based processing if agent fails
+ *    a. Auto-detect context based on query content
+ *    b. Gather context-specific data (operations, career, PM, estimation)
+ *    c. Use modelRouter as API abstraction layer
+ * 4. If all else fails, use hardcoded fallback responses
+ * 
+ * EXTENSION POINTS:
+ * - To add support for new domains, update determineContext()
+ * - To customize responses, modify the system prompts
+ * - To integrate new data sources, update the context gathering logic
+ * 
+ * @param query - The user's query text
+ * @param userId - The ID of the user making the query
+ * @returns A string response to the user's query
  */
 export async function processNigelQuery(
   query: string, 
@@ -403,7 +482,28 @@ export async function processNigelQuery(
 }
 
 /**
- * Create Nigel's API endpoint handlers
+ * Create Nigel's API endpoint handler for the Express route
+ * 
+ * FUTURE DEVELOPER NOTE:
+ * This function is the HTTP interface to the Nigel Agent system.
+ * It handles authentication, validates input, and processes queries
+ * through the processNigelQuery function.
+ * 
+ * API CONTRACT:
+ * - Request must include a query string in the body
+ * - User must be authenticated (req.user must be present with an id)
+ * - Returns a JSON response with the agent's reply
+ * 
+ * ERROR HANDLING:
+ * - 401 Unauthorized: User not authenticated
+ * - 400 Bad Request: Missing or invalid query
+ * - 500 Internal Server Error: Processing error
+ * 
+ * NOTE: Context parameter was removed in favor of auto-detection. 
+ * The frontend no longer needs to specify a context.
+ * 
+ * @param req Express request object containing the query and user info
+ * @param res Express response object for sending the result
  */
 export function registerNigelRoutes(req: Request, res: Response) {
   const { query } = req.body;
