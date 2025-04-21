@@ -481,6 +481,21 @@ Focus on providing accurate cost estimates and business intelligence.
     
     return true;
   }
+  
+  /**
+   * Public method to detect context from a query
+   * This is used for testing and external access to context detection
+   */
+  async detectQueryContext(query: string): Promise<AgentContext> {
+    // Prepare recent conversations for context detection
+    const recentConversations = this.memory.conversations
+      .sort((a, b) => b.timestamp - a.timestamp)
+      .slice(0, 5)
+      .map(item => ({ query: item.query, context: item.context }));
+      
+    // Use the MCP to determine context
+    return mcp.determineContext(query, recentConversations);
+  }
 }
 
 // Export a singleton instance
