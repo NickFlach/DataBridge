@@ -102,6 +102,9 @@ app.use((req, res, next) => {
 // Import user initialization function
 import { initializeUsers } from './initUsers';
 
+// Import deployment data seeding function
+import { seedDeploymentData } from './seedDeployment';
+
 // Import advanced security features
 import { initializeAdvancedSecurityTables, registerAdvancedSecurityRoutes } from './advancedSecurityIntegration';
 
@@ -110,6 +113,11 @@ import { initializeAdvancedSecurityTables, registerAdvancedSecurityRoutes } from
   try {
     await initializeUsers();
     console.log('User initialization complete - Authentication credentials configured');
+    
+    // Seed deployment data if in production
+    if (isProduction) {
+      await seedDeploymentData();
+    }
   } catch (error) {
     console.error('Error initializing users:', error);
   }
