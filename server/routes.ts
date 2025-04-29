@@ -20,6 +20,9 @@ import projectManagementRoutes from "./routes/project-management";
 import estimationSalesRoutes from "./routes/estimation-sales";
 import securityRoutes from "./routes/security";
 import { securityMiddleware } from "./middleware/securityMiddleware";
+import { honeypotMiddleware } from "./middleware/honeypotMiddleware";
+import { HoneypotService } from "./honeypotService";
+import trapRoutes from "./routes/security/traps";
 import { SecurityMonitorService } from "./securityMonitorService";
 
 // Extend Express Request type to include user
@@ -2146,8 +2149,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Initialize honeypot service
+  HoneypotService.initialize();
+
   // Apply security middleware for all API routes
   app.use('/api', securityMiddleware);
+  
+  // Apply honeypot middleware for all routes (both API and non-API)
+  app.use(honeypotMiddleware);
+  
+  // Register security trap routes (no authentication required)
+  app.use('/api/security/traps', trapRoutes);
   
   // Mount Project Management API routes
   app.use('/api/project-management', authenticate, projectManagementRoutes);
