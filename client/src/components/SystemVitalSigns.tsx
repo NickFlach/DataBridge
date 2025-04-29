@@ -1,9 +1,12 @@
 import { motion } from "framer-motion";
 import { useSystemMetrics } from "@/hooks/useSystemMetrics";
 import VoynichGlyph from "./VoynichGlyph";
+import { WebSocketStatus } from "./common/WebSocketStatus";
+import { useWebSocket } from "@/context/WebSocketContext";
 
 const SystemVitalSigns = () => {
   const { metrics, lastUpdated, isLoading } = useSystemMetrics();
+  const { isConnected, isAuthenticated, connect, authenticate } = useWebSocket();
 
   const formatLastUpdated = () => {
     if (isLoading) return "UPDATING...";
@@ -77,6 +80,61 @@ const SystemVitalSigns = () => {
               </div>
             </div>
             
+            {/* WebSocket Status */}
+            <div className="mb-6">
+              <div className="flex justify-between items-center mb-2">
+                <span className="text-xs font-mono text-static">WEBSOCKET STATUS</span>
+                <div className="flex items-center gap-2">
+                  {isConnected ? (
+                    <div className="flex items-center text-xs font-mono text-phosphor">
+                      <div className="w-2 h-2 bg-phosphor rounded-full mr-2 animate-pulse"></div>
+                      CONNECTED
+                    </div>
+                  ) : (
+                    <div className="flex items-center text-xs font-mono text-danger">
+                      <div className="w-2 h-2 bg-danger rounded-full mr-2"></div>
+                      DISCONNECTED
+                    </div>
+                  )}
+                </div>
+              </div>
+              <div className="bg-obsidian p-3 rounded-sm border border-obsidian-light">
+                <div className="flex justify-between mb-2">
+                  <span className="text-xs font-mono text-static-dark">CONNECTION</span>
+                  <div className={`text-xs font-mono ${isConnected ? 'text-phosphor' : 'text-danger'}`}>
+                    {isConnected ? 'ONLINE' : 'OFFLINE'}
+                  </div>
+                </div>
+                <div className="flex justify-between mb-2">
+                  <span className="text-xs font-mono text-static-dark">AUTHENTICATION</span>
+                  <div className={`text-xs font-mono ${isAuthenticated ? 'text-phosphor' : 'text-amber'}`}>
+                    {isAuthenticated ? 'VERIFIED' : 'PENDING'}
+                  </div>
+                </div>
+                <div className="flex justify-between mb-2">
+                  <span className="text-xs font-mono text-static-dark">ENCRYPTION</span>
+                  <div className="text-xs font-mono text-phosphor">ACTIVE</div>
+                </div>
+                <div className="flex justify-end mt-3">
+                  {!isConnected ? (
+                    <button
+                      onClick={() => connect()}
+                      className="text-xs font-mono text-phosphor border border-phosphor px-2 py-1 rounded-sm hover:bg-phosphor hover:bg-opacity-10 transition"
+                    >
+                      RECONNECT
+                    </button>
+                  ) : !isAuthenticated ? (
+                    <button
+                      onClick={() => authenticate()}
+                      className="text-xs font-mono text-amber border border-amber px-2 py-1 rounded-sm hover:bg-amber hover:bg-opacity-10 transition"
+                    >
+                      AUTHENTICATE
+                    </button>
+                  ) : null}  
+                </div>
+              </div>
+            </div>
+            
             {/* Service Health */}
             <div>
               <div className="flex justify-between items-center mb-2">
@@ -84,15 +142,19 @@ const SystemVitalSigns = () => {
                 <span className="text-xs font-mono text-phosphor">{metrics.serviceHealth.overall}</span>
               </div>
               <div className="grid grid-cols-3 gap-2">
-                {Object.entries(metrics.serviceHealth.services).map(([key, value]) => (
-                  <div key={key} className="bg-obsidian p-2 rounded-sm border border-obsidian-light">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className="text-xs font-mono text-static-dark">{key.toUpperCase()}</span>
-                      <div className={`w-2 h-2 ${value === 100 ? 'bg-phosphor' : value >= 80 ? 'bg-amber' : 'bg-danger'} rounded-full`}></div>
+                {Object.entries(metrics.serviceHealth.services).map(([key, value]) => {
+                  // Ensure value is treated as a number
+                  const numValue = typeof value === 'number' ? value : 0;
+                  return (
+                    <div key={key} className="bg-obsidian p-2 rounded-sm border border-obsidian-light">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-xs font-mono text-static-dark">{key.toUpperCase()}</span>
+                        <div className={`w-2 h-2 ${numValue === 100 ? 'bg-phosphor' : numValue >= 80 ? 'bg-amber' : 'bg-danger'} rounded-full`}></div>
+                      </div>
+                      <div className="text-right text-xs font-mono text-phosphor">{numValue}%</div>
                     </div>
-                    <div className="text-right text-xs font-mono text-phosphor">{value}%</div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </>
