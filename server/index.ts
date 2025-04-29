@@ -88,7 +88,18 @@ app.use((req, res, next) => {
   next();
 });
 
+// Import user initialization function
+import { initializeUsers } from './initUsers';
+
 (async () => {
+  // Initialize the Flaukowski user before starting the server
+  try {
+    await initializeUsers();
+    console.log('User initialization complete - Flaukowski user created with PIN 4323');
+  } catch (error) {
+    console.error('Error initializing users:', error);
+  }
+  
   const server = await registerRoutes(app);
 
   app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
