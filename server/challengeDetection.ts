@@ -442,6 +442,8 @@ export function challengeMiddleware(req: Request, res: Response, next: NextFunct
   // Skip for certain paths (e.g., static assets, challenge verification endpoint, WebSocket connections, test pages, Vite assets)
   if (req.path.startsWith('/static') || 
       req.path === '/api/security/verify-challenge' || 
+      req.path === '/api/auth/login' || // Skip login endpoint to avoid redirect issues
+      req.path === '/api/test-json' || // Skip test endpoint
       req.path === '/ws' ||
       req.path === '/websocket-test.html' ||
       req.path.includes('/@vite/') || 
