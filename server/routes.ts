@@ -18,6 +18,9 @@ import { registerNigelRoutes, processNigelQuery } from "./nigelService";
 import * as zkService from "./zkService";
 import projectManagementRoutes from "./routes/project-management";
 import estimationSalesRoutes from "./routes/estimation-sales";
+import securityRoutes from "./routes/security";
+import { securityMiddleware } from "./middleware/securityMiddleware";
+import { SecurityMonitorService } from "./securityMonitorService";
 
 // Extend Express Request type to include user
 declare global {
@@ -2143,6 +2146,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Apply security middleware for all API routes
+  app.use('/api', securityMiddleware);
+  
   // Mount Project Management API routes
   app.use('/api/project-management', authenticate, projectManagementRoutes);
   console.log('Project Management API routes registered');
@@ -2150,6 +2156,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Mount Estimation & Sales API routes
   app.use('/api/estimation-sales', authenticate, estimationSalesRoutes);
   console.log('Estimation & Sales API routes registered');
+  
+  // Mount Security API routes
+  app.use('/api/security', authenticate, securityRoutes);
+  console.log('Advanced Security Monitoring API routes registered');
 
   return httpServer;
 }
