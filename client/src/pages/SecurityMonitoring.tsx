@@ -22,6 +22,7 @@ import { apiRequest } from "@/lib/queryClient";
 import { subscribeToMessages } from "@/lib/websocket";
 import { WebSocketStatus } from "@/components/common/WebSocketStatus";
 import EncryptedCommunications from "@/components/common/EncryptedCommunications";
+import AdvancedSecurityPanel from "@/components/AdvancedSecurityPanel";
 import { 
   BarChart,
   Bar,
@@ -331,6 +332,11 @@ const SecurityMonitoring = () => {
         {/* WebSocket Status Card */}
         <div className="mb-6">
           <WebSocketStatus />
+        </div>
+
+        {/* Advanced Security Panel */}
+        <div className="mb-6">
+          <AdvancedSecurityPanel isAdmin={data?.threats && (data?.threats.length > 0) ? true : false} />
         </div>
         
         {/* Charts & Analysis */}
