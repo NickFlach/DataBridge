@@ -44,8 +44,10 @@ export async function initializeUsers() {
     try {
       // Create user
       console.log(`Creating user with access code: ${userData.accessCode}`);
+      // Create user with codename as username - needed due to database constraint
+      // In UI, we'll only show and require the codename and PIN
       const user = await storage.createUser({
-        username: userData.teamMember.codeName.toLowerCase(), // Add username field
+        username: userData.teamMember.codeName.toLowerCase(),
         accessCode: userData.accessCode,
         password: userData.password,
         role: userData.role

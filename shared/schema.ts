@@ -6,12 +6,14 @@ import { relations } from "drizzle-orm";
 // User table
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
+  username: text("username"), // Make nullable for our simplified authentication
   password: text("password").notNull(),
   accessCode: text("access_code").notNull().unique(),
   role: text("role")
 });
 
 export const insertUserSchema = createInsertSchema(users).pick({
+  username: true,
   password: true,
   accessCode: true,
   role: true
