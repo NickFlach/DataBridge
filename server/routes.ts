@@ -4,6 +4,8 @@ import { storage } from "./storage";
 import { WebSocketServer, WebSocket } from "ws";
 import { getSystemMetrics } from "./metrics";
 import { z } from "zod";
+import { db } from "./db";
+import { sql } from "drizzle-orm";
 import { 
   User, 
   insertTeamMemberSchema, 
@@ -475,7 +477,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       // Check if IP is currently blocked
       if (rateLimitResult.rows && rateLimitResult.rows.length > 0) {
-        const rateLimit = rateLimitResult.rows[0];
+        // Type the rate limit object properly
+        const rateLimit = rateLimitResult.rows[0] as {
+          id: number;
+          ip_address: string;
+          endpoint: string;
+          attempts: number;
+          last_attempt: string;
+          blocked_until: string | null;
+        };
         
         // If blocked_until timestamp exists and is in the future, reject the request
         if (rateLimit.blocked_until && new Date(rateLimit.blocked_until) > new Date()) {
