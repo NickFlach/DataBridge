@@ -559,9 +559,20 @@ export class MemStorage implements IStorage {
   }
   
   async getUserByAccessCode(accessCode: string): Promise<User | undefined> {
-    return Array.from(this.users.values()).find(
-      (user) => user.accessCode === accessCode,
-    );
+    console.log(`Looking for user with access code: ${accessCode}`);
+    const users = Array.from(this.users.values());
+    console.log(`Found ${users.length} total users in system`);
+    
+    // Explicitly log each user's access code for comparison (sensitive but needed for debugging)
+    users.forEach(user => {
+      console.log(`  User ${user.id}: Access code '${user.accessCode}' (exact match: ${user.accessCode === accessCode})`);
+    });
+    
+    // Use exact string comparison
+    const foundUser = users.find(user => user.accessCode === accessCode);
+    console.log(foundUser ? `Found matching user with ID: ${foundUser.id}` : 'No matching user found');
+    
+    return foundUser;
   }
 
   async createUser(insertUser: InsertUser): Promise<User> {

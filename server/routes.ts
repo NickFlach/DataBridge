@@ -461,6 +461,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       const { accessCode } = schema.parse(req.body);
       
+      // Debug: Log the access code being checked
+      console.log(`Checking access code: ${accessCode}`);
+      
+      // Debug: List all users and their access codes
+      const allUsers = await storage.getAllUsers();
+      console.log(`Available users in storage: ${allUsers.length}`);
+      allUsers.forEach(user => {
+        console.log(`User ID: ${user.id}, Access Code: ${user.accessCode}, Role: ${user.role}`);
+      });
+      
       // Check if access code is valid
       const user = await storage.getUserByAccessCode(accessCode);
       
