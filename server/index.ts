@@ -3,7 +3,15 @@ import { registerRoutes } from "./routes";
 import { setupVite, serveStatic, log } from "./vite";
 import session from 'express-session';
 import MemoryStore from 'memorystore';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import { dirname } from 'path';
 import { isProduction, isDevelopment, logEnvironmentInfo } from './utils/environment';
+import { wsTestPageMiddleware } from './middleware/wsTestPageMiddleware';
+
+// Set up __dirname equivalent for ES modules
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
 
 // Log environment information on startup
 logEnvironmentInfo();
@@ -19,6 +27,9 @@ const MemoryStoreSession = MemoryStore(session);
 const app = express();
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
+
+// Register WebSocket test page middleware
+app.use(wsTestPageMiddleware);
 
 // Validate required environment variables for production
 if (isProduction) {
@@ -110,6 +121,10 @@ import { initializeAdvancedSecurityTables, registerAdvancedSecurityRoutes } from
   } catch (error) {
     console.error('Error initializing advanced security tables:', error);
   }
+  
+  // Serve the public directory for static files
+  app.use(express.static(path.join(__dirname, '../public')));
+  console.log('Static files from public directory are now being served');
   
   // Register advanced security routes
   registerAdvancedSecurityRoutes(app);

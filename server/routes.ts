@@ -256,6 +256,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  console.log('WebSocket server initialized on path: /ws');
+  
   // Track connection health with pings and last activity time
   interface ExtendedWebSocket extends WebSocket {
     isAlive: boolean;

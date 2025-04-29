@@ -439,10 +439,11 @@ export function needsChallenge(req: Request): boolean {
  * Challenge middleware - injects challenges when needed
  */
 export function challengeMiddleware(req: Request, res: Response, next: NextFunction) {
-  // Skip for certain paths (e.g., static assets, challenge verification endpoint, WebSocket connections)
+  // Skip for certain paths (e.g., static assets, challenge verification endpoint, WebSocket connections, test pages)
   if (req.path.startsWith('/static') || 
       req.path === '/api/security/verify-challenge' || 
-      req.path === '/ws') {
+      req.path === '/ws' ||
+      req.path === '/websocket-test.html') {
     return next();
   }
   
