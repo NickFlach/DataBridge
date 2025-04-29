@@ -240,7 +240,15 @@ export class MemStorage implements IStorage {
   }
   
   private initializeData() {
-    // Create sample users
+    // Create primary user with code name Flaukowski
+    const primaryUser = this.createUserInternal({
+      password: "flaukowski123",
+      accessCode: "4323",
+      role: "Administrator"
+    });
+    
+    // Keep these users commented out for reference but not active
+    /* 
     const admin = this.createUserInternal({
       password: "admin123",
       accessCode: "admin",
@@ -258,8 +266,25 @@ export class MemStorage implements IStorage {
       accessCode: "9012",
       role: "Operator"
     });
+    */
     
-    // Create team members
+    // Create team member for Flaukowski
+    const flaukowskiMember = this.createTeamMemberInternal({
+      userId: primaryUser.id,
+      role: "Administrator",
+      status: "active",
+      initials: "FL",
+      color: "phosphor",
+      codeName: "FLAUKOWSKI",
+      clearanceLevel: "LEVEL_5",
+      specialization: "Cryptography",
+      fieldExperience: 15,
+      activeDeployment: false,
+      isProjectManager: true,
+      isEngineer: true
+    });
+    
+    /* Commented out for reference
     const adminMember = this.createTeamMemberInternal({
       userId: admin.id,
       role: "Administrator",
@@ -273,8 +298,9 @@ export class MemStorage implements IStorage {
       activeDeployment: false,
       isProjectManager: true,
       isEngineer: false
-    });
+    });*/
     
+    /* Commented out for reference
     const analystMember = this.createTeamMemberInternal({
       userId: analyst.id,
       role: "Analyst",
@@ -304,42 +330,44 @@ export class MemStorage implements IStorage {
       isProjectManager: false,
       isEngineer: true
     });
+    */
     
-    // Create sample objectives
+    // Create objectives for Flaukowski
     this.createObjectiveInternal({
-      description: "Monitor pipeline system performance",
-      progress: 75,
+      description: "Implement advanced zero-knowledge security protocols",
+      progress: 65,
       priority: "HIGH",
-      assignedToId: admin.id
+      assignedToId: primaryUser.id
     });
     
     this.createObjectiveInternal({
-      description: "Analyze production data anomalies",
-      progress: 30,
+      description: "Enhance honeypot security system",
+      progress: 80,
+      priority: "HIGH",
+      assignedToId: primaryUser.id
+    });
+    
+    this.createObjectiveInternal({
+      description: "Evaluate security of client-side authentication",
+      progress: 40,
       priority: "MEDIUM",
-      assignedToId: analyst.id
+      assignedToId: primaryUser.id
     });
     
-    this.createObjectiveInternal({
-      description: "Review security protocols",
-      progress: 10,
-      priority: "HIGH",
-      assignedToId: operator.id
-    });
-    
-    // Add sample development plans
+    // Add development plan for Flaukowski
     this.createDevelopmentPlanInternal({
-      teamMemberId: adminMember.id,
-      title: "Advanced Cryptographic Methods",
-      description: "Training in quantum-resistant cryptographic algorithms",
+      teamMemberId: flaukowskiMember.id,
+      title: "Advanced Zero-Knowledge Proof Systems",
+      description: "Training in next-generation ZK protocols and implementations",
       skillCategory: "SECURITY",
       priority: "HIGH",
       status: "IN_PROGRESS",
-      completionPercentage: 45,
+      completionPercentage: 70,
       startDate: new Date(),
-      targetDate: new Date(new Date().setMonth(new Date().getMonth() + 3))
+      targetDate: new Date(new Date().setMonth(new Date().getMonth() + 2))
     });
     
+    /* Commented out for reference
     this.createDevelopmentPlanInternal({
       teamMemberId: analystMember.id,
       title: "Neural Network Pattern Recognition",
@@ -363,54 +391,55 @@ export class MemStorage implements IStorage {
       startDate: new Date(new Date().setMonth(new Date().getMonth() - 2)),
       targetDate: new Date(new Date().setDate(new Date().getDate() - 5))
     });
+    */
     
-    // Add sample field operations
+    // Add field operations for Flaukowski
     this.createFieldOperationInternal({
-      teamMemberId: operatorMember.id,
-      codeName: "BLACKBIRD",
-      description: "Infrastructure assessment at North Facility",
-      location: "SECTOR-7",
+      teamMemberId: flaukowskiMember.id,
+      codeName: "SILENT_GUARDIAN",
+      description: "Deploy honeypot system to production environment",
+      location: "CENTRAL-HQ",
       status: "ACTIVE",
-      securityLevel: "LEVEL_4",
+      securityLevel: "LEVEL_5",
       startDate: new Date(),
-      endDate: new Date(new Date().setDate(new Date().getDate() + 5)),
-      notes: "Potential vulnerabilities identified in east wing access systems"
+      endDate: new Date(new Date().setDate(new Date().getDate() + 3)),
+      notes: "Honeypot system fully operational with 7 trap endpoints"
     });
     
     this.createFieldOperationInternal({
-      teamMemberId: analystMember.id,
-      codeName: "BLUE_STREAM",
-      description: "Remote data collection from offshore site",
-      location: "OFFSHORE-12",
+      teamMemberId: flaukowskiMember.id,
+      codeName: "WATCHMAN",
+      description: "Implement ZK proof verification for team communications",
+      location: "SECTOR-3",
       status: "PENDING",
-      securityLevel: "LEVEL_3",
-      startDate: new Date(new Date().setDate(new Date().getDate() + 10)),
-      notes: "Weather conditions may impact operation timeline"
+      securityLevel: "LEVEL_4",
+      startDate: new Date(new Date().setDate(new Date().getDate() + 7)),
+      notes: "Will require cooperation from all team members for key generation"
     });
     
-    // Add sample operation logs
+    // Add operation logs
     this.addOperationLogInternal({
-      operatorId: admin.id,
-      message: "System startup initiated",
+      operatorId: primaryUser.id,
+      message: "Honeypot security system initialized with 7 traps",
       isAlert: false
     });
     
     this.addOperationLogInternal({
-      operatorId: analyst.id,
-      message: "Anomaly detected in sector 7",
+      operatorId: primaryUser.id,
+      message: "Security threat detected: Potential credential harvesting attempt",
       isAlert: true
     });
     
-    // Add sample messages
+    // Add messages
     this.addMessageInternal({
-      senderId: admin.id,
-      content: "Team briefing at 0900",
+      senderId: primaryUser.id,
+      content: "All systems operational. Security monitoring active.",
       isClassified: false
     });
     
     this.addMessageInternal({
-      senderId: analyst.id,
-      content: "classified data shows potential breach in sector 12",
+      senderId: primaryUser.id,
+      content: "Classified: New honeypot detection patterns implemented. Monitor for false positives.",
       isClassified: true
     });
   }
