@@ -1,208 +1,194 @@
 /**
  * Honeypot Service
- * 
- * This service manages honeypots and security traps to detect and analyze
- * sophisticated attacks. It creates fake endpoints and resources that
- * legitimate users would never access, allowing us to identify attackers.
+ *
+ * This service provides honeypot trap management functionality
+ * to detect and track potential attackers.
  */
 
-import { Request, Response } from 'express';
+import { storage } from './storage';
 import { SecurityMonitorService } from './securityMonitorService';
 
-export interface HoneypotOptions {
-  delayResponse?: boolean;
-  logActivity?: boolean;
-  alertOnAccess?: boolean;
-  threatScore?: number;
-}
+// Define honeypot trap paths
+const HONEYPOT_PATHS = [
+  '/admin',
+  '/wp-admin',
+  '/phpmyadmin',
+  '/.env',
+  '/config.php',
+  '/api/debug',
+  '/api/internal/users'
+];
 
+// Define credential honeypot paths that will attempt to harvest credentials
+const CREDENTIAL_HONEYPOTS = [
+  '/admin',
+  '/wp-admin',
+  '/phpmyadmin'
+];
+
+// Define API key honeypot paths
+const API_KEY_HONEYPOTS = [
+  '/api/debug',
+  '/api/internal/users'
+];
+
+/**
+ * The honeypot service manages deception-based security traps
+ */
 export class HoneypotService {
-  private static activePots: Map<string, HoneypotOptions> = new Map();
-  private static canaryTokens: Map<string, { path: string, created: number }> = new Map();
+  private static instance: HoneypotService;
+  private honeypotPaths: string[] = [];
+  private initialized = false;
+  
+  // Private constructor to enforce singleton pattern
+  private constructor() {}
   
   /**
-   * Initialize honeypot endpoints
+   * Get the singleton instance
    */
-  static initialize() {
-    // Setup common honeypot endpoints that attackers frequently target
-    this.setupHoneypot('/admin', { threatScore: 85, alertOnAccess: true });
-    this.setupHoneypot('/wp-admin', { threatScore: 75, alertOnAccess: true });
-    this.setupHoneypot('/phpmyadmin', { threatScore: 80, alertOnAccess: true });
-    this.setupHoneypot('/.env', { threatScore: 90, alertOnAccess: true });
-    this.setupHoneypot('/config.php', { threatScore: 85, alertOnAccess: true });
-    this.setupHoneypot('/api/debug', { threatScore: 75, alertOnAccess: true });
-    this.setupHoneypot('/api/internal/users', { threatScore: 95, alertOnAccess: true });
-    
-    console.log(`Honeypot system initialized with ${this.activePots.size} traps`);
-    return this;
+  public static getInstance(): HoneypotService {
+    if (!HoneypotService.instance) {
+      HoneypotService.instance = new HoneypotService();
+    }
+    return HoneypotService.instance;
   }
   
   /**
-   * Setup a honeypot endpoint with options
+   * Initialize the honeypot service
    */
-  static setupHoneypot(path: string, options: HoneypotOptions = {}) {
-    const defaultOptions: HoneypotOptions = {
-      delayResponse: true,
-      logActivity: true,
-      alertOnAccess: false,
-      threatScore: 50
-    };
+  public initialize(): void {
+    if (this.initialized) return;
     
-    this.activePots.set(path, { ...defaultOptions, ...options });
-    console.log(`Honeypot trap set for path: ${path}`);
-  }
-  
-  /**
-   * Handle requests to honeypot endpoints
-   */
-  static handleHoneypotRequest(req: Request, res: Response) {
-    const path = req.path;
-    const options = this.activePots.get(path);
+    // Register all honeypot paths
+    this.honeypotPaths = [...HONEYPOT_PATHS];
     
-    if (!options) {
-      // Should never happen as middleware should filter
-      return res.status(404).send({ error: 'Not found' });
-    }
-    
-    // Record the access attempt
-    if (options.logActivity) {
-      console.warn(`🍯 HONEYPOT ACCESS: ${path} from IP ${req.ip}`);
-      
-      // Track as security threat
-      SecurityMonitorService.recordSecurityThreat({
-        ipAddress: req.ip || 'unknown',
-        userAgent: req.get('user-agent') || 'unknown',
-        timestamp: new Date().toISOString(),
-        threatType: 'HONEYPOT_ACCESS',
-        confidence: (options.threatScore || 50) / 100,
-        details: `Attempted to access honeypot resource: ${path}`,
-        recommendations: [
-          'Block this IP address if repeated attempts occur',
-          'Monitor this IP for other suspicious activities',
-          'Review server logs for additional access attempts'
-        ],
-        metadata: {
-          method: req.method,
-          path: path,
-          query: req.query,
-          headers: req.headers
-        }
-      });
-    }
-    
-    // Optionally delay the response to waste attacker's time
-    if (options.delayResponse) {
-      setTimeout(() => this.sendHoneypotResponse(req, res), 2000);
-    } else {
-      this.sendHoneypotResponse(req, res);
-    }
-  }
-  
-  /**
-   * Generate a response for honeypot requests that appears legitimate
-   * but contains no real data
-   */
-  private static sendHoneypotResponse(req: Request, res: Response) {
-    const path = req.path;
-    
-    // Customize response based on the path to seem realistic
-    if (path.includes('admin')) {
-      return res.status(403).send({
-        error: 'Access forbidden',
-        message: 'Valid admin credentials required'
-      });
-    }
-    
-    if (path.includes('.env') || path.includes('config')) {
-      return res.status(404).send('File not found');
-    }
-    
-    if (path.includes('/api/')) {
-      // For API endpoints, return a realistic-looking API response
-      return res.status(401).json({
-        status: 'error',
-        code: 'UNAUTHORIZED',
-        message: 'Authentication required for this resource',
-        timestamp: new Date().toISOString()
-      });
-    }
-    
-    // Default response for other honeypots
-    res.status(404).send('Not found');
-  }
-  
-  /**
-   * Create a canary token that can detect when it's accessed
-   */
-  static createCanaryToken(path?: string): string {
-    const token = Math.random().toString(36).substring(2, 15) + 
-                  Math.random().toString(36).substring(2, 15);
-    
-    const canaryPath = path || `/api/token/${token}`;
-    
-    this.canaryTokens.set(token, {
-      path: canaryPath,
-      created: Date.now()
+    // Log registered honeypots
+    this.honeypotPaths.forEach(path => {
+      console.log(`Honeypot trap set for path: ${path}`);
     });
     
-    // Setup a honeypot for this canary token
-    this.setupHoneypot(canaryPath, {
-      alertOnAccess: true,
-      threatScore: 90,
-      delayResponse: true
-    });
-    
-    return token;
+    console.log(`Honeypot system initialized with ${this.honeypotPaths.length} traps`);
+    this.initialized = true;
   }
   
   /**
    * Check if a path is a honeypot
    */
-  static isHoneypot(path: string): boolean {
-    return this.activePots.has(path);
+  public isHoneypot(path: string): boolean {
+    return this.honeypotPaths.some(honeypotPath => 
+      path === honeypotPath || path.startsWith(honeypotPath + '/'));
   }
   
   /**
-   * Get all active honeypot paths
+   * Get the type of honeypot
    */
-  static getActiveHoneypots(): string[] {
-    return Array.from(this.activePots.keys());
+  public getHoneypotType(path: string): string {
+    if (CREDENTIAL_HONEYPOTS.some(p => path === p || path.startsWith(p + '/'))) {
+      return 'CREDENTIAL_HARVESTING';
+    }
+    
+    if (API_KEY_HONEYPOTS.some(p => path === p || path.startsWith(p + '/'))) {
+      return 'API_KEY_HARVESTING';
+    }
+    
+    return 'HONEYPOT_ACCESS';
   }
   
   /**
-   * Handle a canary token being accessed
+   * Record a honeypot access
    */
-  static handleCanaryTokenAccess(token: string, context: string, req: Request) {
-    const canaryInfo = this.canaryTokens.get(token);
+  public async recordAccess(req: any): Promise<void> {
+    const path = req.path;
+    const ipAddress = req.ip || req.connection.remoteAddress || 'unknown';
+    const userAgent = req.get('user-agent') || 'unknown';
+    const method = req.method;
+    const query = req.query;
+    const body = req.body;
+    const headers = req.headers;
     
-    if (!canaryInfo) return false;
+    // Determine the threat type
+    const threatType = this.getHoneypotType(path);
     
-    console.warn(`🐦 CANARY TOKEN ACCESSED: ${token} in context: ${context}`);
+    // Generate appropriate details based on threat type
+    let details = '';
+    let confidence = 0.75;
     
-    // Record a high-confidence threat
-    SecurityMonitorService.recordSecurityThreat({
-      ipAddress: req.ip || 'unknown',
-      userAgent: req.get('user-agent') || 'unknown',
+    if (threatType === 'CREDENTIAL_HARVESTING') {
+      details = `Attempted to access credential harvesting honeypot at ${path}`;
+      confidence = 0.85;
+    } else if (threatType === 'API_KEY_HARVESTING') {
+      details = `Attempted to access API key harvesting honeypot at ${path}`;
+      confidence = 0.8;
+    } else {
+      details = `Accessed honeypot trap at ${path}`;
+      confidence = 0.75;
+    }
+    
+    // Log the access
+    console.warn(`🍯 Honeypot accessed: ${path} from IP ${ipAddress}`);
+    
+    // Record the access in security monitoring
+    await SecurityMonitorService.recordSecurityThreat({
+      ipAddress,
+      userAgent,
       timestamp: new Date().toISOString(),
-      threatType: 'CANARY_TOKEN_TRIGGERED',
-      confidence: 0.95,
-      details: `Canary token accessed in context: ${context}`,
-      recommendations: [
-        'Block this IP address immediately',
-        'Investigate how the token was discovered',
-        'Check for data exfiltration from the system'
-      ],
+      accessCode: 'HONEYPOT',
+      accessCodeMasked: 'HONEYPOT',
+      threatType,
+      threatScore: Math.round(confidence * 100),
+      patternAnalysis: details,
       metadata: {
-        token: token,
-        context: context,
-        tokenCreated: new Date(canaryInfo.created).toISOString(),
-        accessMethod: req.method,
-        headers: req.headers
+        path,
+        method,
+        query,
+        body,
+        headers
       }
     });
+  }
+  
+  /**
+   * Process credentials submitted to a honeypot
+   */
+  public async processCredentials(credentials: any, req: any): Promise<void> {
+    const ipAddress = req.ip || req.connection.remoteAddress || 'unknown';
+    const userAgent = req.get('user-agent') || 'unknown';
+    const referer = req.get('referer') || 'unknown';
     
-    return true;
+    // Extract credential information
+    const username = credentials.username || credentials.user || credentials.email || 'unknown';
+    const password = credentials.password || credentials.pass || 'unknown';
+    
+    // Log the credential harvesting attempt
+    console.warn(`🍯 Credential harvesting attempt from IP ${ipAddress}: ${username}/**********`);
+    
+    // Record the attempt in security monitoring
+    await SecurityMonitorService.recordSecurityThreat({
+      ipAddress,
+      userAgent,
+      timestamp: new Date().toISOString(),
+      accessCode: 'HONEYPOT-CREDS',
+      accessCodeMasked: 'HONEYPOT-CREDS',
+      threatType: 'CREDENTIAL_HARVESTING',
+      threatScore: 95, // High confidence for credential harvesting attempts
+      patternAnalysis: `Attempted to use credentials in honeypot trap: username '${username}' with password`,
+      blockedStatus: 'temporary', // Automatically add temporary block
+      metadata: {
+        username,
+        passwordLength: password.length,
+        referer,
+        honeypot: true
+      }
+    });
+  }
+  
+  /**
+   * Get the list of active honeypot paths
+   */
+  public getActiveHoneypots(): string[] {
+    return [...this.honeypotPaths];
   }
 }
 
-export default HoneypotService;
+// Export singleton instance
+export default HoneypotService.getInstance();

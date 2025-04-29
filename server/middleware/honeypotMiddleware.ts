@@ -1,89 +1,81 @@
 /**
  * Honeypot Middleware
- * 
- * This middleware intercepts requests to honeypot endpoints and routes them
- * to the HoneypotService for handling. It also injects canary tokens into 
- * responses to detect data exfiltration and eavesdropping.
+ *
+ * This middleware detects access to honeypot trap paths and records these
+ * access attempts as potential security threats.
  */
 
 import { Request, Response, NextFunction } from 'express';
-import { HoneypotService } from '../honeypotService';
+import HoneypotService from '../honeypotService';
 
 /**
- * Detect and handle requests to honeypot endpoints
+ * Honeypot middleware function
+ *
+ * @param req Express request object
+ * @param res Express response object
+ * @param next Next middleware function
  */
-export const honeypotRequestHandler = (req: Request, res: Response, next: NextFunction) => {
-  // Check if the requested path is a known honeypot
-  if (HoneypotService.isHoneypot(req.path)) {
-    // Let the honeypot service handle the request
-    return HoneypotService.handleHoneypotRequest(req, res);
-  }
+export default async function honeypotMiddleware(
+  req: Request,
+  res: Response,
+  next: NextFunction
+) {
+  // Skip if the request is for a static asset or API routes
+  // (except for the specific honeypot API traps)
+  const path = req.path;
+  const isStaticAsset = path.includes('.') && !path.endsWith('.env');
   
-  // Not a honeypot, continue with normal request processing
-  next();
-};
-
-/**
- * Inject canary tokens into certain responses
- */
-export const canaryTokenInjector = (req: Request, res: Response, next: NextFunction) => {
-  // Only inject tokens for certain content types and authenticated requests
-  if (!req.user || !req.headers.accept?.includes('text/html')) {
+  // If this is a static asset or the request method is OPTIONS (CORS preflight), skip honeypot check
+  if (isStaticAsset || req.method === 'OPTIONS') {
     return next();
   }
   
-  // Store the original send method
-  const originalSend = res.send;
+  // Check if the requested path is a honeypot
+  if (HoneypotService.isHoneypot(path)) {
+    // Don't interrupt the flow for /admin since we'll serve a fake admin page
+    if (path !== '/admin') {
+      // Record the honeypot access
+      await HoneypotService.recordAccess(req);
   
-  // Override the send method to inject canary tokens
-  res.send = function(body?: any) {
-    if (typeof body === 'string' && body.includes('</html>')) {
-      // Create a new canary token
-      const token = HoneypotService.createCanaryToken();
+      // Handle POST requests to credential honeypots - these are likely login attempts
+      if (req.method === 'POST' && path.includes('/api/security/traps/admin/login')) {
+        await HoneypotService.processCredentials(req.body, req);
+        
+        // Return a fake error response that looks legitimate
+        return res.status(401).json({
+          status: 'error',
+          message: 'Invalid username or password. Please try again.',
+          errorCode: 'AUTH_INVALID_CREDENTIALS'
+        });
+      }
       
-      // Inject a hidden element with the canary token
-      const canaryElement = `<div style="display:none;" data-canary="${token}"></div>`;
-      
-      // Inject before the closing </body> tag
-      body = body.replace('</body>', `${canaryElement}</body>`);
+      // For other honeypot access, return a convincing-looking error
+      if (path.includes('/api/')) {
+        // For API endpoints, return JSON error
+        return res.status(403).json({
+          status: 'error',
+          message: 'Access denied. Insufficient permissions or invalid API key.',
+          errorCode: 'ACCESS_DENIED'
+        });
+      } else if (path.includes('.env') || path.includes('config.php')) {
+        // For config file access attempts, return 404
+        return res.status(404).send('Not Found');
+      } else {
+        // For other attempts, return a generic HTML error page
+        return res.status(403).send(`
+          <html>
+            <head><title>403 Forbidden</title></head>
+            <body>
+              <h1>Forbidden</h1>
+              <p>You don't have permission to access this resource.</p>
+            </body>
+          </html>
+        `);
+      }
     }
-    
-    // Call the original send method
-    return originalSend.call(this, body);
-  };
-  
-  next();
-};
-
-/**
- * Check for canary tokens in request parameters
- */
-export const canaryTokenDetector = (req: Request, res: Response, next: NextFunction) => {
-  // Check URL parameters for canary tokens
-  const params = { ...req.query, ...req.params };
-  
-  // Loop through all parameters looking for potential canary tokens
-  for (const [key, value] of Object.entries(params)) {
-    if (typeof value === 'string' && value.length > 20) {
-      // Check if this might be a canary token
-      HoneypotService.handleCanaryTokenAccess(
-        value, 
-        `URL parameter: ${key}`, 
-        req
-      );
-    }
+    // For /admin we'll let the request through to serve the honeypot page
   }
   
+  // Continue with the request if not a honeypot path
   next();
-};
-
-/**
- * Bundle all honeypot-related middleware
- */
-export const honeypotMiddleware = [
-  honeypotRequestHandler,
-  canaryTokenInjector,
-  canaryTokenDetector
-];
-
-export default honeypotMiddleware;
+}

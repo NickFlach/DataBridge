@@ -20,8 +20,8 @@ import projectManagementRoutes from "./routes/project-management";
 import estimationSalesRoutes from "./routes/estimation-sales";
 import securityRoutes from "./routes/security";
 import { securityMiddleware } from "./middleware/securityMiddleware";
-import { honeypotMiddleware } from "./middleware/honeypotMiddleware";
-import { HoneypotService } from "./honeypotService";
+import honeypotMiddleware from "./middleware/honeypotMiddleware";
+import HoneypotService from "./honeypotService";
 import trapRoutes from "./routes/security/traps";
 import { SecurityMonitorService } from "./securityMonitorService";
 
@@ -2160,6 +2160,46 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Register security trap routes (no authentication required)
   app.use('/api/security/traps', trapRoutes);
+  
+  // Serve the admin honeypot page
+  app.get('/admin', (req, res) => {
+    const fs = require('fs');
+    const path = require('path');
+    
+    // Log the access attempt
+    console.warn(`🍯 Admin honeypot page accessed from IP: ${req.ip}`);
+    
+    // Track in security monitor
+    SecurityMonitorService.recordSecurityThreat({
+      ipAddress: req.ip || 'unknown',
+      userAgent: req.get('user-agent') || 'unknown',
+      timestamp: new Date().toISOString(),
+      threatType: 'ADMIN_PAGE_ACCESS',
+      confidence: 0.75,
+      details: 'Attempted to access fake admin login page',
+      recommendations: [
+        'Monitor this IP for login attempts',
+        'Check for other suspicious activities from this IP'
+      ],
+      metadata: {
+        path: '/admin',
+        method: req.method,
+        query: req.query,
+        headers: req.headers
+      }
+    });
+    
+    // Serve the honeypot admin page
+    const adminPagePath = path.join(__dirname, 'routes', 'admin-honeypot.html');
+    fs.readFile(adminPagePath, 'utf8', (err: NodeJS.ErrnoException | null, content: string) => {
+      if (err) {
+        console.error('Error serving admin honeypot page:', err);
+        return res.status(500).send('Internal Server Error');
+      }
+      res.setHeader('Content-Type', 'text/html');
+      res.send(content);
+    });
+  });
   
   // Mount Project Management API routes
   app.use('/api/project-management', authenticate, projectManagementRoutes);

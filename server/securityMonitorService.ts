@@ -20,7 +20,12 @@ type ThreatType =
   | 'NETWORK_ANOMALY'
   | 'DATA_EXFILTRATION_ATTEMPT'
   | 'SUSPICIOUS_PATTERN'
-  | 'POTENTIAL_EAVESDROPPING';
+  | 'POTENTIAL_EAVESDROPPING'
+  | 'HONEYPOT_ACCESS'
+  | 'ADMIN_PAGE_ACCESS'
+  | 'CANARY_TOKEN_TRIGGERED'
+  | 'CREDENTIAL_HARVESTING'
+  | 'API_KEY_HARVESTING';
 
 // Enhanced threat detection model
 export interface EnhancedThreat {
@@ -275,6 +280,77 @@ function generateFingerprint(data: any): string {
 }
 
 /**
+ * Get security threats with optional filtering
+ */
+export async function getSecurityThreats(options: {
+  types?: string[];
+  limit?: number;
+  offset?: number;
+  startDate?: Date;
+  endDate?: Date;
+  ipAddress?: string;
+} = {}): Promise<any[]> {
+  try {
+    // Get threats from storage - we don't pass options since the method doesn't accept them
+    const threats = await storage.getSecurityThreats();
+    
+    // Apply additional filtering in memory
+    let filteredThreats = threats;
+    
+    // Filter by threat types if specified
+    if (options.types && options.types.length > 0) {
+      filteredThreats = filteredThreats.filter(threat => {
+        // Extract threat type from pattern analysis
+        const patternAnalysis = threat.patternAnalysis || '';
+        const extractedType = 
+          patternAnalysis.includes('HONEYPOT') ? 'HONEYPOT_ACCESS' :
+          patternAnalysis.includes('ADMIN') ? 'ADMIN_PAGE_ACCESS' :
+          patternAnalysis.includes('CANARY') ? 'CANARY_TOKEN_TRIGGERED' :
+          patternAnalysis.includes('CREDENTIAL') ? 'CREDENTIAL_HARVESTING' :
+          patternAnalysis.includes('API_KEY') ? 'API_KEY_HARVESTING' :
+          'AUTHENTICATION_FAILURE';
+          
+        // Check if the extracted type is included in the requested types
+        return options.types.some(type => patternAnalysis.includes(type) || extractedType === type);
+      });
+    }
+    
+    // Filter by date range if specified
+    if (options.startDate) {
+      const startDate = options.startDate;
+      filteredThreats = filteredThreats.filter(threat => 
+        new Date(threat.timestamp) >= startDate
+      );
+    }
+    
+    if (options.endDate) {
+      const endDate = options.endDate;
+      filteredThreats = filteredThreats.filter(threat => 
+        new Date(threat.timestamp) <= endDate
+      );
+    }
+    
+    // Filter by IP address if specified
+    if (options.ipAddress) {
+      filteredThreats = filteredThreats.filter(threat => 
+        threat.ipAddress === options.ipAddress
+      );
+    }
+    
+    // Apply pagination in memory
+    if (options.limit) {
+      const offset = options.offset || 0;
+      filteredThreats = filteredThreats.slice(offset, offset + options.limit);
+    }
+    
+    return filteredThreats;
+  } catch (error) {
+    console.error('Error getting security threats:', error);
+    return [];
+  }
+}
+
+/**
  * Public API for the security monitoring service
  */
 export const SecurityMonitorService = {
@@ -284,7 +360,8 @@ export const SecurityMonitorService = {
   detectEavesdropping,
   generateCanaryToken,
   verifyCanaryToken,
-  recordSecurityThreat
+  recordSecurityThreat,
+  getSecurityThreats
 };
 
 export default SecurityMonitorService;
