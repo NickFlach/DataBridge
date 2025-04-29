@@ -91,6 +91,9 @@ app.use((req, res, next) => {
 // Import user initialization function
 import { initializeUsers } from './initUsers';
 
+// Import advanced security features
+import { initializeAdvancedSecurityTables, registerAdvancedSecurityRoutes } from './advancedSecurityIntegration';
+
 (async () => {
   // Initialize the Flaukowski user before starting the server
   try {
@@ -99,6 +102,17 @@ import { initializeUsers } from './initUsers';
   } catch (error) {
     console.error('Error initializing users:', error);
   }
+  
+  // Initialize advanced security features
+  try {
+    await initializeAdvancedSecurityTables();
+    console.log('Advanced security tables initialized');
+  } catch (error) {
+    console.error('Error initializing advanced security tables:', error);
+  }
+  
+  // Register advanced security routes
+  registerAdvancedSecurityRoutes(app);
   
   const server = await registerRoutes(app);
 

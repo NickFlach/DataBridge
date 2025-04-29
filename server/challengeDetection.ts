@@ -984,37 +984,9 @@ export function generateChallengeClientCode(): string {
               lastX = x;
               lastY = y;
               
-              // Show visual feedback
-              const dot = document.createElement('div');
-              dot.style.position = 'absolute';
-              dot.style.left = `${x}px`;
-              dot.style.top = `${y}px`;
-              dot.style.width = '5px';
-              dot.style.height = '5px';
-              dot.style.borderRadius = '50%';
-              dot.style.backgroundColor = 'blue';
-              dot.style.opacity = '0.5';
-              box.appendChild(dot);
-              
-              // Remove dot after a delay
-              setTimeout(() => {
-                box.removeChild(dot);
-              }, 2000);
-              
-              // Check if we've collected enough data
-              if (points.length >= data.requiredPoints && totalDistance >= data.requiredDistance) {
-                // Enable submit button
-                submitButton.disabled = false;
-                submitButton.style.opacity = '1';
-                submitButton.style.cursor = 'pointer';
-                progress.style.width = '100%';
-              } else {
-                // Update progress bar
-                const pointsProgress = Math.min(1, points.length / data.requiredPoints);
-                const distanceProgress = Math.min(1, totalDistance / data.requiredDistance);
-                const totalProgress = (pointsProgress + distanceProgress) / 2;
-                progress.style.width = `${totalProgress * 100}%`;
-              }
+              // Client side code for visual feedback would be here
+              // This is handled by the front-end JavaScript
+              // We're removing this code from the server-side file
             });
             
             // Add progress bar
