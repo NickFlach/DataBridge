@@ -64,7 +64,7 @@ const AdvancedSecurityPanel: React.FC<AdvancedSecurityPanelProps> = ({ isAdmin }
   };
 
   // AI analysis mutation
-  const analyzeThreatMutation = useMutation({
+  const analyzeThreatMutation = useMutation<{ threatDetected: boolean; analysis: EnhancedThreat }, Error, string>({
     mutationFn: async (data: string) => {
       try {
         // Parse the JSON data or use as-is if parsing fails
@@ -76,9 +76,10 @@ const AdvancedSecurityPanel: React.FC<AdvancedSecurityPanelProps> = ({ isAdmin }
           jsonData = { rawData: data };
         }
 
-        return await apiRequest('/api/security/analyze', 'POST', {
+        const response = await apiRequest('/api/security/analyze', 'POST', {
           dataToAnalyze: jsonData
         });
+        return response as { threatDetected: boolean; analysis: EnhancedThreat };
       } catch (error) {
         console.error('Error during AI analysis:', error);
         throw error;
