@@ -98,7 +98,7 @@ import { initializeAdvancedSecurityTables, registerAdvancedSecurityRoutes } from
   // Initialize the Flaukowski user before starting the server
   try {
     await initializeUsers();
-    console.log('User initialization complete - Flaukowski user created with PIN 4323');
+    console.log('User initialization complete - Authentication credentials configured');
   } catch (error) {
     console.error('Error initializing users:', error);
   }

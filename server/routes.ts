@@ -6,6 +6,8 @@ import { getSystemMetrics } from "./metrics";
 import { z } from "zod";
 import { db } from "./db";
 import { sql } from "drizzle-orm";
+import { validateAccessCode, recordFailedLoginAttempt, accessCodeSchema, VALID_PIN, authenticate } from "./middleware/authValidation";
+
 import { 
   User, 
   insertTeamMemberSchema, 
@@ -233,25 +235,8 @@ function startMetricsUpdates() {
   }, 10000); // Every 10 seconds
 }
 
-// Updated authentication middleware with better logging
-const authenticate = async (req: Request, res: Response, next: NextFunction) => {
-  // Check if user is authenticated
-  if (!req.session || !req.session.userId) {
-    console.log("Unauthorized: No session or userId found");
-    return res.status(401).json({ message: "Unauthorized" });
-  }
-  
-  // Attach user to request
-  const user = await storage.getUser(req.session.userId);
-  if (!user) {
-    console.log("Unauthorized: User not found for ID:", req.session.userId);
-    return res.status(401).json({ message: "User not found" });
-  }
-  
-  req.user = user;
-  console.log("Authentication successful for user ID:", user.id);
-  next();
-};
+// Authentication middleware is imported at the top of the file
+// which keeps our code better organized and more maintainable
 
 export async function registerRoutes(app: Express): Promise<Server> {
   const httpServer = createServer(app);
@@ -570,10 +555,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log(`User ID: ${user.id}, Access Code: ${user.accessCode}, Role: ${user.role}`);
       });
       
-      // Validate that we're using the correct access code (PIN)
-      // Only access code "4323" should be allowed for authentication
-      if (accessCode !== "4323") {
-        console.log(`Invalid access code attempt: ${accessCode} - only "4323" is valid`);
+      // Use the validateAccessCode utility to check if access code is valid
+      if (!validateAccessCode(accessCode)) {
+        console.log(`Invalid access code attempt: ${accessCode} - only "${VALID_PIN}" is valid`);
         
         // Record failed login attempt with additional header information
         let attempt: FailedLoginAttempt = {

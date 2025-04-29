@@ -43,7 +43,7 @@ export async function initializeUsers() {
   for (const userData of users) {
     try {
       // Create user
-      console.log(`Creating user with access code: ${userData.accessCode}`);
+      console.log(`Creating user with masked access code: ****`);
       // Create user with codename as username - needed due to database constraint
       // In UI, we'll only show and require the codename and PIN
       const user = await storage.createUser({
@@ -72,7 +72,7 @@ export async function initializeUsers() {
       
       console.log(`Created user ID: ${user.id} with team member ID: ${teamMember.id}`);
     } catch (error) {
-      console.error(`Error creating user ${userData.accessCode}:`, error);
+      console.error(`Error creating user (access code masked):`, error);
     }
   }
 }
