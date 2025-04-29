@@ -242,6 +242,7 @@ export class MemStorage implements IStorage {
   private initializeData() {
     // Create primary user with code name Flaukowski
     const primaryUser = this.createUserInternal({
+      username: "flaukowski",
       password: "flaukowski123",
       accessCode: "4323",
       role: "Administrator"
@@ -448,8 +449,12 @@ export class MemStorage implements IStorage {
     const id = this.userId++;
     // Ensure role is not undefined (convert to null if it's undefined)
     const role = insertUser.role === undefined ? null : insertUser.role;
+    // Set username to null by default if not provided
+    const username = insertUser.username || null;
+    
     const user: User = { 
       id,
+      username,
       password: insertUser.password,
       accessCode: insertUser.accessCode,
       role
@@ -552,9 +557,37 @@ export class MemStorage implements IStorage {
     return this.users.get(id);
   }
 
-  // This method is deprecated and will be removed as username is being phased out
+  // Look up user by username with case-insensitive matching
   async getUserByUsername(username: string): Promise<User | undefined> {
-    // Return undefined since username field no longer exists
+    console.log(`Looking for user with username: '${username}'`);
+    const users = Array.from(this.users.values());
+    console.log(`Found ${users.length} total users in system`);
+    
+    // First try standard lookup
+    const user = users.find(u => 
+      u.username && u.username.toLowerCase() === username.toLowerCase()
+    );
+    
+    if (user) {
+      console.log(`Found user by username: ${user.id}`);
+      return user;
+    }
+    
+    // If not found, try matching by team member codename
+    const teamMembers = Array.from(this.teamMembers.values());
+    const matchingTeamMember = teamMembers.find(tm => 
+      tm.codeName && tm.codeName.toLowerCase() === username.toLowerCase()
+    );
+    
+    if (matchingTeamMember) {
+      const userByTeamMember = this.users.get(matchingTeamMember.userId);
+      if (userByTeamMember) {
+        console.log(`Found user through team member codename: ${userByTeamMember.id}`);
+        return userByTeamMember;
+      }
+    }
+    
+    console.log('No matching user found');
     return undefined;
   }
   
