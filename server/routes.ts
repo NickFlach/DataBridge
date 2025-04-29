@@ -2173,9 +2173,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
   
   // Serve the admin honeypot page
   app.get('/admin', (req, res) => {
-    const fs = require('fs');
-    const path = require('path');
-    
     // Log the access attempt
     console.warn(`🍯 Admin honeypot page accessed from IP: ${req.ip}`);
     
@@ -2199,16 +2196,107 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
     });
     
-    // Serve the honeypot admin page
-    const adminPagePath = path.join(__dirname, 'routes', 'admin-honeypot.html');
-    fs.readFile(adminPagePath, 'utf8', (err: NodeJS.ErrnoException | null, content: string) => {
-      if (err) {
-        console.error('Error serving admin honeypot page:', err);
-        return res.status(500).send('Internal Server Error');
-      }
-      res.setHeader('Content-Type', 'text/html');
-      res.send(content);
-    });
+    // Serve a simple honeypot admin login page
+    const fakeAdminPage = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <title>Admin Login</title>
+        <style>
+          body {
+            font-family: Arial, sans-serif;
+            background-color: #f4f4f4;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+          }
+          .login-container {
+            background-color: white;
+            padding: 20px;
+            border-radius: 5px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            width: 300px;
+          }
+          h2 {
+            text-align: center;
+            color: #333;
+          }
+          input[type=text], input[type=password] {
+            width: 100%;
+            padding: 10px;
+            margin: 8px 0;
+            display: inline-block;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+            box-sizing: border-box;
+          }
+          button {
+            background-color: #4CAF50;
+            color: white;
+            padding: 10px 15px;
+            margin: 8px 0;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            width: 100%;
+          }
+          button:hover {
+            background-color: #45a049;
+          }
+          .error {
+            color: red;
+            text-align: center;
+          }
+        </style>
+      </head>
+      <body>
+        <div class="login-container">
+          <h2>Administrator Login</h2>
+          <form id="loginForm">
+            <div>
+              <label for="username">Username:</label>
+              <input type="text" id="username" name="username" required>
+            </div>
+            <div>
+              <label for="password">Password:</label>
+              <input type="password" id="password" name="password" required>
+            </div>
+            <div class="error" id="errorMessage"></div>
+            <button type="submit">Login</button>
+          </form>
+        </div>
+        <script>
+          document.getElementById('loginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+            
+            // Send credentials to the honeypot endpoint
+            fetch('/api/security/traps/admin/login', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({ username, password })
+            })
+            .then(response => response.json())
+            .then(data => {
+              document.getElementById('errorMessage').textContent = data.message;
+            })
+            .catch(error => {
+              document.getElementById('errorMessage').textContent = 'An error occurred. Please try again.';
+            });
+          });
+        </script>
+      </body>
+      </html>
+    `;
+    
+    res.setHeader('Content-Type', 'text/html');
+    res.send(fakeAdminPage);
   });
   
   // Mount Project Management API routes
