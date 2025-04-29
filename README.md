@@ -30,15 +30,46 @@ The system features different behavior in production and development environment
 
 ## Development
 
-### Getting Started
+### Development Setup
 
 1. Clone the repository
 2. Install dependencies: `npm install`
-3. Start the development server: `npm run dev`
+3. Create a PostgreSQL database (required)
+4. Configure environment variables in `.env` (see [Environment Variables](#environment-variables))
+5. Start the development server: `npm run dev`
 
 The application will be available at http://localhost:5000.
 
-To test production mode locally:
+### Production Setup
+
+1. Clone the repository
+2. Install dependencies: `npm install`
+3. Set up a PostgreSQL database
+4. Configure all required production environment variables (see [Environment Variables](#environment-variables))
+5. Set `NODE_ENV=production` in your environment
+6. Run the production readiness test: `NODE_ENV=production tsx server/test-production.ts`
+7. Start the server: `NODE_ENV=production npm run start`
+
+### Environment Variables
+
+**Required in production:**
+
+| Variable | Description | Example |
+|----------|-------------|--------|
+| `SESSION_SECRET` | Secret key for session encryption | `acd54775afb11ecb7b80db1f49935620` |
+| `DATABASE_URL` | PostgreSQL connection string | `postgresql://user:password@hostname:port/database` |
+| `OPENAI_API_KEY` | OpenAI API key for Nigel Agent | `sk-...` |
+
+**Optional:**
+
+| Variable | Description | Default |
+|----------|-------------|--------|
+| `LOG_LEVEL` | Controls logging verbosity | `error` in production, `info` in development |
+| `NIGEL_SYSTEM_PROMPT_PROD` | Production system prompt for Nigel | *Built-in default* |
+| `PORT` | Server port | `5000` |
+
+### Testing Production Mode Locally
+
 ```bash
 NODE_ENV=production npm run dev
 ```
@@ -123,3 +154,50 @@ The Zero-Knowledge (ZK) verification system allows team members to prove engagem
 - Follow TypeScript type safety guidelines
 - Use the existing component patterns
 - Maintain clean, documented code
+
+## Production Deployment
+
+### Preparing for Production
+
+1. Ensure all required environment variables are set in your deployment environment
+2. Run the production test suite to validate your configuration
+3. Review the [Production Readiness Guide](docs/production-readiness.md) for a detailed deployment checklist
+
+### Deployment Options
+
+#### Docker Deployment
+
+A Dockerfile is provided for containerized deployment:
+
+```bash
+# Build the Docker image
+docker build -t esco-automation .
+
+# Run the container with required environment variables
+docker run -p 5000:5000 \
+  -e NODE_ENV=production \
+  -e SESSION_SECRET=your-secret \
+  -e DATABASE_URL=your-postgresql-url \
+  -e OPENAI_API_KEY=your-api-key \
+  esco-automation
+```
+
+#### Cloud Platform Deployment
+
+The application can be deployed to any Node.js-compatible cloud platform:
+
+1. Set the required environment variables in your cloud provider
+2. Deploy the application code
+3. Ensure PostgreSQL database is properly configured and accessible
+4. Verify the application is running properly
+
+### Post-Deployment Verification
+
+After deploying to production, verify the following:
+
+1. Application starts correctly and serves the frontend
+2. API endpoints are accessible and return expected responses
+3. Database connections are working properly
+4. Authentication flows function as expected
+5. Zero-Knowledge proof generation and verification works
+6. Real-time WebSocket communication is functional
