@@ -62,12 +62,8 @@ export class HoneypotService {
     // Register all honeypot paths
     this.honeypotPaths = [...HONEYPOT_PATHS];
     
-    // Log registered honeypots
-    this.honeypotPaths.forEach(path => {
-      console.log(`Honeypot trap set for path: ${path}`);
-    });
-    
-    console.log(`Honeypot system initialized with ${this.honeypotPaths.length} traps`);
+    // Only log count of honeypots for security reasons
+    console.log(`Honeypot system initialized with ${this.honeypotPaths.length} security traps`);
     this.initialized = true;
   }
   
@@ -124,8 +120,8 @@ export class HoneypotService {
       confidence = 0.75;
     }
     
-    // Log the access
-    console.warn(`🍯 Honeypot accessed: ${path} from IP ${ipAddress}`);
+    // Log the access (with masked path for security)
+    console.warn(`🍯 Security trap accessed from IP ${ipAddress} (details recorded securely)`);
     
     // Record the access in security monitoring
     await SecurityMonitorService.recordSecurityThreat({
@@ -159,8 +155,8 @@ export class HoneypotService {
     const username = credentials.username || credentials.user || credentials.email || 'unknown';
     const password = credentials.password || credentials.pass || 'unknown';
     
-    // Log the credential harvesting attempt
-    console.warn(`🍯 Credential harvesting attempt from IP ${ipAddress}: ${username}/**********`);
+    // Log the credential harvesting attempt (with masked details)
+    console.warn(`🍯 Credential harvesting attempt detected (details recorded securely)`);
     
     // Record the attempt in security monitoring
     await SecurityMonitorService.recordSecurityThreat({
