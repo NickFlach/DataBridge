@@ -10,8 +10,12 @@ import path from 'path';
  * the intended directory structure.
  */
 export default function pathTraversalProtectionMiddleware(req: Request, res: Response, next: NextFunction) {
-  // Skip for WebSocket connections
-  if (req.path === '/ws') {
+  // Skip for WebSocket connections and Vite development assets
+  if (req.path === '/ws' || 
+      req.path.includes('/@vite/') || 
+      req.path.includes('/@fs/') || 
+      req.path.includes('/@react-refresh') || 
+      req.path.includes('/node_modules/')) {
     return next();
   }
 

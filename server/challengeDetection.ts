@@ -439,11 +439,21 @@ export function needsChallenge(req: Request): boolean {
  * Challenge middleware - injects challenges when needed
  */
 export function challengeMiddleware(req: Request, res: Response, next: NextFunction) {
-  // Skip for certain paths (e.g., static assets, challenge verification endpoint, WebSocket connections, test pages)
+  // Skip for certain paths (e.g., static assets, challenge verification endpoint, WebSocket connections, test pages, Vite assets)
   if (req.path.startsWith('/static') || 
       req.path === '/api/security/verify-challenge' || 
       req.path === '/ws' ||
-      req.path === '/websocket-test.html') {
+      req.path === '/websocket-test.html' ||
+      req.path.includes('/@vite/') || 
+      req.path.includes('/@fs/') || 
+      req.path.includes('/@react-refresh') || 
+      req.path.includes('/node_modules/') ||
+      req.path.endsWith('.js') ||
+      req.path.endsWith('.ts') ||
+      req.path.endsWith('.jsx') ||
+      req.path.endsWith('.tsx') ||
+      req.path.endsWith('.css') ||
+      req.path.endsWith('.json')) {
     return next();
   }
   

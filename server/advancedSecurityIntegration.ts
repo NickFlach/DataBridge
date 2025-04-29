@@ -272,6 +272,20 @@ export function registerAdvancedSecurityRoutes(app: Express): void {
     
     // Generate and inject client-side security code
     app.use((req: Request, res: Response, next: NextFunction) => {
+      // Skip for Vite HMR requests, WebSocket connections, and module scripts
+      if (req.path.includes('/@vite/') || 
+          req.path.includes('/@fs/') || 
+          req.path.includes('/@react-refresh') || 
+          req.path.includes('/node_modules/') ||
+          req.path === '/ws' ||
+          req.path.endsWith('.js') ||
+          req.path.endsWith('.ts') ||
+          req.path.endsWith('.tsx') ||
+          req.path.endsWith('.jsx') ||
+          req.path.endsWith('.css')) {
+        return next();
+      }
+
       // Only inject into HTML responses
       const contentType = res.get('Content-Type') || '';
       if (!contentType.includes('text/html')) {

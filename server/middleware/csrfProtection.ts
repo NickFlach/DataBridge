@@ -19,7 +19,11 @@ const METHODS_TO_PROTECT = ['POST', 'PUT', 'DELETE', 'PATCH'];
 const EXEMPT_PATHS = [
   '/api/webhooks/',
   '/api/security/traps/', // Honeypot traps don't need CSRF protection
-  '/ws' // WebSocket connections don't need CSRF protection
+  '/ws', // WebSocket connections don't need CSRF protection
+  '/@vite/',  // Vite development assets
+  '/@fs/',     // Vite file system access
+  '/@react-refresh', // React refresh runtime
+  '/node_modules/' // Direct module access
 ];
 
 /**
