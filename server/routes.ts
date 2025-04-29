@@ -570,9 +570,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
         console.log(`User ID: ${user.id}, Access Code: ${user.accessCode}, Role: ${user.role}`);
       });
       
-      // Check if access code is valid
+      // Validate that we're using the correct access code (PIN)
+      // Only access code "4323" should be allowed for authentication
+      if (accessCode !== "4323") {
+        console.log(`Invalid access code attempt: ${accessCode} - only "4323" is valid`);
+        
+        // Record failed login attempt with additional header information
+        let attempt: FailedLoginAttempt = {
+          accessCode,
+          accessCodeMasked: `${accessCode.substring(0, 2)}${'*'.repeat(Math.max(0, accessCode.length - 2))}`,
+          timestamp: new Date().toISOString(),
+          ipAddress: req.ip || req.socket.remoteAddress || 'unknown',
+          userAgent: req.headers['user-agent'],
+          headers: {}, // Collect all headers for analysis
+          blockedStatus: 'none' // Default is not blocked
+        };
+        
+        // Process the failed attempt details
+        // Add to failed attempts array for tracking
+        failedLoginAttempts.unshift(attempt);
+        if (failedLoginAttempts.length > MAX_STORED_ATTEMPTS) {
+          failedLoginAttempts.pop();
+        }
+        
+        console.log(`Failed login attempt with incorrect access code: ${accessCode.substring(0, 2)}**** from IP: ${attempt.ipAddress}`);
+        
+        // Always broadcast failed attempts to all connected clients
+        broadcastFailedAttempts();
+        
+        return res.status(401).json({ message: "Invalid access code" });
+      }
+      
+      // If the access code is valid, look up the user
       const user = await storage.getUserByAccessCode(accessCode);
       
+      // This should never happen if database is consistent, but we check anyway
       if (!user) {
         // Record failed login attempt with additional header information
         let attempt: FailedLoginAttempt = {
