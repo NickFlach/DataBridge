@@ -18,7 +18,7 @@ export const trackApiRequest = (req: Request, res: Response, next: NextFunction)
   const originalEnd = res.end;
 
   // Override end method to capture response data
-  res.end = function (this: Response, ...args: any[]) {
+  res.end = function (this: Response, chunk?: any, encoding?: BufferEncoding, callback?: () => void): Response {
     // Calculate response time
     const responseTime = Date.now() - startTime;
 
@@ -34,8 +34,8 @@ export const trackApiRequest = (req: Request, res: Response, next: NextFunction)
       responseTime: responseTime
     });
 
-    // Execute original end method
-    return originalEnd.apply(this, args);
+    // Execute original end method with the correct signature
+    return originalEnd.call(this, chunk, encoding, callback);
   };
 
   next();

@@ -167,7 +167,7 @@ export async function analyzeWithAI(data: any): Promise<EnhancedThreat | null> {
       temperature: 0.2
     });
     
-    const aiAnalysis = JSON.parse(response.choices[0].message.content);
+    const aiAnalysis = JSON.parse(response.choices[0].message.content || '{}');
     
     // Only return threat data if confidence is above threshold
     if (aiAnalysis.confidence > 0.6) {
