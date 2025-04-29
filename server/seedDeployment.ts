@@ -145,24 +145,29 @@ export async function seedDeploymentData() {
   try {
     console.log('Checking if deployment seeding is needed...');
     
-    // Get our primary user after initialization
-    // First try lowercase username
-    let user = await storage.getUserByUsername('flaukowski');
+    // Get our primary user after initialization using access code
+    // Using the PIN code from environment or default
+    const VALID_PIN = process.env.VALID_PIN || '4323';
+    console.log(`Looking for primary user with access code: ${VALID_PIN}`);
+    let user = await storage.getUserByAccessCode(VALID_PIN);
     
     if (user) {
-      console.log('Found primary user in lowercase: flaukowski');
+      console.log(`Found primary user with access code: ${VALID_PIN}`);
     } else {
-      // If not found, try uppercase
-      console.log('User not found with lowercase name, trying uppercase...');
-      user = await storage.getUserByUsername('FLAUKOWSKI');
+      console.log('Primary user not found with access code, checking by codename as fallback...');
       
-      if (user) {
-        console.log('Found primary user in uppercase: FLAUKOWSKI');
+      // As a fallback, try to find by codename
+      const teamMember = await storage.getTeamMemberByCodeName('FLAUKOWSKI');
+      if (teamMember) {
+        user = await storage.getUser(teamMember.userId);
+        if (user) {
+          console.log('Found primary user through team member codename');
+        }
       }
     }
     
     if (!user) {
-      console.log('Primary user not found, skipping deployment seeding');
+      console.log('Primary user not found by any method, skipping deployment seeding');
       return;
     }
     
