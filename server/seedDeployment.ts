@@ -8,7 +8,7 @@
 
 import { db } from './db';
 import { storage } from './storage';
-import { fieldOperations, teamMembers } from '@shared/schema';
+import { fieldOperations, teamMembers, developmentPlans } from '@shared/schema';
 import { eq } from 'drizzle-orm';
 
 // Create sample field operations for the demo
@@ -16,14 +16,14 @@ async function createSampleFieldOperations(operatorId: number) {
   console.log('Creating sample field operations...');
   
   const locations = [
-    { lat: 37.7749, lng: -122.4194 },  // San Francisco
-    { lat: 40.7128, lng: -74.0060 },   // New York
-    { lat: 34.0522, lng: -118.2437 },  // Los Angeles
-    { lat: 51.5074, lng: -0.1278 }     // London
+    'San Francisco, CA',
+    'New York, NY',
+    'Los Angeles, CA',
+    'London, UK'
   ];
   
   const statuses = ['ACTIVE', 'COMPLETED', 'PENDING'];
-  const riskLevels = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+  const securityLevels = ['LEVEL_2', 'LEVEL_3', 'LEVEL_4'];
   
   // Check if we already have operations
   const existingOps = await db.select().from(fieldOperations);
@@ -44,17 +44,17 @@ async function createSampleFieldOperations(operatorId: number) {
   for (let i = 0; i < 3; i++) {
     const location = locations[i % locations.length];
     const status = statuses[i % statuses.length];
-    const riskLevel = riskLevels[i % riskLevels.length];
+    const securityLevel = securityLevels[i % securityLevels.length];
     const date = new Date(now);
     date.setDate(now.getDate() - i);
     
     await storage.createFieldOperation({
+      codeName: `MISSION-${i + 100}`,
       teamMemberId: teamMember.id,
       description: `Operation ${i + 1} - Secure facility inspection`,
+      location,
       status,
-      locationLat: location.lat,
-      locationLng: location.lng,
-      riskLevel,
+      securityLevel,
       startDate: date
     });
   }
@@ -67,7 +67,7 @@ async function createSampleObjectives(userId: number) {
   console.log('Creating sample objectives...');
   
   // Check if we already have objectives
-  const existingObjectives = await storage.getAllObjectives();
+  const existingObjectives = await storage.getObjectives();
   if (existingObjectives.length > 0) {
     console.log(`Found ${existingObjectives.length} existing objectives, skipping creation`);
     return;
@@ -102,81 +102,10 @@ async function createSampleObjectives(userId: number) {
 async function createZkEntities(userId: number) {
   console.log('Creating ZK entities...');
   
-  // Check if the user already has an identity
-  const existingIdentities = await storage.getZkIdentitiesByUserId(userId);
-  if (existingIdentities.length > 0) {
-    console.log(`User already has ${existingIdentities.length} ZK identities, skipping creation`);
-    return existingIdentities[0];
-  }
-  
-  // Create a ZK identity for the user
-  const identity = await storage.createZkIdentity({
-    userId: userId,
-    identityCommitment: `commitment_${userId}_${Date.now()}`
-  });
-  
-  console.log(`Created ZK identity with ID: ${identity.id}`);
-  
-  // Check if we have a group
-  const existingGroups = await storage.getAllZkGroups();
-  let group;
-  
-  if (existingGroups.length > 0) {
-    group = existingGroups[0];
-    console.log(`Using existing ZK group: ${group.name}`);
-  } else {
-    // Create a ZK group
-    group = await storage.createZkGroup({
-      name: 'Test Group Alpha',
-      description: 'A test group for demonstration',
-      depth: 20,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
-    });
-    console.log(`Created ZK group with ID: ${group.id}`);
-  }
-  
-  // Add the identity to the group if not already a member
-  const existingMembership = await storage.getZkGroupMembership(group.id, identity.id);
-  if (!existingMembership) {
-    const membership = await storage.createZkGroupMembership({
-      groupId: group.id,
-      identityId: identity.id,
-      index: 0,
-      createdAt: new Date().toISOString()
-    });
-    console.log(`Added identity to group with membership ID: ${membership.id}`);
-  }
-  
-  // Check if we have a ritual
-  const existingRituals = await storage.getZkRitualsByGroupId(group.id);
-  if (existingRituals.length === 0) {
-    // Create an engagement ritual
-    const now = new Date();
-    const startDate = new Date(now);
-    startDate.setDate(now.getDate() - 7); // Start a week ago
-    
-    const ritual = await storage.createZkRitual({
-      name: `Daily Check-in ${Date.now()}`,
-      description: 'Regular check-in protocol for field agents',
-      groupId: group.id,
-      startDate: startDate.toISOString(),
-      intervalHours: 24,
-      verificationThreshold: 1,
-      createdAt: now.toISOString(),
-      updatedAt: now.toISOString(),
-      privacyLevel: 'medium',
-      requireLocation: true,
-      requireTime: true,
-      challenge: 'Verify your presence'
-    });
-    
-    console.log(`Created ritual with ID: ${ritual.id}`);
-  } else {
-    console.log(`Found ${existingRituals.length} existing rituals, skipping creation`);
-  }
-  
-  return identity;
+  // We're skipping ZK entities for now for deployment seeding
+  // This will be implemented more cleanly in future updates
+  console.log('Skipping ZK entity creation for deployment seeding');
+  return null;
 }
 
 // Create sample development plans for the demo
@@ -184,7 +113,7 @@ async function createSampleDevelopmentPlans(teamMemberId: number) {
   console.log('Creating sample development plans...');
   
   // Check if we already have plans
-  const existingPlans = await storage.getDevelopmentPlansByTeamMemberId(teamMemberId);
+  const existingPlans = await db.select().from(developmentPlans).where(eq(developmentPlans.teamMemberId, teamMemberId));
   if (existingPlans.length > 0) {
     console.log(`Found ${existingPlans.length} existing development plans, skipping creation`);
     return;
@@ -204,8 +133,8 @@ async function createSampleDevelopmentPlans(teamMemberId: number) {
     priority: 'HIGH',
     status: 'IN_PROGRESS',
     completionPercentage: 45,
-    startDate: now.toISOString(),
-    targetDate: threeMonthsLater.toISOString()
+    startDate: now,
+    targetDate: threeMonthsLater
   });
   
   console.log('Sample development plan created successfully');
