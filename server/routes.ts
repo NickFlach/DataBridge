@@ -24,6 +24,8 @@ import honeypotMiddleware from "./middleware/honeypotMiddleware";
 import HoneypotService from "./honeypotService";
 import trapRoutes from "./routes/security/traps";
 import { SecurityMonitorService } from "./securityMonitorService";
+import pathTraversalProtectionMiddleware from "./middleware/pathTraversalProtection";
+import csrfProtectionMiddleware, { generateCsrfToken } from "./middleware/csrfProtection";
 
 // Extend Express Request type to include user
 declare global {
@@ -460,6 +462,93 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
       
       const { accessCode } = schema.parse(req.body);
+      
+      // Check rate limiting by IP address to prevent brute force attacks
+      const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+      
+      // Query current rate limit status for this IP
+      const rateLimitResult = await db.execute(sql`
+        SELECT * FROM rate_limits 
+        WHERE ip_address = ${clientIp} 
+        AND endpoint = '/api/auth/login'
+      `);
+      
+      // Check if IP is currently blocked
+      if (rateLimitResult.rows && rateLimitResult.rows.length > 0) {
+        const rateLimit = rateLimitResult.rows[0];
+        
+        // If blocked_until timestamp exists and is in the future, reject the request
+        if (rateLimit.blocked_until && new Date(rateLimit.blocked_until) > new Date()) {
+          console.warn(`Blocked login attempt from IP ${clientIp} - rate limited until ${rateLimit.blocked_until}`);
+          
+          // Record security threat
+          SecurityMonitorService.recordSecurityThreat({
+            ipAddress: clientIp,
+            userAgent: req.headers['user-agent'] || 'unknown',
+            timestamp: new Date().toISOString(),
+            threatType: 'RATE_LIMIT_VIOLATION',
+            confidence: 0.9,
+            details: 'Attempted to login while rate limited',
+            recommendations: ['Monitor this IP for further suspicious activity'],
+            metadata: { accessCode: accessCode.substring(0, 2) + '****' }
+          });
+          
+          return res.status(429).json({
+            message: "Too many login attempts. Please try again later.",
+            retryAfter: Math.ceil((new Date(rateLimit.blocked_until).getTime() - Date.now()) / 1000)
+          });
+        }
+        
+        // If not blocked but has high attempt count, update the count and possibly block
+        if (rateLimit.attempts >= 5) {
+          // Block for increasingly longer periods based on attempt count
+          const blockMinutes = Math.min(30, Math.pow(2, Math.floor(rateLimit.attempts / 5)));
+          const blockedUntil = new Date(Date.now() + blockMinutes * 60 * 1000);
+          
+          await db.execute(sql`
+            UPDATE rate_limits 
+            SET attempts = attempts + 1, 
+                last_attempt = CURRENT_TIMESTAMP, 
+                blocked_until = ${blockedUntil.toISOString()} 
+            WHERE ip_address = ${clientIp} 
+            AND endpoint = '/api/auth/login'
+          `);
+          
+          console.warn(`Rate limited IP ${clientIp} for ${blockMinutes} minutes after ${rateLimit.attempts + 1} failed attempts`);
+          
+          // Record security threat
+          SecurityMonitorService.recordSecurityThreat({
+            ipAddress: clientIp,
+            userAgent: req.headers['user-agent'] || 'unknown',
+            timestamp: new Date().toISOString(),
+            threatType: 'EXCESSIVE_LOGIN_ATTEMPTS',
+            confidence: 0.85,
+            details: `Excessive login attempts (${rateLimit.attempts + 1}) triggered rate limiting`,
+            recommendations: ['Monitor this IP for brute force attacks'],
+            metadata: { accessCode: accessCode.substring(0, 2) + '****' }
+          });
+          
+          return res.status(429).json({
+            message: "Too many login attempts. Please try again later.",
+            retryAfter: blockMinutes * 60
+          });
+        }
+        
+        // Otherwise just update the attempts count
+        await db.execute(sql`
+          UPDATE rate_limits 
+          SET attempts = attempts + 1, 
+              last_attempt = CURRENT_TIMESTAMP 
+          WHERE ip_address = ${clientIp} 
+          AND endpoint = '/api/auth/login'
+        `);
+      } else {
+        // First attempt from this IP, create a new rate limit record
+        await db.execute(sql`
+          INSERT INTO rate_limits (ip_address, endpoint, attempts, last_attempt)
+          VALUES (${clientIp}, '/api/auth/login', 1, CURRENT_TIMESTAMP)
+        `);
+      }
       
       // Debug: Log the access code being checked
       console.log(`Checking access code: ${accessCode}`);
@@ -2162,11 +2251,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Initialize honeypot service
   HoneypotService.initialize();
 
+  // Apply path traversal protection middleware FIRST (before any other middleware)
+  app.use(pathTraversalProtectionMiddleware);
+
   // Apply security middleware for all API routes
   app.use('/api', securityMiddleware);
   
   // Apply honeypot middleware for all routes (both API and non-API)
   app.use(honeypotMiddleware);
+  
+  // Apply CSRF protection middleware after session is initialized
+  app.use(csrfProtectionMiddleware);
+  
+  // Add CSRF token to res.locals so it can be used in templates
+  app.use((req, res, next) => {
+    if (req.session) {
+      res.locals.csrfToken = generateCsrfToken(req);
+    }
+    next();
+  });
   
   // Register security trap routes (no authentication required)
   app.use('/api/security/traps', trapRoutes);
