@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WebSocket Test</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    #status {
+      padding: 10px;
+      margin-bottom: 10px;
+      border-radius: 4px;
+    }
+    .connected {
+      background-color: #dff0d8;
+      color: #3c763d;
+    }
+    .disconnected {
+      background-color: #f2dede;
+      color: #a94442;
+    }
+    .connecting {
+      background-color: #fcf8e3;
+      color: #8a6d3b;
+    }
+    #messageLog {
+      height: 300px;
+      overflow-y: auto;
+      border: 1px solid #ccc;
+      padding: 10px;
+      margin-bottom: 10px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-family: monospace;
+    }
+    input, button {
+      padding: 8px;
+      margin-right: 5px;
+    }
+    button {
+      cursor: pointer;
+      background-color: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 4px;
+    }
+    button:hover {
+      background-color: #45a049;
+    }
+  </style>
+</head>
+<body>
+  <h1>WebSocket Connection Test</h1>
+  
+  <div id="status" class="disconnected">Disconnected</div>
+  
+  <div>
+    <button id="connectBtn">Connect</button>
+    <button id="disconnectBtn" disabled>Disconnect</button>
+  </div>
+
+  <h2>Message Log</h2>
+  <div id="messageLog"></div>
+  
+  <div>
+    <input type="text" id="messageInput" placeholder="Type a message..." disabled>
+    <button id="sendBtn" disabled>Send</button>
+    <button id="pingBtn" disabled>Send Ping</button>
+  </div>
+
+  <script>
+    const statusEl = document.getElementById('status');
+    const connectBtn = document.getElementById('connectBtn');
+    const disconnectBtn = document.getElementById('disconnectBtn');
+    const messageLogEl = document.getElementById('messageLog');
+    const messageInput = document.getElementById('messageInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const pingBtn = document.getElementById('pingBtn');
+    
+    let socket = null;
+    
+    function updateStatus(status, additionalClass) {
+      statusEl.textContent = status;
+      statusEl.className = additionalClass || '';
+    }
+    
+    function logMessage(message, type = 'info') {
+      const timestamp = new Date().toISOString();
+      const formattedMessage = `[${timestamp}] [${type}] ${message}`;
+      messageLogEl.innerHTML += formattedMessage + '\n';
+      messageLogEl.scrollTop = messageLogEl.scrollHeight;
+    }
+    
+    function setupSocket() {
+      // Get the correct WebSocket URL (handling both http and https)
+      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+      const wsUrl = `${protocol}//${window.location.host}/ws`;
+      
+      updateStatus('Connecting...', 'connecting');
+      logMessage(`Connecting to ${wsUrl}`, 'system');
+      
+      try {
+        socket = new WebSocket(wsUrl);
+        
+        socket.onopen = function() {
+          updateStatus('Connected', 'connected');
+          logMessage('Connection established', 'success');
+          
+          // Enable UI controls
+          connectBtn.disabled = true;
+          disconnectBtn.disabled = false;
+          messageInput.disabled = false;
+          sendBtn.disabled = false;
+          pingBtn.disabled = false;
+        };
+        
+        socket.onmessage = function(event) {
+          try {
+            const data = JSON.parse(event.data);
+            logMessage(`Received: ${JSON.stringify(data, null, 2)}`, 'received');
+          } catch (e) {
+            logMessage(`Received (raw): ${event.data}`, 'received');
+          }
+        };
+        
+        socket.onclose = function(event) {
+          let reason = "";
+          
+          // Handle different close codes
+          switch (event.code) {
+            case 1000:
+              reason = "Normal closure";
+              break;
+            case 1001:
+              reason = "Endpoint going away";
+              break;
+            case 1006:
+              reason = "Abnormal closure - connection lost";
+              break;
+            default:
+              reason = `Code: ${event.code}`;
+          }
+          
+          if (event.reason) {
+            reason += ` - ${event.reason}`;
+          }
+          
+          updateStatus('Disconnected', 'disconnected');
+          logMessage(`Connection closed: ${reason}`, 'error');
+          
+          // Disable UI controls
+          connectBtn.disabled = false;
+          disconnectBtn.disabled = true;
+          messageInput.disabled = true;
+          sendBtn.disabled = true;
+          pingBtn.disabled = true;
+        };
+        
+        socket.onerror = function(error) {
+          logMessage('WebSocket error', 'error');
+          console.error('WebSocket error:', error);
+        };
+        
+      } catch (error) {
+        updateStatus('Connection failed', 'disconnected');
+        logMessage(`Failed to connect: ${error.message}`, 'error');
+        console.error('Socket setup error:', error);
+      }
+    }
+    
+    // Connect button
+    connectBtn.addEventListener('click', () => {
+      if (socket && (socket.readyState === WebSocket.CONNECTING || socket.readyState === WebSocket.OPEN)) {
+        logMessage('Already connected or connecting', 'warning');
+        return;
+      }
+      
+      setupSocket();
+    });
+    
+    // Disconnect button
+    disconnectBtn.addEventListener('click', () => {
+      if (socket) {
+        socket.close(1000, "User initiated disconnect");
+        logMessage('Disconnected by user', 'system');
+      }
+    });
+    
+    // Send button
+    sendBtn.addEventListener('click', () => {
+      const message = messageInput.value.trim();
+      if (!message) return;
+      
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        try {
+          const messageObj = {
+            type: 'message',
+            content: message,
+            timestamp: new Date().toISOString()
+          };
+          
+          socket.send(JSON.stringify(messageObj));
+          logMessage(`Sent: ${JSON.stringify(messageObj)}`, 'sent');
+          messageInput.value = '';
+          
+        } catch (error) {
+          logMessage(`Error sending message: ${error.message}`, 'error');
+        }
+      } else {
+        logMessage('Cannot send message: not connected', 'error');
+      }
+    });
+    
+    // Ping button
+    pingBtn.addEventListener('click', () => {
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        try {
+          const pingObj = {
+            type: 'ping',
+            timestamp: Date.now()
+          };
+          
+          socket.send(JSON.stringify(pingObj));
+          logMessage(`Sent ping: ${JSON.stringify(pingObj)}`, 'sent');
+          
+        } catch (error) {
+          logMessage(`Error sending ping: ${error.message}`, 'error');
+        }
+      } else {
+        logMessage('Cannot send ping: not connected', 'error');
+      }
+    });
+    
+    // Enter key in input
+    messageInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        sendBtn.click();
+      }
+    });
+  </script>
+</body>
+</html>

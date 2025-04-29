@@ -20,13 +20,13 @@ export default async function honeypotMiddleware(
   res: Response,
   next: NextFunction
 ) {
-  // Skip if the request is for a static asset or API routes
+  // Skip if the request is for a static asset, WebSocket connection, or API routes
   // (except for the specific honeypot API traps)
   const path = req.path;
   const isStaticAsset = path.includes('.') && !path.endsWith('.env');
   
-  // If this is a static asset or the request method is OPTIONS (CORS preflight), skip honeypot check
-  if (isStaticAsset || req.method === 'OPTIONS') {
+  // If this is a static asset, WebSocket connection, or the request method is OPTIONS (CORS preflight), skip honeypot check
+  if (isStaticAsset || req.method === 'OPTIONS' || path === '/ws') {
     return next();
   }
   

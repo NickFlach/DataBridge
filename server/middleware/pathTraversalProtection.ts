@@ -10,6 +10,11 @@ import path from 'path';
  * the intended directory structure.
  */
 export default function pathTraversalProtectionMiddleware(req: Request, res: Response, next: NextFunction) {
+  // Skip for WebSocket connections
+  if (req.path === '/ws') {
+    return next();
+  }
+
   const url = req.originalUrl || req.url;
   
   // List of suspicious patterns that could indicate path traversal attempts

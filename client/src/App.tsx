@@ -7,6 +7,7 @@ import Dashboard from "@/pages/Dashboard";
 import TeamManagement from "@/pages/TeamManagement";
 import EngagementVerification from "@/pages/EngagementVerification";
 import SecurityMonitoring from "@/pages/SecurityMonitoring";
+import WebSocketTest from "@/pages/websocket-test";
 // Import Project Management pages
 import { 
   PortfolioDashboard,
@@ -90,6 +91,7 @@ function Router() {
         <Route path="/team" component={TeamManagement} />
         <Route path="/engagement" component={EngagementVerification} />
         <Route path="/security" component={SecurityMonitoring} />
+        <Route path="/websocket-test" component={WebSocketTest} />
         
         {/* Project Management Routes */}
         <Route path="/project-management" component={PortfolioDashboard} />

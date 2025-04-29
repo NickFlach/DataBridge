@@ -336,7 +336,9 @@ export function riskAssessmentMiddleware(req: Request, res: Response, next: Next
   // Skip for certain paths
   if (req.path.startsWith('/static') || 
       req.path.startsWith('/api/security/') || 
-      req.path === '/favicon.ico') {
+      req.path === '/favicon.ico' ||
+      req.path === '/ws' ||
+      req.path === '/') {
     return next();
   }
   

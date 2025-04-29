@@ -18,7 +18,8 @@ const METHODS_TO_PROTECT = ['POST', 'PUT', 'DELETE', 'PATCH'];
 // List of paths that are exempt from CSRF protection (like API endpoints used by external services)
 const EXEMPT_PATHS = [
   '/api/webhooks/',
-  '/api/security/traps/' // Honeypot traps don't need CSRF protection
+  '/api/security/traps/', // Honeypot traps don't need CSRF protection
+  '/ws' // WebSocket connections don't need CSRF protection
 ];
 
 /**

@@ -13,6 +13,11 @@ import { SecurityMonitorService } from '../securityMonitorService';
  * and monitors for suspicious activity
  */
 export function securityMiddleware(req: Request, res: Response, next: NextFunction) {
+  // Skip WebSocket connections
+  if (req.path === '/ws') {
+    return next();
+  }
+  
   const startTime = Date.now();
   const path = req.path;
   const method = req.method;
