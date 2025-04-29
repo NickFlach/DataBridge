@@ -684,6 +684,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
   
+  // Test endpoint to check JSON responses
+  app.get('/api/test-json', (req: Request, res: Response) => {
+    return res.json({ message: 'This is a test JSON response', success: true });
+  });
+
   app.get('/api/auth/check', async (req: Request, res: Response) => {
     // Log session info for debugging
     console.log("Auth check session:", req.session);
