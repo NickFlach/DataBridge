@@ -557,37 +557,20 @@ export class MemStorage implements IStorage {
     return this.users.get(id);
   }
 
-  // Look up user by username with case-insensitive matching
+  // This method is deprecated but required by interface
   async getUserByUsername(username: string): Promise<User | undefined> {
-    console.log(`Looking for user with username: '${username}'`);
-    const users = Array.from(this.users.values());
-    console.log(`Found ${users.length} total users in system`);
-    
-    // First try standard lookup
-    const user = users.find(u => 
-      u.username && u.username.toLowerCase() === username.toLowerCase()
-    );
-    
-    if (user) {
-      console.log(`Found user by username: ${user.id}`);
-      return user;
-    }
-    
-    // If not found, try matching by team member codename
-    const teamMembers = Array.from(this.teamMembers.values());
-    const matchingTeamMember = teamMembers.find(tm => 
-      tm.codeName && tm.codeName.toLowerCase() === username.toLowerCase()
-    );
-    
-    if (matchingTeamMember) {
-      const userByTeamMember = this.users.get(matchingTeamMember.userId);
-      if (userByTeamMember) {
-        console.log(`Found user through team member codename: ${userByTeamMember.id}`);
-        return userByTeamMember;
+    console.log(`Looking for user with codename instead of username: '${username}'`);
+    // Instead of using username, we'll look up by codename
+    const teamMember = await this.getTeamMemberByCodeName(username);
+    if (teamMember) {
+      const user = this.users.get(teamMember.userId);
+      if (user) {
+        console.log(`Found user through team member codename: ${user.id}`);
+        return user;
       }
     }
     
-    console.log('No matching user found');
+    console.log('No matching user found by codename');
     return undefined;
   }
   
@@ -641,9 +624,27 @@ export class MemStorage implements IStorage {
   }
   
   async getTeamMemberByCodeName(codeName: string): Promise<TeamMember | undefined> {
-    return Array.from(this.teamMembers.values()).find(
-      (member) => member.codeName === codeName
+    console.log(`Looking for team member with codeName: '${codeName}'`);
+    const teamMembers = Array.from(this.teamMembers.values());
+    console.log(`Found ${teamMembers.length} total team members in system`);
+    
+    // Log all team members for debugging
+    teamMembers.forEach(tm => {
+      console.log(`  Team Member ID: ${tm.id}, Code Name: '${tm.codeName}'`);
+    });
+    
+    // Case-insensitive matching
+    const match = teamMembers.find(
+      (member) => member.codeName && member.codeName.toLowerCase() === codeName.toLowerCase()
     );
+    
+    if (match) {
+      console.log(`Found team member by codeName: ${match.id} with userId: ${match.userId}`);
+    } else {
+      console.log('No matching team member found by codeName');
+    }
+    
+    return match;
   }
 
   async updateTeamMemberStatus(id: number, status: string): Promise<TeamMember | undefined> {
