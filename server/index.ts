@@ -114,10 +114,11 @@ import { initializeAdvancedSecurityTables, registerAdvancedSecurityRoutes } from
     await initializeUsers();
     console.log('User initialization complete - Authentication credentials configured');
     
-    // Seed deployment data if in production
-    if (isProduction) {
-      await seedDeploymentData();
-    }
+    // Always seed deployment data in any environment
+    // But use environment-specific checks within the seed function
+    await seedDeploymentData();
+    console.log('Database seeding completed');
+
   } catch (error) {
     console.error('Error initializing users:', error);
   }

@@ -146,14 +146,27 @@ export async function seedDeploymentData() {
     console.log('Checking if deployment seeding is needed...');
     
     // Get our primary user after initialization
-    const user = await storage.getUserByUsername('flaukowski');
+    // First try lowercase username
+    let user = await storage.getUserByUsername('flaukowski');
+    
+    if (user) {
+      console.log('Found primary user in lowercase: flaukowski');
+    } else {
+      // If not found, try uppercase
+      console.log('User not found with lowercase name, trying uppercase...');
+      user = await storage.getUserByUsername('FLAUKOWSKI');
+      
+      if (user) {
+        console.log('Found primary user in uppercase: FLAUKOWSKI');
+      }
+    }
     
     if (!user) {
       console.log('Primary user not found, skipping deployment seeding');
       return;
     }
     
-    console.log('Found primary user with ID:', user.id);
+    console.log('Found primary user for seeding with ID:', user.id);
     
     // Get the team member record
     const teamMember = await storage.getTeamMemberByUserId(user.id);
