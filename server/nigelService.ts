@@ -665,6 +665,9 @@ export async function handleSecurityCommand(
     
     // Handle system security status
     if (lowerQuery.includes('security status') || lowerQuery.includes('system status')) {
+      // Get honeypot traps count
+      const honeypotTraps = honeypotService.getActiveTrapCount();
+      
       return {
         action: 'security_status',
         message: `Security System Status:\n\n` +
@@ -672,9 +675,30 @@ export async function handleSecurityCommand(
           `- Intrusion Detection: ACTIVE\n` +
           `- Authentication Services: OPERATIONAL\n` +
           `- Threat Monitoring: ACTIVE\n` +
-          `- Honeypot System: ACTIVE (7 traps deployed)\n\n` +
+          `- Honeypot System: ACTIVE (${honeypotTraps} traps deployed)\n\n` +
           `All security systems are functioning normally. No critical alerts detected in the last 24 hours.`
       };
+    }
+    
+    // Handle honeypot-related commands
+    if (lowerQuery.includes('honeypot') || lowerQuery.includes('honey pot') || lowerQuery.includes('trap')) {
+      if (lowerQuery.includes('status') || lowerQuery.includes('report')) {
+        const honeypotTraps = honeypotService.getActiveTrapCount();
+        const recentAccesses = await SecurityMonitorService.getRecentHoneypotAccesses();
+        
+        return {
+          action: 'honeypot_status',
+          message: `Honeypot System Status:\n\n` +
+            `- Active Traps: ${honeypotTraps}\n` +
+            `- Credential Harvesting Traps: ${honeypotService.getCredentialTrapCount()}\n` +
+            `- API Key Harvesting Traps: ${honeypotService.getApiKeyTrapCount()}\n` +
+            `- Standard Access Traps: ${honeypotService.getStandardTrapCount()}\n\n` +
+            `Recent Honeypot Activity (Last 24 hours):\n` +
+            `- Total Accesses: ${recentAccesses.length}\n` +
+            `- Unique IPs: ${new Set(recentAccesses.map(a => a.ipAddress)).size}\n\n` +
+            `${recentAccesses.length > 0 ? 'Activity detected. Enhanced monitoring recommended.' : 'No recent activity detected.'}`
+        };
+      }
     }
     
     // If no specific security command matched

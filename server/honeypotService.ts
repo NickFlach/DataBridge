@@ -38,6 +38,9 @@ const API_KEY_HONEYPOTS = [
 export class HoneypotService {
   private static instance: HoneypotService;
   private honeypotPaths: string[] = [];
+  private credentialTraps: string[] = [];
+  private apiKeyTraps: string[] = [];
+  private standardTraps: string[] = [];
   private initialized = false;
   
   // Private constructor to enforce singleton pattern
@@ -54,6 +57,34 @@ export class HoneypotService {
   }
   
   /**
+   * Get total number of active honeypot traps
+   */
+  public getActiveTrapCount(): number {
+    return this.honeypotPaths.length;
+  }
+  
+  /**
+   * Get number of credential harvesting traps
+   */
+  public getCredentialTrapCount(): number {
+    return this.credentialTraps.length;
+  }
+  
+  /**
+   * Get number of API key harvesting traps
+   */
+  public getApiKeyTrapCount(): number {
+    return this.apiKeyTraps.length;
+  }
+  
+  /**
+   * Get number of standard access traps
+   */
+  public getStandardTrapCount(): number {
+    return this.standardTraps.length;
+  }
+  
+  /**
    * Initialize the honeypot service
    */
   public initialize(): void {
@@ -61,6 +92,14 @@ export class HoneypotService {
     
     // Register all honeypot paths
     this.honeypotPaths = [...HONEYPOT_PATHS];
+    
+    // Categorize traps by type
+    this.credentialTraps = [...CREDENTIAL_HONEYPOTS];
+    this.apiKeyTraps = [...API_KEY_HONEYPOTS];
+    
+    // Standard traps are those that aren't credential or API key traps
+    this.standardTraps = this.honeypotPaths.filter(path => 
+      !this.credentialTraps.includes(path) && !this.apiKeyTraps.includes(path));
     
     // Only log count of honeypots for security reasons
     console.log(`Honeypot system initialized with ${this.honeypotPaths.length} security traps`);
