@@ -24,7 +24,13 @@ export const FEATURES = {
   RESPONSE_CACHE_TTL: isProduction ? 60 * 60 * 1000 : 30 * 60 * 1000, // 1 hour in prod, 30 min in dev
   
   // Logging levels
-  VERBOSE_LOGGING: isDevelopment
+  VERBOSE_LOGGING: isDevelopment || process.env.DEBUG === 'true',
+  
+  // Authentication settings
+  ALLOW_INSECURE_COOKIES: process.env.ALLOW_INSECURE_COOKIES === 'true',
+  AUTH_SESSION_TIMEOUT: 48 * 60 * 60 * 1000, // 48 hours in all environments for consistency
+  SKIP_AUTH_VALIDATION: process.env.SKIP_AUTH_VALIDATION === 'true',
+  AUTH_DEBUG: process.env.AUTH_DEBUG === 'true'
 };
 
 // Production security settings

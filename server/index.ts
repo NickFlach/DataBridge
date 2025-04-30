@@ -49,6 +49,9 @@ if (isProduction) {
   }
 }
 
+// Import environment settings for authentication
+import { FEATURES } from './utils/environment';
+
 // Set up session middleware with environment-specific settings
 app.use(session({
   secret: isProduction 
@@ -60,12 +63,24 @@ app.use(session({
     checkPeriod: 86400000 // Prune expired entries every 24h
   }),
   cookie: {
-    secure: isProduction && process.env.ALLOW_INSECURE_COOKIES !== 'true', // HTTPS only in production unless explicitly disabled
+    secure: isProduction && !FEATURES.ALLOW_INSECURE_COOKIES, // HTTPS only in production unless explicitly disabled
     httpOnly: true,       // No JS access to cookies
     sameSite: 'lax',      // More permissive CSRF protection to work in iframe/redirects
-    maxAge: 48 * 60 * 60 * 1000   // 48 hours in all environments for consistency
+    maxAge: FEATURES.AUTH_SESSION_TIMEOUT   // Use timeout from environment settings
   }
 }));
+
+// Log session configuration for debugging
+if (FEATURES.AUTH_DEBUG || FEATURES.VERBOSE_LOGGING) {
+  console.log('Session configuration:', {
+    secure: isProduction && !FEATURES.ALLOW_INSECURE_COOKIES,
+    sameSite: 'lax',
+    maxAge: FEATURES.AUTH_SESSION_TIMEOUT,
+    allowInsecureCookies: FEATURES.ALLOW_INSECURE_COOKIES,
+    skipAuthValidation: FEATURES.SKIP_AUTH_VALIDATION,
+    authDebug: FEATURES.AUTH_DEBUG
+  });
+}
 
 app.use((req, res, next) => {
   const start = Date.now();

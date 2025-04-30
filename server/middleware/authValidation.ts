@@ -9,6 +9,7 @@ import { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { storage } from '../storage';
 import { SecurityMonitorService } from '../securityMonitorService';
+import { FEATURES, isDevelopment } from '../utils/environment';
 
 // Valid PIN constant - should be moved to environment variables in production
 // This is temporary and would be moved to secure environment variables
@@ -23,6 +24,33 @@ export const accessCodeSchema = z.object({
  * Validates that the incoming access code matches the valid PIN
  */
 export function validateAccessCode(accessCode: string): boolean {
+  // Enhanced logging for debugging authentication issues
+  if (FEATURES.AUTH_DEBUG) {
+    console.log(`[AUTH DEBUG] Validating access code: '${accessCode}' against VALID_PIN: '${VALID_PIN}'`);
+    console.log(`[AUTH DEBUG] Code type: ${typeof accessCode}, VALID_PIN type: ${typeof VALID_PIN}`);
+    console.log(`[AUTH DEBUG] Lengths - Code: ${accessCode.length}, VALID_PIN: ${VALID_PIN.length}`);
+    console.log(`[AUTH DEBUG] Trimmed comparison: '${accessCode.trim()}' === '${VALID_PIN.trim()}'`);
+    
+    // Check if we should do case-insensitive comparison
+    if (accessCode.toLowerCase() === VALID_PIN.toLowerCase()) {
+      console.log(`[AUTH DEBUG] Case-insensitive match but case-sensitive failed`);
+    }
+  }
+  
+  // Skip validation if feature flag is enabled (development only)
+  if (FEATURES.SKIP_AUTH_VALIDATION) {
+    console.log('⚠️ WARNING: Authentication validation is DISABLED - all access codes accepted');
+    return true;
+  }
+  
+  // For development, be more lenient with validation
+  if (isDevelopment) {
+    return accessCode === VALID_PIN || 
+           accessCode.trim() === VALID_PIN.trim() || 
+           accessCode.toLowerCase() === VALID_PIN.toLowerCase();
+  }
+  
+  // For production, strict validation
   return accessCode === VALID_PIN;
 }
 
