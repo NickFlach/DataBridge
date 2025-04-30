@@ -51,6 +51,15 @@ import * as BehavioralAnalysis from './behavioralAnalysis';
 // initialization, error handling, and fallbacks for us
 import { modelRouter } from './agent/modelRouter';
 
+// Helper function to get unique IP count from an array of objects
+function getUniqueIPCount(items: any[]): number {
+  const ipSet = new Set<string>();
+  items.forEach(item => {
+    if (item.ipAddress) ipSet.add(item.ipAddress);
+  });
+  return ipSet.size;
+}
+
 // Nigel's configuration
 const NIGEL_SYSTEM_PROMPT = `You are Nigel, an advanced AI agent integrated into the VANGUARD intelligence system.
 Your primary functions are:
@@ -364,6 +373,34 @@ export async function processNigelQuery(
       return cachedResponse.response;
     }
     
+    // Record behavioral event - this helps build user behavioral profiles
+    // and enables anomaly detection
+    try {
+      // Get IP from last operation log for the user (simplified approach)
+      const operationLogs = await storage.getOperationLogs();
+      const userLogs = operationLogs.filter(log => log.operatorId === userId);
+      const lastLog = userLogs.length > 0 ? userLogs[userLogs.length - 1] : null;
+      
+      // Record the behavioral event
+      await BehavioralAnalysis.trackBehavioralEvent({
+        userId,
+        eventType: 'FEATURE_USAGE',
+        timestamp: new Date(),
+        details: {
+          feature: 'NIGEL_ASSISTANT',
+          queryLength: query.length,
+          queryPreview: query.substring(0, 30),
+          isSecurityRelated: query.toLowerCase().includes('security') || query.toLowerCase().includes('threat')
+        },
+        ipAddress: '127.0.0.1', // Simplified - in production we would use actual IP
+        userAgent: 'Nigel Client', // Simplified
+        sessionId: lastLog?.id?.toString() || 'unknown'
+      });
+    } catch (behavioralError) {
+      // Non-fatal error - log but continue processing the query
+      console.error('Error recording behavioral event for Nigel query:', behavioralError);
+    }
+    
     let response: string;
     
     try {
@@ -571,6 +608,29 @@ export async function handleSecurityCommand(
       throw new Error('User not found');
     }
     
+    // Track this security command as a behavioral event
+    try {
+      await BehavioralAnalysis.trackBehavioralEvent({
+        userId,
+        eventType: 'ACCESS_SENSITIVE_DATA',
+        timestamp: new Date(),
+        details: {
+          feature: 'SECURITY_COMMAND',
+          command: query.substring(0, 30),
+          commandType: 
+            query.toLowerCase().includes('block') ? 'IP_BLOCKING' :
+            query.toLowerCase().includes('threat') ? 'THREAT_ANALYSIS' :
+            query.toLowerCase().includes('honeypot') ? 'HONEYPOT_ADMIN' : 'OTHER'
+        },
+        ipAddress: '127.0.0.1', // Simplified
+        userAgent: 'Nigel Security CLI',
+        sessionId: 'security-' + Date.now()
+      });
+    } catch (behavioralError) {
+      // Non-fatal error - log but continue processing
+      console.error('Error recording behavioral event for security command:', behavioralError);
+    }
+    
     // Only administrators can execute security commands
     if (user.role !== 'Administrator') {
       return {
@@ -650,7 +710,11 @@ export async function handleSecurityCommand(
       const lowRiskThreats = securityThreats.filter(t => (t.threatScore || 0) <= 40).length;
       
       // Get unique IPs and user agents
-      const uniqueIps = new Set(securityThreats.map(t => t.ipAddress)).size;
+      const ipSet = new Set<string>();
+      securityThreats.forEach(t => {
+        if (t.ipAddress) ipSet.add(t.ipAddress);
+      });
+      const uniqueIps = ipSet.size;
       
       return {
         action: 'threat_analysis',
@@ -721,7 +785,7 @@ export async function handleSecurityCommand(
             `- Standard Access Traps: ${honeypotService.getStandardTrapCount()}\n\n` +
             `Recent Honeypot Activity (Last 24 hours):\n` +
             `- Total Accesses: ${recentAccesses.length}\n` +
-            `- Unique IPs: ${new Set(recentAccesses.map((a: any) => a.ipAddress)).size}\n\n` +
+            `- Unique IPs: ${getUniqueIPCount(recentAccesses)}\n\n` +
             `${recentAccesses.length > 0 ? 'Activity detected. Enhanced monitoring recommended.' : 'No recent activity detected.'}`
         };
       }
@@ -762,6 +826,46 @@ export async function monitorSecurityThreats(): Promise<{
       startDate: oneDayAgo
     });
     
+    // Get recent behavioral analysis events
+    let behavioralAnomalies: string[] = [];
+    let behavioralRiskScore = 0;
+    
+    try {
+      // Get behavioral events from the last 24 hours for all users
+      const behavioralEvents = await storage.getBehavioralEvents(undefined, oneDayAgo);
+      
+      // Get unique user IDs from events
+      const userIdSet = new Set<number>();
+      behavioralEvents.forEach(e => {
+        if (e.userId) userIdSet.add(e.userId);
+      });
+      const userIds = Array.from(userIdSet);
+      
+      // Check for anomalies for each user
+      for (const userId of userIds) {
+        // Only analyze users with sufficient events
+        const userEvents = behavioralEvents.filter(e => e.userId === userId);
+        if (userEvents.length >= 5) {
+          try {
+            // Analyze user behavior for anomalies
+            const analysis = await BehavioralAnalysis.analyzeRecentBehavior(userId);
+            
+            if (analysis.riskScore > 30) {
+              // Significant anomalies detected
+              behavioralAnomalies.push(
+                `User ID ${userId}: Risk score ${analysis.riskScore}. Anomalies: ${analysis.anomalies.join(', ')}`
+              );
+              behavioralRiskScore = Math.max(behavioralRiskScore, analysis.riskScore);
+            }
+          } catch (error) {
+            console.error(`Error analyzing behavior for user ${userId}:`, error);
+          }
+        }
+      }
+    } catch (error) {
+      console.error('Error retrieving behavioral events:', error);
+    }
+    
     // Count threats by severity
     const highRiskThreats = threats.filter(t => (t.threatScore || 0) > 70).length;
     const mediumRiskThreats = threats.filter(t => (t.threatScore || 0) > 40 && (t.threatScore || 0) <= 70).length;
@@ -769,32 +873,63 @@ export async function monitorSecurityThreats(): Promise<{
     
     // Get honeypot accesses
     const honeypotAccesses = await SecurityMonitorService.getRecentHoneypotAccesses();
-    const uniqueHoneypotIPs = new Set(honeypotAccesses.map((a: any) => a.ipAddress)).size;
+    const honeypotIPSet = new Set<string>();
+    honeypotAccesses.forEach((a: any) => {
+      if (a.ipAddress) honeypotIPSet.add(a.ipAddress);
+    });
+    const uniqueHoneypotIPs = honeypotIPSet.size;
     
-    // Determine alert level based on threat patterns
+    // Determine alert level based on threat patterns and behavioral anomalies
     let alertLevel: 'low' | 'medium' | 'high' | 'critical' = 'low';
     let alertRequired = false;
     let alertMessage = "";
     
-    if (highRiskThreats > 10 || (highRiskThreats > 5 && honeypotAccesses.length > 10)) {
+    // Increase alert level based on behavioral analysis
+    if (behavioralRiskScore > 70) {
+      // User behavioral analysis shows critical risk
       alertLevel = 'critical';
       alertRequired = true;
-      alertMessage = `CRITICAL SECURITY ALERT: Detected ${highRiskThreats} high-risk security threats and ${honeypotAccesses.length} honeypot accesses in the last 24 hours. Immediate investigation required. Possible coordinated attack in progress.`;
+      alertMessage = `CRITICAL SECURITY ALERT: Behavioral analysis detected high-risk anomalies (score: ${behavioralRiskScore}). Detected ${highRiskThreats} high-risk security threats and ${honeypotAccesses.length} honeypot accesses in the last 24 hours. Immediate investigation required. Possible coordinated attack in progress.\n\nBehavioral Anomalies:\n${behavioralAnomalies.join('\n')}`;
     } 
-    else if (highRiskThreats > 5 || (highRiskThreats > 2 && honeypotAccesses.length > 5)) {
+    else if (highRiskThreats > 10 || (highRiskThreats > 5 && honeypotAccesses.length > 10) || behavioralRiskScore > 60) {
+      alertLevel = 'critical';
+      alertRequired = true;
+      alertMessage = `CRITICAL SECURITY ALERT: Detected ${highRiskThreats} high-risk security threats and ${honeypotAccesses.length} honeypot accesses in the last 24 hours. ${behavioralAnomalies.length > 0 ? `Behavioral anomalies detected (score: ${behavioralRiskScore}).` : ''} Immediate investigation required. Possible coordinated attack in progress.`;
+      
+      // Add behavioral anomalies if present
+      if (behavioralAnomalies.length > 0) {
+        alertMessage += `\n\nBehavioral Anomalies:\n${behavioralAnomalies.join('\n')}`;
+      }
+    } 
+    else if (highRiskThreats > 5 || (highRiskThreats > 2 && honeypotAccesses.length > 5) || behavioralRiskScore > 50) {
       alertLevel = 'high';
       alertRequired = true;
-      alertMessage = `HIGH SECURITY ALERT: Detected ${highRiskThreats} high-risk security threats and ${honeypotAccesses.length} honeypot accesses in the last 24 hours. Urgent investigation recommended.`;
+      alertMessage = `HIGH SECURITY ALERT: Detected ${highRiskThreats} high-risk security threats and ${honeypotAccesses.length} honeypot accesses in the last 24 hours. ${behavioralAnomalies.length > 0 ? `Behavioral anomalies detected (score: ${behavioralRiskScore}).` : ''} Urgent investigation recommended.`;
+      
+      // Add behavioral anomalies if present
+      if (behavioralAnomalies.length > 0) {
+        alertMessage += `\n\nBehavioral Anomalies:\n${behavioralAnomalies.join('\n')}`;
+      }
     }
-    else if (highRiskThreats > 2 || mediumRiskThreats > 10 || honeypotAccesses.length > 3) {
+    else if (highRiskThreats > 2 || mediumRiskThreats > 10 || honeypotAccesses.length > 3 || behavioralRiskScore > 40) {
       alertLevel = 'medium';
       alertRequired = true;
-      alertMessage = `MEDIUM SECURITY ALERT: Detected ${highRiskThreats} high-risk and ${mediumRiskThreats} medium-risk security threats in the last 24 hours. Security review recommended.`;
+      alertMessage = `MEDIUM SECURITY ALERT: Detected ${highRiskThreats} high-risk and ${mediumRiskThreats} medium-risk security threats in the last 24 hours. ${behavioralAnomalies.length > 0 ? `Behavioral anomalies detected (score: ${behavioralRiskScore}).` : ''} Security review recommended.`;
+      
+      // Add behavioral anomalies if present
+      if (behavioralAnomalies.length > 0) {
+        alertMessage += `\n\nBehavioral Anomalies:\n${behavioralAnomalies.join('\n')}`;
+      }
     }
-    else if (highRiskThreats > 0 || mediumRiskThreats > 5 || honeypotAccesses.length > 0) {
+    else if (highRiskThreats > 0 || mediumRiskThreats > 5 || honeypotAccesses.length > 0 || behavioralRiskScore > 30) {
       alertLevel = 'low';
       alertRequired = true;
-      alertMessage = `LOW SECURITY ALERT: Detected ${highRiskThreats} high-risk, ${mediumRiskThreats} medium-risk threats, and ${honeypotAccesses.length} honeypot accesses in the last 24 hours. Continued monitoring recommended.`;
+      alertMessage = `LOW SECURITY ALERT: Detected ${highRiskThreats} high-risk, ${mediumRiskThreats} medium-risk threats, and ${honeypotAccesses.length} honeypot accesses in the last 24 hours. ${behavioralAnomalies.length > 0 ? `Behavioral anomalies detected (score: ${behavioralRiskScore}).` : ''} Continued monitoring recommended.`;
+      
+      // Add behavioral anomalies if present
+      if (behavioralAnomalies.length > 0) {
+        alertMessage += `\n\nBehavioral Anomalies:\n${behavioralAnomalies.join('\n')}`;
+      }
     }
     
     if (alertRequired) {
