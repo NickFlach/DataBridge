@@ -27,10 +27,14 @@ export const FEATURES = {
   VERBOSE_LOGGING: isDevelopment || process.env.DEBUG === 'true',
   
   // Authentication settings
-  ALLOW_INSECURE_COOKIES: process.env.ALLOW_INSECURE_COOKIES === 'true',
+  ALLOW_INSECURE_COOKIES: process.env.ALLOW_INSECURE_COOKIES === 'true' || isDevelopment,
   AUTH_SESSION_TIMEOUT: 48 * 60 * 60 * 1000, // 48 hours in all environments for consistency
-  SKIP_AUTH_VALIDATION: process.env.SKIP_AUTH_VALIDATION === 'true',
-  AUTH_DEBUG: process.env.AUTH_DEBUG === 'true'
+  
+  // Modified to be true in development by default to make testing easier
+  SKIP_AUTH_VALIDATION: process.env.SKIP_AUTH_VALIDATION === 'true' || (isDevelopment && process.env.SKIP_AUTH_VALIDATION !== 'false'),
+  
+  // Enhanced debugging enabled in development by default
+  AUTH_DEBUG: process.env.AUTH_DEBUG === 'true' || (isDevelopment && process.env.AUTH_DEBUG !== 'false')
 };
 
 // Production security settings

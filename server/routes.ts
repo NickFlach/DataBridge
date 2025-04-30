@@ -784,6 +784,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     // For development debugging, allow skipping validation
     if (FEATURES.SKIP_AUTH_VALIDATION) {
       console.log("⚠️ AUTH VALIDATION SKIPPED - returning successful auth");
+      
+      // First try to find user with access code 4323
+      const users = await storage.getAllUsers();
+      console.log(`Found ${users.length} users in database`);
+      
+      // Find user with access code 4323
+      const backupUser = users.find(u => u.accessCode === '4323');
+      
+      // If found, use that user
+      if (backupUser) {
+        console.log(`Found emergency user with ID ${backupUser.id}, access code 4323`);
+        const teamMember = await storage.getTeamMemberByUserId(backupUser.id);
+        const codeName = teamMember ? teamMember.codeName : null;
+        
+        return res.json({
+          authenticated: true,
+          user: {
+            id: backupUser.id,
+            role: backupUser.role,
+            codeName: codeName
+          },
+          skippedValidation: true
+        });
+      }
+      
+      // Fall back to user ID 13 if 4323 user not found
       const user = await storage.getUser(13); // Use the main test user
       
       if (!user) {

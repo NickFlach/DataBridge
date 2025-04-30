@@ -73,8 +73,52 @@ export function recordFailedLoginAttempt(req: Request, accessCode: string): void
 
 /**
  * Authentication middleware with enhanced PIN validation
+ * Now includes a development bypass option for easier testing
  */
 export const authenticate = async (req: Request, res: Response, next: NextFunction) => {
+  // Skip authentication validation if feature flag is enabled (development only)
+  if (FEATURES.SKIP_AUTH_VALIDATION) {
+    console.log('⚠️ WARNING: Authentication validation is DISABLED');
+    
+    // Find user with access code 4323 or use admin user ID 13
+    try {
+      // First try to find the emergency access user
+      const users = await storage.getAllUsers();
+      console.log(`[AUTH DEBUG] Found ${users.length} users for auto-authentication`);
+      
+      // Try to find user with access code 4323
+      const backupUser = users.find(u => u.accessCode === VALID_PIN);
+      
+      if (backupUser) {
+        req.user = backupUser;
+        console.log(`[AUTH DEBUG] Auto-authenticating as emergency user ID ${backupUser.id}`);
+      } else {
+        // Fall back to user ID 13
+        const adminUser = await storage.getUser(13);
+        if (adminUser) {
+          req.user = adminUser;
+          console.log(`[AUTH DEBUG] Auto-authenticating as admin user ID 13`);
+        } else {
+          // If all else fails, use the first available user
+          const firstUser = users[0];
+          if (firstUser) {
+            req.user = firstUser;
+            console.log(`[AUTH DEBUG] Auto-authenticating as first available user ID ${firstUser.id}`);
+          } else {
+            console.error(`[AUTH ERROR] No users found for auto-authentication`);
+            return res.status(500).json({ message: "No users available for auto-authentication" });
+          }
+        }
+      }
+      
+      return next();
+    } catch (error) {
+      console.error('[AUTH ERROR] Error during auto-authentication:', error);
+      return res.status(500).json({ message: "Error during auto-authentication" });
+    }
+  }
+  
+  // Normal authentication logic for production
   // Check if user is authenticated
   if (!req.session || !req.session.userId) {
     console.log("Unauthorized: No session or userId found");
