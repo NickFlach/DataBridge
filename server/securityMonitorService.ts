@@ -374,6 +374,37 @@ export async function getSecurityThreats(options: {
 }
 
 /**
+ * Get recent honeypot accesses within the last 24 hours
+ */
+export async function getRecentHoneypotAccesses(): Promise<any[]> {
+  try {
+    // Get all security threats
+    const threats = await storage.getSecurityThreats();
+    
+    // Filter to only get honeypot accesses from the last 24 hours
+    const oneDayAgo = new Date();
+    oneDayAgo.setHours(oneDayAgo.getHours() - 24);
+    
+    return threats.filter(threat => {
+      // Check if it's a honeypot-related threat
+      const isHoneypot = 
+        (threat.accessCode && ['HONEYPOT', 'HONEYPOT-CREDS'].includes(threat.accessCode)) ||
+        (threat.threatType && ['HONEYPOT_ACCESS', 'CREDENTIAL_HARVESTING', 'API_KEY_HARVESTING'].includes(threat.threatType)) ||
+        (threat.patternAnalysis && threat.patternAnalysis.toLowerCase().includes('honeypot'));
+      
+      // Check timestamp is within the last 24 hours
+      const timestamp = new Date(threat.timestamp);
+      const isRecent = timestamp >= oneDayAgo;
+      
+      return isHoneypot && isRecent;
+    });
+  } catch (error) {
+    console.error('Error getting recent honeypot accesses:', error);
+    return [];
+  }
+}
+
+/**
  * Public API for the security monitoring service
  */
 export const SecurityMonitorService = {
@@ -385,6 +416,7 @@ export const SecurityMonitorService = {
   verifyCanaryToken,
   recordSecurityThreat,
   getSecurityThreats,
+  getRecentHoneypotAccesses,
   clearRateLimiting
 };
 

@@ -695,7 +695,7 @@ export async function handleSecurityCommand(
             `- Standard Access Traps: ${honeypotService.getStandardTrapCount()}\n\n` +
             `Recent Honeypot Activity (Last 24 hours):\n` +
             `- Total Accesses: ${recentAccesses.length}\n` +
-            `- Unique IPs: ${new Set(recentAccesses.map(a => a.ipAddress)).size}\n\n` +
+            `- Unique IPs: ${new Set(recentAccesses.map((a: any) => a.ipAddress)).size}\n\n` +
             `${recentAccesses.length > 0 ? 'Activity detected. Enhanced monitoring recommended.' : 'No recent activity detected.'}`
         };
       }
