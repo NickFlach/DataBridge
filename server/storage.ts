@@ -30,7 +30,7 @@ import {
   erpEstimationSettings
 } from "@shared/schema";
 import { eq, and, desc, isNull, or } from 'drizzle-orm';
-import { db } from './db';
+import { db, pool } from './db';
 
 // Storage interface with all required CRUD operations
 export interface IStorage {
@@ -155,6 +155,11 @@ export interface IStorage {
   getLaborEstimates(estimationId?: number): Promise<any[]>; // LaborEstimate
   getMaterialItems(estimationId?: number): Promise<any[]>; // MaterialItem
   getErpEstimationSettings(): Promise<any | undefined>; // ErpEstimationSettings
+  
+  // Behavioral Analysis operations
+  recordBehavioralEvent(event: any): Promise<any>; // BehavioralEvent
+  getBehavioralEvents(userId?: number, startDate?: Date, endDate?: Date): Promise<any[]>; // BehavioralEvent
+  getBehavioralEvent(id: number): Promise<any | undefined>; // BehavioralEvent
 }
 
 export class MemStorage implements IStorage {
@@ -176,6 +181,7 @@ export class MemStorage implements IStorage {
   private zkBadgeAwardsList: Map<number, ZkBadgeAward>;
   private encryptedMessagesList: Map<number, EncryptedMessage>;
   private securityThreatsList: Map<number, SecurityThreat>;
+  private behavioralEventsList: Map<number, any>;
   
   private userId: number;
   private teamMemberId: number;
@@ -195,6 +201,7 @@ export class MemStorage implements IStorage {
   private zkBadgeAwardId: number;
   private encryptedMessageId: number;
   private securityThreatId: number;
+  private behavioralEventId: number;
 
   constructor() {
     this.users = new Map();
@@ -215,6 +222,7 @@ export class MemStorage implements IStorage {
     this.zkBadgeAwardsList = new Map();
     this.encryptedMessagesList = new Map();
     this.securityThreatsList = new Map();
+    this.behavioralEventsList = new Map();
     
     this.userId = 1;
     this.teamMemberId = 1;
@@ -234,6 +242,7 @@ export class MemStorage implements IStorage {
     this.zkBadgeAwardId = 1;
     this.encryptedMessageId = 1;
     this.securityThreatId = 1;
+    this.behavioralEventId = 1;
     
     // Add some initial data
     this.initializeData();
@@ -1481,6 +1490,42 @@ export class MemStorage implements IStorage {
     const items = Array.from(this.erpSettingsList.values());
     return items.length > 0 ? items[0] : undefined;
   }
+  
+  // Behavioral Analysis operations
+  async recordBehavioralEvent(event: any): Promise<any> {
+    const id = this.behavioralEventId++;
+    const behavioralEvent = {
+      id,
+      ...event,
+      timestamp: event.timestamp || new Date()
+    };
+    this.behavioralEventsList.set(id, behavioralEvent);
+    return behavioralEvent;
+  }
+  
+  async getBehavioralEvents(userId?: number, startDate?: Date, endDate?: Date): Promise<any[]> {
+    let events = Array.from(this.behavioralEventsList.values());
+    
+    // Filter by userId if provided
+    if (userId !== undefined) {
+      events = events.filter(event => event.userId === userId);
+    }
+    
+    // Filter by date range if provided
+    if (startDate) {
+      events = events.filter(event => new Date(event.timestamp) >= startDate);
+    }
+    
+    if (endDate) {
+      events = events.filter(event => new Date(event.timestamp) <= endDate);
+    }
+    
+    return events;
+  }
+  
+  async getBehavioralEvent(id: number): Promise<any | undefined> {
+    return this.behavioralEventsList.get(id);
+  }
 }
 
 
@@ -2167,6 +2212,102 @@ export class DrizzleStorage implements IStorage {
       return results[0];
     } catch (error) {
       console.warn('ERP Estimation Settings table may not exist yet:', error);
+      return undefined;
+    }
+  }
+  
+  // Behavioral Analysis operations
+  async recordBehavioralEvent(event: any): Promise<any> {
+    try {
+      // Use the pool directly for SQL queries
+      const result = await pool.query(
+        `INSERT INTO behavioral_events 
+         (user_id, event_type, timestamp, details, ip_address, user_agent, session_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)
+         RETURNING *`,
+        [
+          event.userId,
+          event.eventType,
+          event.timestamp || new Date(),
+          JSON.stringify(event.details || {}),
+          event.ipAddress,
+          event.userAgent,
+          event.sessionId || null
+        ]
+      );
+      
+      return result.rows[0];
+    } catch (error) {
+      console.error('Error recording behavioral event:', error);
+      throw error;
+    }
+  }
+  
+  async getBehavioralEvents(userId?: number, startDate?: Date, endDate?: Date): Promise<any[]> {
+    try {
+      let query = 'SELECT * FROM behavioral_events WHERE 1=1';
+      const params: any[] = [];
+      let paramCounter = 1;
+      
+      // Add userId filter if provided
+      if (userId !== undefined) {
+        params.push(userId);
+        query += ` AND user_id = $${paramCounter++}`;
+      }
+      
+      // Add date range filters if provided
+      if (startDate) {
+        params.push(startDate);
+        query += ` AND timestamp >= $${paramCounter++}`;
+      }
+      
+      if (endDate) {
+        params.push(endDate);
+        query += ` AND timestamp <= $${paramCounter++}`;
+      }
+      
+      // Order by timestamp descending (most recent first)
+      query += ' ORDER BY timestamp DESC';
+      
+      const result = await pool.query(query, params);
+      
+      // Parse JSON strings in details field if needed
+      return result.rows.map(row => {
+        if (row.details && typeof row.details === 'string') {
+          try {
+            row.details = JSON.parse(row.details);
+          } catch (e) {
+            row.details = {};
+          }
+        }
+        return row;
+      });
+    } catch (error) {
+      console.error('Error getting behavioral events:', error);
+      return [];
+    }
+  }
+  
+  async getBehavioralEvent(id: number): Promise<any | undefined> {
+    try {
+      const result = await pool.query('SELECT * FROM behavioral_events WHERE id = $1', [id]);
+      
+      if (result.rows.length === 0) return undefined;
+      
+      const row = result.rows[0];
+      
+      // Parse JSON string in details field if needed
+      if (row.details && typeof row.details === 'string') {
+        try {
+          row.details = JSON.parse(row.details);
+        } catch (e) {
+          row.details = {};
+        }
+      }
+      
+      return row;
+    } catch (error) {
+      console.error('Error getting behavioral event:', error);
       return undefined;
     }
   }

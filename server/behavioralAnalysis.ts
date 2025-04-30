@@ -1,840 +1,449 @@
 /**
- * Behavioral Analysis Module
+ * Behavioral Analysis Service
+ *
+ * This service analyzes user behavior patterns to detect anomalies
+ * that might indicate account compromise or insider threats.
  * 
- * This module provides advanced behavioral analysis and anomaly detection
- * to identify suspicious user behavior patterns that may indicate attacks
- * even when the attacker is using techniques to mask their identity like VPNs.
+ * SECURITY PHILOSOPHY:
+ * - We track behavioral patterns without being invasive
+ * - We establish baselines for normal behavior per user
+ * - We detect deviations that indicate potential compromise
+ * - We provide risk scores that can trigger automated responses
  */
 
-import { Request } from 'express';
-import { db } from './db';
-import { sql } from 'drizzle-orm';
+import { storage } from './storage';
 import { SecurityMonitorService } from './securityMonitorService';
+import { db, pool } from './db';
 
-interface KeystrokePattern {
-  avgDelay: number;
-  variance: number;
-  rhythm: number[];
-  irregularity: number;
-}
-
-interface MousePattern {
-  speed: number;
-  acceleration: number;
-  straightLineRatio: number;
-  hoverDurations: number[];
-  clickPrecision: number;
-}
-
-interface NavigationPattern {
-  paths: string[];
-  commonTransitions: Record<string, string[]>;
-  averageDwellTime: Record<string, number>;
-  entryPoints: string[];
-  exitPoints: string[];
-}
-
-interface BehavioralProfile {
-  id?: number;
-  userId?: number;
-  sessionId: string;
+// Define the structure of a behavioral event
+export interface BehavioralEvent {
+  userId: number;
+  eventType: BehavioralEventType;
+  timestamp: Date;
+  details: Record<string, any>;
   ipAddress: string;
   userAgent: string;
-  timestamp: string;
-  keystrokePatterns?: KeystrokePattern;
-  mousePatterns?: MousePattern;
-  navigationPatterns?: NavigationPattern;
-  formFillingSpeedAvg?: number;
-  interactionGaps?: number[];
-  anomalyScore: number;
-  behavioralHash: string;
+  sessionId?: string;
 }
 
-// Timeline of user activity for anomaly detection
-interface ActivityTimeline {
-  sessionId: string;
-  events: Array<{
-    type: string;
-    timestamp: number;
-    path: string;
-    metadata?: any;
-  }>;
+// Types of events we track
+export type BehavioralEventType = 
+  // Authentication events
+  | 'LOGIN_SUCCESS'
+  | 'LOGIN_FAILURE'
+  | 'PASSWORD_CHANGE'
+  | 'LOGOUT'
+  // Access events
+  | 'ACCESS_SENSITIVE_DATA'
+  | 'DOWNLOAD_DATA'
+  | 'EXPORT_DATA'
+  | 'API_ACCESS'
+  // Administrative events
+  | 'SETTINGS_CHANGE'
+  | 'PERMISSION_CHANGE'
+  | 'USER_CREATION'
+  | 'USER_MODIFICATION'
+  // Content events
+  | 'CONTENT_CREATION'
+  | 'CONTENT_MODIFICATION'
+  | 'CONTENT_DELETION'
+  // Navigation events
+  | 'PAGE_NAVIGATION'
+  | 'FEATURE_USAGE'
+  // Time-based events
+  | 'OFF_HOURS_ACCESS'
+  | 'RAPID_ACTIONS'
+  | 'UNUSUAL_PATTERN';
+
+// In-memory storage for behavioral events (recent only)
+const recentEvents: BehavioralEvent[] = [];
+const MAX_RECENT_EVENTS = 1000; // Limit memory usage
+
+// User baseline profiles
+interface UserBaseline {
+  userId: number;
+  typicalLoginTimes: number[]; // Hours of day (0-23)
+  typicalIpAddresses: string[];
+  typicalUserAgents: string[];
+  avgSessionDuration: number;
+  avgActionsPerSession: number;
+  lastCalculated: Date;
 }
 
-// Map of active user sessions to their activity timelines
-const activeSessions: Map<string, ActivityTimeline> = new Map();
+// Store user baselines in memory
+const userBaselines = new Map<number, UserBaseline>();
 
 /**
- * Record a user interaction event
+ * Track a user behavioral event
  */
-export function recordUserActivity(
-  sessionId: string, 
-  type: string, 
-  path: string, 
-  metadata?: any
-): void {
-  let timeline = activeSessions.get(sessionId);
-  
-  if (!timeline) {
-    timeline = {
-      sessionId,
-      events: []
-    };
-    activeSessions.set(sessionId, timeline);
-  }
-  
-  timeline.events.push({
-    type,
-    timestamp: Date.now(),
-    path,
-    metadata
-  });
-  
-  // Clean up old events (only keep last 100)
-  if (timeline.events.length > 100) {
-    timeline.events = timeline.events.slice(-100);
+export async function trackBehavioralEvent(event: BehavioralEvent): Promise<void> {
+  try {
+    // Store in memory for real-time analysis
+    recentEvents.unshift(event);
+    
+    // Maintain maximum size
+    if (recentEvents.length > MAX_RECENT_EVENTS) {
+      recentEvents.pop();
+    }
+    
+    // Store in database for persistent analysis
+    await storage.recordBehavioralEvent(event);
+    
+    // Trigger real-time analysis for immediate detection
+    analyzeRecentBehavior(event.userId);
+  } catch (error) {
+    console.error('Error tracking behavioral event:', error);
   }
 }
 
 /**
- * Process client-side behavioral data and store behavior profile
+ * Analyze recent behavior for a specific user
  */
-export async function processBehavioralData(
-  req: Request,
-  clientData: any
-): Promise<BehavioralProfile> {
-  const sessionId = req.session?.id || 'unknown';
-  const userId = req.session?.userId;
-  const ipAddress = req.ip || req.socket.remoteAddress || 'unknown';
-  const userAgent = req.headers['user-agent'] || 'unknown';
+export async function analyzeRecentBehavior(userId: number): Promise<{ riskScore: number, anomalies: string[] }> {
+  // Get user's baseline
+  const baseline = await getUserBaseline(userId);
+  if (!baseline) {
+    // Not enough data to analyze
+    return { riskScore: 0, anomalies: [] };
+  }
   
-  // Extract keyboard patterns if available
-  const keystrokePatterns = clientData.keyboardData ? {
-    avgDelay: calculateAverageDelay(clientData.keyboardData.intervals),
-    variance: calculateVariance(clientData.keyboardData.intervals),
-    rhythm: clientData.keyboardData.rhythm || [],
-    irregularity: clientData.keyboardData.irregularity || 0
-  } : undefined;
+  // Get recent events for this user
+  const userEvents = recentEvents.filter(e => e.userId === userId);
+  if (userEvents.length === 0) {
+    return { riskScore: 0, anomalies: [] };
+  }
   
-  // Extract mouse patterns if available
-  const mousePatterns = clientData.mouseData ? {
-    speed: clientData.mouseData.averageSpeed || 0,
-    acceleration: clientData.mouseData.acceleration || 0,
-    straightLineRatio: clientData.mouseData.straightLineRatio || 0,
-    hoverDurations: clientData.mouseData.hoverDurations || [],
-    clickPrecision: clientData.mouseData.clickPrecision || 0
-  } : undefined;
+  const anomalies: string[] = [];
+  let riskScore = 0;
   
-  // Extract navigation patterns
-  const navigationEvents = clientData.navigationHistory || [];
-  const navigationPatterns = {
-    paths: navigationEvents.map((event: any) => event.url),
-    commonTransitions: extractCommonTransitions(navigationEvents),
-    averageDwellTime: calculateAverageDwellTimes(navigationEvents),
-    entryPoints: [navigationEvents[0]?.url].filter(Boolean),
-    exitPoints: [navigationEvents[navigationEvents.length - 1]?.url].filter(Boolean)
-  };
+  // Check for login from unusual IP
+  const recentIps = new Set(userEvents.map(e => e.ipAddress));
+  const unusualIps = Array.from(recentIps).filter(ip => !baseline.typicalIpAddresses.includes(ip));
+  if (unusualIps.length > 0) {
+    anomalies.push(`Login from unusual IP address(es): ${unusualIps.join(', ')}`);
+    riskScore += 25 * unusualIps.length;
+  }
   
-  // Calculate form filling speed
-  const formFillingSpeedAvg = clientData.formFillingSpeed || 0;
+  // Check for login at unusual time
+  const recentLogins = userEvents.filter(e => e.eventType === 'LOGIN_SUCCESS');
+  for (const login of recentLogins) {
+    const loginHour = login.timestamp.getHours();
+    if (!baseline.typicalLoginTimes.includes(loginHour)) {
+      anomalies.push(`Login at unusual hour: ${loginHour}:00`);
+      riskScore += 15;
+    }
+  }
   
-  // Calculate interaction gaps
-  const interactionGaps = calculateInteractionGaps(clientData.interactionTimestamps || []);
+  // Check for unusual user agent
+  const recentUserAgents = new Set(userEvents.map(e => e.userAgent));
+  const unusualAgents = Array.from(recentUserAgents).filter(agent => !baseline.typicalUserAgents.includes(agent));
+  if (unusualAgents.length > 0) {
+    anomalies.push(`Unusual user agent detected: ${unusualAgents.join(', ')}`);
+    riskScore += 20 * unusualAgents.length;
+  }
   
-  // Calculate an anomaly score based on all these patterns
-  const anomalyScore = calculateAnomalyScore({
-    keystrokePatterns,
-    mousePatterns,
-    navigationPatterns,
-    formFillingSpeedAvg,
-    interactionGaps
-  });
+  // Check for rapid actions (more than baseline)
+  const sessionEvents = userEvents.filter(e => e.sessionId === userEvents[0].sessionId);
+  if (sessionEvents.length > baseline.avgActionsPerSession * 2) {
+    anomalies.push(`Unusual number of actions in session: ${sessionEvents.length} vs avg ${baseline.avgActionsPerSession}`);
+    riskScore += 10;
+  }
   
-  // Generate a behavioral hash for identifying similar behavior
-  const behavioralHash = generateBehavioralHash(
-    userAgent, 
-    keystrokePatterns, 
-    mousePatterns, 
-    navigationPatterns
-  );
+  // Check for sensitive data access
+  const sensitiveAccess = userEvents.filter(e => e.eventType === 'ACCESS_SENSITIVE_DATA');
+  if (sensitiveAccess.length > 3) {
+    anomalies.push(`Multiple sensitive data accesses: ${sensitiveAccess.length}`);
+    riskScore += 30;
+  }
   
-  // Create the behavior profile
-  const profile: BehavioralProfile = {
-    userId,
-    sessionId,
-    ipAddress,
-    userAgent,
-    timestamp: new Date().toISOString(),
-    keystrokePatterns,
-    mousePatterns,
-    navigationPatterns,
-    formFillingSpeedAvg,
-    interactionGaps,
-    anomalyScore,
-    behavioralHash
-  };
+  // Add threat weight if user has recent login failures
+  const loginFailures = userEvents.filter(e => e.eventType === 'LOGIN_FAILURE');
+  if (loginFailures.length > 2) {
+    anomalies.push(`Multiple login failures: ${loginFailures.length}`);
+    riskScore += 25;
+  }
   
-  // Store the profile
-  await storeBehavioralProfile(profile);
+  // Cap the risk score at 100
+  riskScore = Math.min(100, riskScore);
   
-  // If anomaly score is high, alert security
-  if (anomalyScore > 70) {
+  // If risk score is significant, record a security threat
+  if (riskScore > 50) {
     await SecurityMonitorService.recordSecurityThreat({
-      ipAddress,
-      userAgent,
-      timestamp: new Date().toISOString(),
+      ipAddress: userEvents[0].ipAddress,
       threatType: 'BEHAVIORAL_ANOMALY',
-      confidence: anomalyScore / 100,
-      details: `Abnormal user behavior detected (score: ${anomalyScore}/100)`,
-      recommendations: [
-        'Review session activity for suspicious patterns',
-        'Consider implementing additional authentication checks',
-        'Compare with previous behavior patterns from this user'
-      ],
-      metadata: {
-        behavioralHash,
-        anomalyScore,
-        navigationPatterns: navigationPatterns.paths.length,
-        userId
-      }
+      threatScore: riskScore,
+      patternAnalysis: `Behavioral anomalies detected: ${anomalies.join('; ')}`,
+      userId: userId,
+      timestamp: new Date()
     });
   }
   
-  return profile;
+  return { riskScore, anomalies };
 }
 
 /**
- * Calculate average delay between keystrokes
+ * Get or calculate baseline for a user
  */
-function calculateAverageDelay(intervals: number[]): number {
-  if (!intervals || intervals.length === 0) return 0;
-  return intervals.reduce((sum, val) => sum + val, 0) / intervals.length;
-}
-
-/**
- * Calculate variance in keystroke timings
- */
-function calculateVariance(intervals: number[]): number {
-  if (!intervals || intervals.length < 2) return 0;
-  const avg = calculateAverageDelay(intervals);
-  const squareDiffs = intervals.map(val => Math.pow(val - avg, 2));
-  return squareDiffs.reduce((sum, val) => sum + val, 0) / intervals.length;
-}
-
-/**
- * Extract common page-to-page transitions
- */
-function extractCommonTransitions(navigationEvents: any[]): Record<string, string[]> {
-  if (!navigationEvents || navigationEvents.length < 2) return {};
-  
-  const transitions: Record<string, string[]> = {};
-  
-  for (let i = 0; i < navigationEvents.length - 1; i++) {
-    const from = navigationEvents[i].url;
-    const to = navigationEvents[i + 1].url;
+export async function getUserBaseline(userId: number): Promise<UserBaseline | null> {
+  // Check if we have a cached baseline
+  if (userBaselines.has(userId)) {
+    const baseline = userBaselines.get(userId);
     
-    if (!transitions[from]) {
-      transitions[from] = [];
-    }
+    // If baseline is fresh enough, return it
+    const fourHoursAgo = new Date();
+    fourHoursAgo.setHours(fourHoursAgo.getHours() - 4);
     
-    transitions[from].push(to);
-  }
-  
-  return transitions;
-}
-
-/**
- * Calculate average time spent on each page
- */
-function calculateAverageDwellTimes(navigationEvents: any[]): Record<string, number> {
-  if (!navigationEvents || navigationEvents.length < 2) return {};
-  
-  const dwellTimes: Record<string, number[]> = {};
-  
-  for (let i = 0; i < navigationEvents.length - 1; i++) {
-    const url = navigationEvents[i].url;
-    const startTime = navigationEvents[i].timestamp;
-    const endTime = navigationEvents[i + 1].timestamp;
-    const duration = endTime - startTime;
-    
-    if (!dwellTimes[url]) {
-      dwellTimes[url] = [];
-    }
-    
-    dwellTimes[url].push(duration);
-  }
-  
-  // Calculate averages
-  const averages: Record<string, number> = {};
-  
-  for (const [url, times] of Object.entries(dwellTimes)) {
-    averages[url] = times.reduce((sum, time) => sum + time, 0) / times.length;
-  }
-  
-  return averages;
-}
-
-/**
- * Calculate gaps between user interactions
- */
-function calculateInteractionGaps(timestamps: number[]): number[] {
-  if (!timestamps || timestamps.length < 2) return [];
-  
-  const gaps: number[] = [];
-  
-  for (let i = 1; i < timestamps.length; i++) {
-    gaps.push(timestamps[i] - timestamps[i - 1]);
-  }
-  
-  return gaps;
-}
-
-/**
- * Calculate an anomaly score based on behavioral patterns
- */
-function calculateAnomalyScore(data: {
-  keystrokePatterns?: KeystrokePattern;
-  mousePatterns?: MousePattern;
-  navigationPatterns?: NavigationPattern;
-  formFillingSpeedAvg?: number;
-  interactionGaps?: number[];
-}): number {
-  let score = 0;
-  let factorCount = 0;
-  
-  // Keyboard patterns
-  if (data.keystrokePatterns) {
-    factorCount++;
-    
-    // Super-human typing speed
-    if (data.keystrokePatterns.avgDelay < 50) {
-      score += 30;
-    }
-    
-    // Highly consistent typing (bot-like)
-    if (data.keystrokePatterns.variance < 10) {
-      score += 25;
+    if (baseline.lastCalculated > fourHoursAgo) {
+      return baseline;
     }
   }
   
-  // Mouse patterns
-  if (data.mousePatterns) {
-    factorCount++;
-    
-    // Unusually straight mouse movements
-    if (data.mousePatterns.straightLineRatio > 0.9) {
-      score += 25;
-    }
-    
-    // Very precise clicks
-    if (data.mousePatterns.clickPrecision > 0.95) {
-      score += 20;
-    }
-    
-    // No hover behavior
-    if (data.mousePatterns.hoverDurations.length === 0) {
-      score += 15;
-    }
-  }
-  
-  // Navigation patterns
-  if (data.navigationPatterns) {
-    factorCount++;
-    
-    // Very few page views
-    if (data.navigationPatterns.paths.length < 3) {
-      score += 15;
-    }
-    
-    // Unusual entry point
-    const normalEntryPoints = ['/', '/login', '/home', '/index'];
-    if (!data.navigationPatterns.entryPoints.some(entry => normalEntryPoints.includes(entry))) {
-      score += 10;
-    }
-  }
-  
-  // Form filling speed
-  if (data.formFillingSpeedAvg) {
-    factorCount++;
-    
-    // Super-fast form filling
-    if (data.formFillingSpeedAvg < 100) {
-      score += 35;
-    }
-  }
-  
-  // Interaction gaps
-  if (data.interactionGaps && data.interactionGaps.length > 0) {
-    factorCount++;
-    
-    // Calculate consistency of interaction gaps
-    const avgGap = data.interactionGaps.reduce((sum, gap) => sum + gap, 0) / data.interactionGaps.length;
-    const gapVariance = data.interactionGaps.reduce((sum, gap) => sum + Math.pow(gap - avgGap, 2), 0) / data.interactionGaps.length;
-    
-    // Too consistent timing between interactions
-    if (gapVariance < 1000) { // Less than 1 second variance
-      score += 30;
-    }
-  }
-  
-  // If we have no data, return a neutral score
-  if (factorCount === 0) {
-    return 50;
-  }
-  
-  // Scale the score based on how many factors we evaluated
-  const scaledScore = score / factorCount;
-  
-  // Cap at 100
-  return Math.min(100, Math.max(0, scaledScore));
-}
-
-/**
- * Generate a hash to identify similar behavioral patterns
- */
-function generateBehavioralHash(
-  userAgent: string,
-  keystrokePatterns?: KeystrokePattern,
-  mousePatterns?: MousePattern,
-  navigationPatterns?: NavigationPattern
-): string {
-  // Simplified hash generation - in a real implementation, this would be more sophisticated
-  const components = [
-    userAgent,
-    keystrokePatterns ? Math.round(keystrokePatterns.avgDelay) : 'NA',
-    keystrokePatterns ? Math.round(keystrokePatterns.variance) : 'NA',
-    mousePatterns ? Math.round(mousePatterns.speed) : 'NA',
-    mousePatterns ? Math.round(mousePatterns.straightLineRatio * 100) : 'NA',
-    navigationPatterns ? navigationPatterns.paths.length : 'NA'
-  ];
-  
-  // Simple hash function
-  const componentString = components.join('|');
-  let hash = 0;
-  
-  for (let i = 0; i < componentString.length; i++) {
-    const char = componentString.charCodeAt(i);
-    hash = ((hash << 5) - hash) + char;
-    hash |= 0; // Convert to 32bit integer
-  }
-  
-  return hash.toString(16);
-}
-
-/**
- * Store a behavioral profile in the database
- */
-async function storeBehavioralProfile(profile: BehavioralProfile): Promise<void> {
+  // Calculate a new baseline
   try {
-    await db.execute(sql`
-      INSERT INTO behavioral_profiles (
-        user_id, 
-        session_id, 
-        ip_address, 
-        user_agent, 
-        timestamp, 
-        keystroke_patterns, 
-        mouse_patterns, 
-        navigation_patterns, 
-        form_filling_speed, 
-        interaction_gaps, 
-        anomaly_score, 
-        behavioral_hash
-      ) VALUES (
-        ${profile.userId || null},
-        ${profile.sessionId},
-        ${profile.ipAddress},
-        ${profile.userAgent},
-        ${profile.timestamp},
-        ${JSON.stringify(profile.keystrokePatterns)},
-        ${JSON.stringify(profile.mousePatterns)},
-        ${JSON.stringify(profile.navigationPatterns)},
-        ${profile.formFillingSpeedAvg || null},
-        ${JSON.stringify(profile.interactionGaps)},
-        ${profile.anomalyScore},
-        ${profile.behavioralHash}
+    // Get historical events from storage
+    const historicalEvents = await storage.getBehavioralEvents(userId);
+    
+    if (historicalEvents.length < 20) {
+      // Not enough data to establish reliable baseline
+      return null;
+    }
+    
+    // Calculate login time patterns
+    const loginEvents = historicalEvents.filter(e => e.eventType === 'LOGIN_SUCCESS');
+    const loginHours = loginEvents.map(e => new Date(e.timestamp).getHours());
+    const loginTimeCounts = new Map<number, number>();
+    
+    loginHours.forEach(hour => {
+      loginTimeCounts.set(hour, (loginTimeCounts.get(hour) || 0) + 1);
+    });
+    
+    // Find typical login hours (hours that represent at least 10% of logins)
+    const typicalLoginTimes = Array.from(loginTimeCounts.entries())
+      .filter(([_, count]) => count >= loginEvents.length * 0.1)
+      .map(([hour, _]) => hour);
+    
+    // Calculate typical IP addresses
+    const ipCounts = new Map<string, number>();
+    historicalEvents.forEach(e => {
+      ipCounts.set(e.ipAddress, (ipCounts.get(e.ipAddress) || 0) + 1);
+    });
+    
+    // IPs that account for at least 5% of activities
+    const typicalIpAddresses = Array.from(ipCounts.entries())
+      .filter(([_, count]) => count >= historicalEvents.length * 0.05)
+      .map(([ip, _]) => ip);
+    
+    // Calculate typical user agents
+    const agentCounts = new Map<string, number>();
+    historicalEvents.forEach(e => {
+      agentCounts.set(e.userAgent, (agentCounts.get(e.userAgent) || 0) + 1);
+    });
+    
+    const typicalUserAgents = Array.from(agentCounts.entries())
+      .filter(([_, count]) => count >= historicalEvents.length * 0.05)
+      .map(([agent, _]) => agent);
+    
+    // Calculate average session duration
+    // We'll define a session as events with the same session ID
+    const sessions = new Map<string, BehavioralEvent[]>();
+    historicalEvents.forEach(event => {
+      if (!event.sessionId) return;
+      
+      if (!sessions.has(event.sessionId)) {
+        sessions.set(event.sessionId, []);
+      }
+      
+      sessions.get(event.sessionId).push(event);
+    });
+    
+    // Calculate average session duration and actions per session
+    let totalDuration = 0;
+    let totalActions = 0;
+    
+    sessions.forEach(events => {
+      // Sort events by timestamp
+      events.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+      
+      if (events.length > 1) {
+        const sessionStart = new Date(events[0].timestamp).getTime();
+        const sessionEnd = new Date(events[events.length - 1].timestamp).getTime();
+        totalDuration += (sessionEnd - sessionStart) / 1000 / 60; // in minutes
+      }
+      
+      totalActions += events.length;
+    });
+    
+    const avgSessionDuration = sessions.size > 0 ? totalDuration / sessions.size : 0;
+    const avgActionsPerSession = sessions.size > 0 ? totalActions / sessions.size : 0;
+    
+    // Create and store the baseline
+    const baseline: UserBaseline = {
+      userId,
+      typicalLoginTimes,
+      typicalIpAddresses,
+      typicalUserAgents,
+      avgSessionDuration,
+      avgActionsPerSession,
+      lastCalculated: new Date()
+    };
+    
+    userBaselines.set(userId, baseline);
+    return baseline;
+  } catch (error) {
+    console.error('Error calculating user baseline:', error);
+    return null;
+  }
+}
+
+/**
+ * Check if the current behavior represents a significant risk
+ */
+export async function checkUserBehaviorRisk(
+  userId: number, 
+  ipAddress: string, 
+  userAgent: string
+): Promise<{ riskLevel: 'low' | 'medium' | 'high' | 'critical', score: number }> {
+  try {
+    const analysis = await analyzeRecentBehavior(userId);
+    
+    if (analysis.riskScore < 30) {
+      return { riskLevel: 'low', score: analysis.riskScore };
+    } else if (analysis.riskScore < 50) {
+      return { riskLevel: 'medium', score: analysis.riskScore };
+    } else if (analysis.riskScore < 70) {
+      return { riskLevel: 'high', score: analysis.riskScore };
+    } else {
+      return { riskLevel: 'critical', score: analysis.riskScore };
+    }
+  } catch (error) {
+    console.error('Error checking user behavior risk:', error);
+    return { riskLevel: 'low', score: 0 };
+  }
+}
+
+/**
+ * Generate a behavior analysis report for a specific user
+ */
+export async function generateUserBehaviorReport(userId: number): Promise<{
+  riskScore: number;
+  anomalies: string[];
+  baseline: UserBaseline;
+  recentActivitySummary: Record<string, number>;
+}> {
+  try {
+    const analysis = await analyzeRecentBehavior(userId);
+    const baseline = await getUserBaseline(userId);
+    
+    // Get a summary of recent activity by event type
+    const userEvents = recentEvents.filter(e => e.userId === userId);
+    const activitySummary: Record<string, number> = {};
+    
+    userEvents.forEach(event => {
+      activitySummary[event.eventType] = (activitySummary[event.eventType] || 0) + 1;
+    });
+    
+    return {
+      riskScore: analysis.riskScore,
+      anomalies: analysis.anomalies,
+      baseline,
+      recentActivitySummary: activitySummary
+    };
+  } catch (error) {
+    console.error('Error generating user behavior report:', error);
+    throw error;
+  }
+}
+
+// Export the public API
+/**
+ * Process behavioral data from client requests for real-time analysis
+ * This is used by the advanced security integration to detect suspicious behavior
+ */
+export async function processBehavioralData(req: any, behaviorData: any): Promise<any> {
+  try {
+    if (!behaviorData || !req.user || !req.user.id) {
+      return { riskLevel: 'unknown', score: 0 };
+    }
+    
+    // Track the behavioral event for later analysis
+    await trackBehavioralEvent({
+      userId: req.user.id,
+      eventType: behaviorData.eventType || 'PAGE_NAVIGATION',
+      timestamp: new Date(),
+      details: behaviorData.details || {},
+      ipAddress: req.ip || req.headers['x-forwarded-for'] || '0.0.0.0',
+      userAgent: req.headers['user-agent'] || 'unknown',
+      sessionId: req.sessionID
+    });
+    
+    // Check for immediate risk based on this behavior
+    const riskAssessment = await checkUserBehaviorRisk(
+      req.user.id,
+      req.ip || req.headers['x-forwarded-for'] || '0.0.0.0',
+      req.headers['user-agent'] || 'unknown'
+    );
+    
+    return {
+      userId: req.user.id,
+      timestamp: new Date(),
+      riskLevel: riskAssessment.riskLevel,
+      score: riskAssessment.score,
+      eventType: behaviorData.eventType || 'PAGE_NAVIGATION'
+    };
+  } catch (error) {
+    console.error('Error processing behavioral data:', error);
+    return { riskLevel: 'error', score: 0 };
+  }
+}
+
+export const BehavioralAnalysisService = {
+  trackBehavioralEvent,
+  analyzeRecentBehavior,
+  getUserBaseline,
+  checkUserBehaviorRisk,
+  generateUserBehaviorReport,
+  processBehavioralData
+};
+
+export default BehavioralAnalysisService;
+
+/**
+ * Creates the necessary database tables for behavioral analysis
+ * This function is called during system initialization
+ */
+export async function createBehavioralAnalysisTables() {
+  try {
+    // Create behavioral_events table if it doesn't exist
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS behavioral_events (
+        id SERIAL PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        event_type VARCHAR(50) NOT NULL,
+        timestamp TIMESTAMP NOT NULL DEFAULT NOW(),
+        details JSONB,
+        ip_address VARCHAR(45) NOT NULL,
+        user_agent TEXT,
+        session_id VARCHAR(100)
       )
     `);
     
-    console.log(`Stored behavioral profile for session ${profile.sessionId} with anomaly score ${profile.anomalyScore}`);
-  } catch (error) {
-    console.error('Error storing behavioral profile:', error);
-  }
-}
-
-/**
- * Compare current behavior with historical behavior
- */
-export async function compareWithHistoricalBehavior(
-  userId: number, 
-  currentProfile: BehavioralProfile
-): Promise<number> {
-  try {
-    // Get historical profiles for this user
-    const result = await db.execute(sql`
-      SELECT * FROM behavioral_profiles 
-      WHERE user_id = ${userId} 
-      ORDER BY timestamp DESC 
-      LIMIT 10
+    // Create user_baselines table if it doesn't exist
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS user_baselines (
+        user_id INTEGER PRIMARY KEY,
+        typical_login_times INTEGER[],
+        typical_ip_addresses TEXT[],
+        typical_user_agents TEXT[],
+        avg_session_duration FLOAT,
+        avg_actions_per_session FLOAT,
+        last_calculated TIMESTAMP NOT NULL DEFAULT NOW()
+      )
     `);
     
-    if (!result.rows || result.rows.length === 0) {
-      return 50; // Neutral score if no history
-    }
-    
-    let deviationScore = 0;
-    const historicalProfiles = result.rows;
-    
-    // Compare keystroke patterns
-    if (currentProfile.keystrokePatterns) {
-      const historicalKeystrokePatterns = historicalProfiles
-        .map(p => JSON.parse(p.keystroke_patterns || '{}'))
-        .filter(p => Object.keys(p).length > 0);
-      
-      if (historicalKeystrokePatterns.length > 0) {
-        const avgHistoricalDelay = historicalKeystrokePatterns
-          .reduce((sum, p) => sum + p.avgDelay, 0) / historicalKeystrokePatterns.length;
-        
-        const delayDeviation = Math.abs(currentProfile.keystrokePatterns.avgDelay - avgHistoricalDelay) / avgHistoricalDelay;
-        deviationScore += delayDeviation * 20; // Weight this factor
-      }
-    }
-    
-    // Compare behavioral hash
-    const hashMatch = historicalProfiles.some(p => p.behavioral_hash === currentProfile.behavioralHash);
-    if (!hashMatch) {
-      deviationScore += 30;
-    }
-    
-    // Compare navigation patterns
-    if (currentProfile.navigationPatterns) {
-      const historicalNavigationPatterns = historicalProfiles
-        .map(p => JSON.parse(p.navigation_patterns || '{}'))
-        .filter(p => Object.keys(p).length > 0);
-      
-      if (historicalNavigationPatterns.length > 0) {
-        // Check if entry points match historical patterns
-        const allHistoricalEntryPoints = new Set<string>();
-        historicalNavigationPatterns.forEach(p => {
-          p.entryPoints?.forEach((entry: string) => allHistoricalEntryPoints.add(entry));
-        });
-        
-        const entryPointMatch = currentProfile.navigationPatterns.entryPoints
-          .some(entry => allHistoricalEntryPoints.has(entry));
-        
-        if (!entryPointMatch) {
-          deviationScore += 25;
-        }
-      }
-    }
-    
-    // Cap at 100
-    return Math.min(100, deviationScore);
-  } catch (error) {
-    console.error('Error comparing with historical behavior:', error);
-    return 50; // Neutral score on error
-  }
-}
-
-/**
- * Create necessary database tables for behavioral analysis
- */
-export async function createBehavioralAnalysisTables(): Promise<void> {
-  try {
-    // Create behavioral_profiles table if it doesn't exist
-    await db.execute(sql`
-      CREATE TABLE IF NOT EXISTS behavioral_profiles (
-        id SERIAL PRIMARY KEY,
-        user_id INTEGER,
-        session_id TEXT NOT NULL,
-        ip_address TEXT NOT NULL,
-        user_agent TEXT NOT NULL,
-        timestamp TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP,
-        keystroke_patterns JSONB,
-        mouse_patterns JSONB,
-        navigation_patterns JSONB,
-        form_filling_speed FLOAT,
-        interaction_gaps JSONB,
-        anomaly_score INTEGER NOT NULL,
-        behavioral_hash TEXT NOT NULL)
-    `);
-    
-    console.log('Behavioral analysis tables created or verified');
+    console.log('Behavioral analysis tables created successfully');
+    return true;
   } catch (error) {
     console.error('Error creating behavioral analysis tables:', error);
+    return false;
   }
-}
-
-/**
- * Generate client-side behavior tracking code
- */
-export function generateBehaviorTrackingCode(): string {
-  return `
-    (function() {
-      // Initialize data structures
-      const behaviorData = {
-        keyboardData: {
-          intervals: [],
-          rhythm: [],
-          pressReleaseTimes: {}
-        },
-        mouseData: {
-          movements: [],
-          clicks: [],
-          hoverDurations: [],
-          hoverElements: []
-        },
-        navigationHistory: [],
-        formInteractions: [],
-        interactionTimestamps: []
-      };
-      
-      // Track keyboard dynamics
-      document.addEventListener('keydown', function(e) {
-        const timestamp = Date.now();
-        const key = e.key;
-        
-        behaviorData.keyboardData.pressReleaseTimes[key] = { press: timestamp };
-        behaviorData.interactionTimestamps.push(timestamp);
-        
-        // Record intervals between keystrokes
-        if (behaviorData.lastKeyTimestamp) {
-          const interval = timestamp - behaviorData.lastKeyTimestamp;
-          behaviorData.keyboardData.intervals.push(interval);
-        }
-        behaviorData.lastKeyTimestamp = timestamp;
-      });
-      
-      document.addEventListener('keyup', function(e) {
-        const timestamp = Date.now();
-        const key = e.key;
-        
-        if (behaviorData.keyboardData.pressReleaseTimes[key]) {
-          const pressTime = behaviorData.keyboardData.pressReleaseTimes[key].press;
-          const holdTime = timestamp - pressTime;
-          behaviorData.keyboardData.rhythm.push(holdTime);
-        }
-      });
-      
-      // Track mouse movements and clicks
-      let lastMouseX = 0;
-      let lastMouseY = 0;
-      let lastMouseTimestamp = 0;
-      
-      document.addEventListener('mousemove', function(e) {
-        const timestamp = Date.now();
-        const x = e.clientX;
-        const y = e.clientY;
-        
-        if (lastMouseTimestamp > 0) {
-          const dx = x - lastMouseX;
-          const dy = y - lastMouseY;
-          const timeDiff = timestamp - lastMouseTimestamp;
-          const distance = Math.sqrt(dx * dx + dy * dy);
-          const speed = distance / timeDiff;
-          
-          behaviorData.mouseData.movements.push({
-            x, y, timestamp, speed, distance
-          });
-          
-          // If we have enough data points, calculate straight line ratio
-          if (behaviorData.mouseData.movements.length >= 10) {
-            calculateStraightLineRatio();
-          }
-        }
-        
-        lastMouseX = x;
-        lastMouseY = y;
-        lastMouseTimestamp = timestamp;
-        behaviorData.interactionTimestamps.push(timestamp);
-      });
-      
-      document.addEventListener('click', function(e) {
-        const timestamp = Date.now();
-        behaviorData.mouseData.clicks.push({
-          x: e.clientX,
-          y: e.clientY,
-          timestamp,
-          target: e.target?.tagName,
-          targetId: e.target?.id,
-          targetClass: e.target?.className
-        });
-        behaviorData.interactionTimestamps.push(timestamp);
-      });
-      
-      // Track hovering behavior
-      let hoverStartTime = 0;
-      let hoveredElement = null;
-      
-      document.addEventListener('mouseover', function(e) {
-        if (hoveredElement !== e.target) {
-          hoverStartTime = Date.now();
-          hoveredElement = e.target;
-        }
-      });
-      
-      document.addEventListener('mouseout', function(e) {
-        if (hoveredElement === e.target && hoverStartTime > 0) {
-          const hoverDuration = Date.now() - hoverStartTime;
-          behaviorData.mouseData.hoverDurations.push(hoverDuration);
-          behaviorData.mouseData.hoverElements.push({
-            element: e.target?.tagName,
-            id: e.target?.id,
-            className: e.target?.className,
-            duration: hoverDuration
-          });
-          hoverStartTime = 0;
-          hoveredElement = null;
-        }
-      });
-      
-      // Track navigation
-      function recordNavigation() {
-        behaviorData.navigationHistory.push({
-          url: window.location.href,
-          timestamp: Date.now()
-        });
-      }
-      
-      // Record initial page
-      recordNavigation();
-      
-      // Record navigation changes
-      window.addEventListener('popstate', recordNavigation);
-      
-      // Track form interactions
-      const formElements = document.querySelectorAll('input, textarea, select');
-      formElements.forEach(element => {
-        let interactionStartTime = 0;
-        
-        element.addEventListener('focus', function() {
-          interactionStartTime = Date.now();
-        });
-        
-        element.addEventListener('blur', function() {
-          if (interactionStartTime > 0) {
-            const duration = Date.now() - interactionStartTime;
-            const value = element.value;
-            
-            behaviorData.formInteractions.push({
-              element: element.tagName,
-              type: element.type,
-              id: element.id,
-              name: element.name,
-              duration,
-              valueLength: value ? value.length : 0,
-              timestamp: Date.now()
-            });
-            
-            // Calculate form filling speed (chars per second)
-            if (value && duration > 0) {
-              const speed = (value.length * 1000) / duration;
-              if (!behaviorData.formFillingSpeed) {
-                behaviorData.formFillingSpeed = [];
-              }
-              behaviorData.formFillingSpeed.push(speed);
-            }
-            
-            interactionStartTime = 0;
-          }
-        });
-      });
-      
-      // Calculate straight line ratio for mouse movements
-      function calculateStraightLineRatio() {
-        const movements = behaviorData.mouseData.movements;
-        if (movements.length < 3) return;
-        
-        let straightSegments = 0;
-        let totalSegments = 0;
-        
-        for (let i = 2; i < movements.length; i++) {
-          const p1 = { x: movements[i-2].x, y: movements[i-2].y };
-          const p2 = { x: movements[i-1].x, y: movements[i-1].y };
-          const p3 = { x: movements[i].x, y: movements[i].y };
-          
-          // Calculate if these three points are roughly in a straight line
-          const d1 = Math.sqrt(Math.pow(p2.x - p1.x, 2) + Math.pow(p2.y - p1.y, 2));
-          const d2 = Math.sqrt(Math.pow(p3.x - p2.x, 2) + Math.pow(p3.y - p2.y, 2));
-          const d3 = Math.sqrt(Math.pow(p3.x - p1.x, 2) + Math.pow(p3.y - p1.y, 2));
-          
-          // If d1 + d2 is very close to d3, the points are nearly collinear
-          const ratio = Math.abs((d1 + d2) / d3 - 1);
-          if (ratio < 0.1) straightSegments++;
-          
-          totalSegments++;
-        }
-        
-        behaviorData.mouseData.straightLineRatio = straightSegments / totalSegments;
-      }
-      
-      // Send data to server every 10 seconds or when page is about to unload
-      function sendBehaviorData() {
-        // Add average form filling speed if available
-        if (behaviorData.formFillingSpeed && behaviorData.formFillingSpeed.length > 0) {
-          behaviorData.formFillingSpeedAvg = behaviorData.formFillingSpeed.reduce((a, b) => a + b, 0) / behaviorData.formFillingSpeed.length;
-        }
-        
-        // Calculate click precision (if we have enough data)
-        if (behaviorData.mouseData.clicks.length > 0 && behaviorData.mouseData.movements.length > 0) {
-          let totalPrecision = 0;
-          let precisionCount = 0;
-          
-          behaviorData.mouseData.clicks.forEach(click => {
-            // Find the closest mouse movement before this click
-            let closestMovement = null;
-            let smallestTimeDiff = Infinity;
-            
-            behaviorData.mouseData.movements.forEach(movement => {
-              if (movement.timestamp < click.timestamp) {
-                const timeDiff = click.timestamp - movement.timestamp;
-                if (timeDiff < smallestTimeDiff) {
-                  smallestTimeDiff = timeDiff;
-                  closestMovement = movement;
-                }
-              }
-            });
-            
-            if (closestMovement && smallestTimeDiff < 500) { // Only count if movement was within 500ms
-              const distance = Math.sqrt(
-                Math.pow(click.x - closestMovement.x, 2) + 
-                Math.pow(click.y - closestMovement.y, 2)
-              );
-              
-              // Normalize to a 0-1 scale where 1 is perfect precision
-              const precision = Math.max(0, 1 - (distance / 100));
-              totalPrecision += precision;
-              precisionCount++;
-            }
-          });
-          
-          if (precisionCount > 0) {
-            behaviorData.mouseData.clickPrecision = totalPrecision / precisionCount;
-          }
-        }
-        
-        // Send to server
-        fetch('/api/security/behavior', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]')?.getAttribute('content')
-          },
-          body: JSON.stringify(behaviorData),
-          credentials: 'include'
-        }).catch(console.error);
-        
-        // Reset data that can get too large
-        behaviorData.mouseData.movements = [];
-        behaviorData.keyboardData.intervals = [];
-        behaviorData.keyboardData.rhythm = [];
-      }
-      
-      // Send data periodically
-      setInterval(sendBehaviorData, 10000);
-      
-      // Send data when page unloads
-      window.addEventListener('beforeunload', sendBehaviorData);
-    })();
-  `;
 }
