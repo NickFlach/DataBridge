@@ -680,6 +680,31 @@ export async function handleSecurityCommand(
       };
     }
     
+    // Handle proactive security check command
+    if (lowerQuery.includes('proactive check') || lowerQuery.includes('check security')) {
+      // Run the proactive security monitor
+      const securityStatus = await monitorSecurityThreats();
+      
+      if (securityStatus.alertRequired) {
+        return {
+          action: 'alert',
+          message: `Proactive Security Check Results:\n\n${securityStatus.alertMessage}\n\n` +
+            `Alert Level: ${securityStatus.alertLevel.toUpperCase()}\n\n` +
+            `Action: ${securityStatus.alertLevel === 'critical' || securityStatus.alertLevel === 'high' ? 
+              'IMMEDIATE INVESTIGATION REQUIRED' : 
+              'Continue monitoring and review security logs'}`
+        };
+      } else {
+        return {
+          action: 'status',
+          message: 'Proactive Security Check Results:\n\n' +
+            'No significant security threats detected at this time.\n' +
+            'System is operating within normal security parameters.\n\n' +
+            'Recommendation: Continue with routine security monitoring.'
+        };
+      }
+    }
+    
     // Handle honeypot-related commands
     if (lowerQuery.includes('honeypot') || lowerQuery.includes('honey pot') || lowerQuery.includes('trap')) {
       if (lowerQuery.includes('status') || lowerQuery.includes('report')) {
@@ -704,7 +729,7 @@ export async function handleSecurityCommand(
     // If no specific security command matched
     return {
       action: 'none',
-      message: 'No specific security command recognized. Available commands include: block IP, unblock IP, analyze threats, and check security status.'
+      message: 'No specific security command recognized. Available commands include: block IP, unblock IP, analyze threats, proactive check, and check security status.'
     };
   } catch (error) {
     console.error('Error handling security command:', error);
