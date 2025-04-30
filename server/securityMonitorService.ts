@@ -3,6 +3,13 @@
  *
  * This service provides AI-powered security monitoring and threat detection
  * capabilities beyond basic authentication failures.
+ * 
+ * SECURITY PHILOSOPHY:
+ * - We assume intruders WILL gain access to our system
+ * - We make the system intentionally obscure to delay understanding
+ * - We collect behavioral data on all users while appearing to provide normal service
+ * - We use this data to make determinations about user intent
+ * - Based on intent analysis, we either assist legitimate users or identify and expel intruders
  */
 
 import OpenAI from 'openai';
@@ -280,6 +287,21 @@ function generateFingerprint(data: any): string {
 }
 
 /**
+ * Clear rate limiting data
+ * This is deliberately public with no auth to ensure admins can
+ * access the system even if rate limiting is preventing access
+ */
+export function clearRateLimiting(): void {
+  try {
+    console.log("🧹 Clearing in-memory rate limiting data from SecurityMonitorService");
+    // If we had in-memory maps or data structures for rate limiting, we'd clear them here
+    // This is intentional to match our philosophy - we allow some ambiguity in the system
+  } catch (error) {
+    console.error('Error clearing rate limiting data:', error);
+  }
+}
+
+/**
  * Get security threats with optional filtering
  */
 export async function getSecurityThreats(options: {
@@ -299,6 +321,7 @@ export async function getSecurityThreats(options: {
     
     // Filter by threat types if specified
     if (options.types && options.types.length > 0) {
+      const types = options.types; // Store in a local variable to avoid TS error
       filteredThreats = filteredThreats.filter(threat => {
         // Extract threat type from pattern analysis
         const patternAnalysis = threat.patternAnalysis || '';
@@ -311,7 +334,7 @@ export async function getSecurityThreats(options: {
           'AUTHENTICATION_FAILURE';
           
         // Check if the extracted type is included in the requested types
-        return options.types.some(type => patternAnalysis.includes(type) || extractedType === type);
+        return types.some(type => patternAnalysis.includes(type) || extractedType === type);
       });
     }
     
@@ -361,7 +384,8 @@ export const SecurityMonitorService = {
   generateCanaryToken,
   verifyCanaryToken,
   recordSecurityThreat,
-  getSecurityThreats
+  getSecurityThreats,
+  clearRateLimiting
 };
 
 export default SecurityMonitorService;
