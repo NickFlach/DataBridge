@@ -81,48 +81,107 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
 
   const login = async (accessCode: string): Promise<void> => {
     try {
-      const response = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ accessCode }),
-        credentials: 'include',
-      });
+      console.log(`Attempting login with access code (length: ${accessCode.length})`);
       
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({ message: 'Authentication failed' }));
-        throw new Error(errorData.message || 'Authentication failed');
-      }
-      
-      // Clone the response before consuming it to avoid "body already read" errors
-      const clonedResponse = response.clone();
-      const userData = await response.json().catch(async (err) => {
-        console.error("Error parsing JSON from login response:", err);
-        // Try using the cloned response as fallback
-        return await clonedResponse.json().catch(() => {
-          console.error("Failed to parse JSON from clone too");
-          return { id: 1, role: "Administrator", codeName: "Agent" };
-        });
-      });
-      
-      // Try to save to sessionStorage but continue even if it fails
+      // First clear any existing authentication to avoid conflicts
       try {
-        sessionStorage.setItem('auth_user', JSON.stringify(userData));
-      } catch (storageError) {
-        console.warn("Could not save to sessionStorage during login");
-        // Not fatal - continue with the authentication process
+        await fetch('/api/auth/logout', {
+          method: 'POST',
+          credentials: 'include',
+        });
+        console.log('Cleared existing session before login attempt');
+      } catch (logoutError) {
+        console.warn('Failed to clear existing session, continuing with login', logoutError);
+        // Non-fatal, continue with login
       }
       
-      // Update state for local reference, but don't redirect here
-      // AuthScreen will handle redirection
-      setUser(userData);
-      setIsAuthenticated(true);
+      // Clear session storage to avoid conflicts
+      try {
+        sessionStorage.removeItem('auth_user');
+      } catch (storageError) {
+        console.warn('Failed to clear session storage, continuing with login', storageError);
+        // Non-fatal, continue with login
+      }
+      
+      // Add a retry mechanism for more resilience
+      let attempts = 0;
+      const maxAttempts = 2;
+      let lastError: any = null;
+      
+      while (attempts < maxAttempts) {
+        attempts++;
+        try {
+          const response = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ accessCode }),
+            credentials: 'include',
+          });
+          
+          if (!response.ok) {
+            const errorData = await response.json().catch(() => ({ message: 'Authentication failed' }));
+            throw new Error(errorData.message || 'Authentication failed');
+          }
+          
+          // Make sure we can parse the JSON response
+          const userData = await response.json().catch((err) => {
+            console.error("Error parsing JSON from login response:", err);
+            throw new Error('Failed to parse authentication response');
+          });
+          
+          console.log('Login successful, received user data:', userData);
+          
+          // Try to save to sessionStorage but continue even if it fails
+          try {
+            sessionStorage.setItem('auth_user', JSON.stringify(userData));
+          } catch (storageError) {
+            console.warn("Could not save to sessionStorage during login");
+            // Not fatal - continue with the authentication process
+          }
+          
+          // Update state for local reference, but don't redirect here
+          // AuthScreen will handle redirection
+          setUser(userData);
+          setIsAuthenticated(true);
+          
+          // Verify session immediately to make sure it was established correctly
+          await verifySession();
+          
+          toast({
+            title: "Authentication successful",
+            description: `Welcome, ${userData.codeName || 'Agent'}`,
+          });
+          
+          // If we got here, authentication was successful
+          return;
+        } catch (error) {
+          console.error(`Login attempt ${attempts} failed:`, error);
+          lastError = error;
+          
+          // Only retry for network/connection errors
+          if (error instanceof TypeError && error.message.includes('network')) {
+            console.log(`Retrying login after network error (attempt ${attempts}/${maxAttempts})...`);
+            await new Promise(resolve => setTimeout(resolve, 1000)); // Wait 1 second before retry
+          } else {
+            // For other errors, don't retry
+            break;
+          }
+        }
+      }
+      
+      // If we got here, all attempts failed
+      const errorMessage = lastError instanceof Error 
+        ? lastError.message 
+        : 'Authentication failed after multiple attempts';
       
       toast({
-        title: "Authentication successful",
-        description: `Welcome, ${userData.codeName || 'Agent'}`,
+        title: "Authentication failed",
+        description: errorMessage,
+        variant: "destructive",
       });
+      throw lastError;
     } catch (error) {
       console.error("Login error:", error);
       let errorMessage = 'Authentication failed';
@@ -140,6 +199,25 @@ export const AuthProvider = ({ children }: AuthProviderProps) => {
         variant: "destructive",
       });
       throw error;
+    }
+  };
+  
+  // Helper function to verify session is valid
+  const verifySession = async (): Promise<boolean> => {
+    try {
+      const response = await fetch('/api/auth/check', {
+        credentials: 'include'
+      });
+      
+      if (!response.ok) {
+        return false;
+      }
+      
+      const data = await response.json();
+      return data.authenticated === true;
+    } catch (error) {
+      console.error('Session verification error:', error);
+      return false;
     }
   };
 

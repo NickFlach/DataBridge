@@ -60,12 +60,10 @@ app.use(session({
     checkPeriod: 86400000 // Prune expired entries every 24h
   }),
   cookie: {
-    secure: isProduction, // HTTPS only in production
+    secure: isProduction && process.env.ALLOW_INSECURE_COOKIES !== 'true', // HTTPS only in production unless explicitly disabled
     httpOnly: true,       // No JS access to cookies
-    sameSite: isProduction ? 'strict' : 'lax', // CSRF protection in production
-    maxAge: isProduction 
-      ? 8 * 60 * 60 * 1000   // 8 hours in production
-      : 24 * 60 * 60 * 1000  // 24 hours in development
+    sameSite: 'lax',      // More permissive CSRF protection to work in iframe/redirects
+    maxAge: 48 * 60 * 60 * 1000   // 48 hours in all environments for consistency
   }
 }));
 
