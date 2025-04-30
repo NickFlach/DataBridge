@@ -389,7 +389,7 @@ export async function getRecentHoneypotAccesses(): Promise<any[]> {
       // Check if it's a honeypot-related threat
       const isHoneypot = 
         (threat.accessCode && ['HONEYPOT', 'HONEYPOT-CREDS'].includes(threat.accessCode)) ||
-        (threat.threatType && ['HONEYPOT_ACCESS', 'CREDENTIAL_HARVESTING', 'API_KEY_HARVESTING'].includes(threat.threatType)) ||
+        ((threat as any).threatType && ['HONEYPOT_ACCESS', 'CREDENTIAL_HARVESTING', 'API_KEY_HARVESTING'].includes((threat as any).threatType)) ||
         (threat.patternAnalysis && threat.patternAnalysis.toLowerCase().includes('honeypot'));
       
       // Check timestamp is within the last 24 hours

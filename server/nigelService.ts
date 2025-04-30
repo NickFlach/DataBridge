@@ -715,6 +715,82 @@ export async function handleSecurityCommand(
   }
 }
 
+/**
+ * Proactively monitor for security threats and generate alerts
+ * 
+ * This function analyzes security threats and determines if alert
+ * thresholds have been reached. It returns an alert message when
+ * critical security conditions are detected.
+ */
+export async function monitorSecurityThreats(): Promise<{
+  alertRequired: boolean;
+  alertLevel: 'low' | 'medium' | 'high' | 'critical';
+  alertMessage: string;
+}> {
+  try {
+    // Get security threats from the last 24 hours
+    const oneDayAgo = new Date();
+    oneDayAgo.setHours(oneDayAgo.getHours() - 24);
+    
+    const threats = await SecurityMonitorService.getSecurityThreats({
+      startDate: oneDayAgo
+    });
+    
+    // Count threats by severity
+    const highRiskThreats = threats.filter(t => (t.threatScore || 0) > 70).length;
+    const mediumRiskThreats = threats.filter(t => (t.threatScore || 0) > 40 && (t.threatScore || 0) <= 70).length;
+    const lowRiskThreats = threats.filter(t => (t.threatScore || 0) <= 40).length;
+    
+    // Get honeypot accesses
+    const honeypotAccesses = await SecurityMonitorService.getRecentHoneypotAccesses();
+    const uniqueHoneypotIPs = new Set(honeypotAccesses.map((a: any) => a.ipAddress)).size;
+    
+    // Determine alert level based on threat patterns
+    let alertLevel: 'low' | 'medium' | 'high' | 'critical' = 'low';
+    let alertRequired = false;
+    let alertMessage = "";
+    
+    if (highRiskThreats > 10 || (highRiskThreats > 5 && honeypotAccesses.length > 10)) {
+      alertLevel = 'critical';
+      alertRequired = true;
+      alertMessage = `CRITICAL SECURITY ALERT: Detected ${highRiskThreats} high-risk security threats and ${honeypotAccesses.length} honeypot accesses in the last 24 hours. Immediate investigation required. Possible coordinated attack in progress.`;
+    } 
+    else if (highRiskThreats > 5 || (highRiskThreats > 2 && honeypotAccesses.length > 5)) {
+      alertLevel = 'high';
+      alertRequired = true;
+      alertMessage = `HIGH SECURITY ALERT: Detected ${highRiskThreats} high-risk security threats and ${honeypotAccesses.length} honeypot accesses in the last 24 hours. Urgent investigation recommended.`;
+    }
+    else if (highRiskThreats > 2 || mediumRiskThreats > 10 || honeypotAccesses.length > 3) {
+      alertLevel = 'medium';
+      alertRequired = true;
+      alertMessage = `MEDIUM SECURITY ALERT: Detected ${highRiskThreats} high-risk and ${mediumRiskThreats} medium-risk security threats in the last 24 hours. Security review recommended.`;
+    }
+    else if (highRiskThreats > 0 || mediumRiskThreats > 5 || honeypotAccesses.length > 0) {
+      alertLevel = 'low';
+      alertRequired = true;
+      alertMessage = `LOW SECURITY ALERT: Detected ${highRiskThreats} high-risk, ${mediumRiskThreats} medium-risk threats, and ${honeypotAccesses.length} honeypot accesses in the last 24 hours. Continued monitoring recommended.`;
+    }
+    
+    if (alertRequired) {
+      // Log the alert generation
+      console.log(`Generated ${alertLevel.toUpperCase()} security alert based on threat analysis`);
+    }
+    
+    return {
+      alertRequired,
+      alertLevel,
+      alertMessage
+    };
+  } catch (error) {
+    console.error('Error in proactive security monitoring:', error);
+    return {
+      alertRequired: false,
+      alertLevel: 'low',
+      alertMessage: ''
+    };
+  }
+}
+
 export function registerNigelRoutes(req: Request, res: Response) {
   const { query } = req.body;
   const userId = req.user?.id;
@@ -731,7 +807,8 @@ export function registerNigelRoutes(req: Request, res: Response) {
   const lowerQuery = query.toLowerCase();
   if (lowerQuery.includes('block ip') || lowerQuery.includes('unblock ip') || 
       lowerQuery.includes('analyze threat') || lowerQuery.includes('threat analysis') ||
-      lowerQuery.includes('security status') || lowerQuery.includes('system status')) {
+      lowerQuery.includes('security status') || lowerQuery.includes('system status') ||
+      lowerQuery.includes('proactive check') || lowerQuery.includes('check security')) {
     
     // Handle as security command
     handleSecurityCommand(query, userId)
