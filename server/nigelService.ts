@@ -44,6 +44,7 @@ import { TeamMember, DevelopmentPlan, FieldOperation, OperationLog, User } from 
 import { Request, Response } from 'express';
 import { nigelAgent, AgentContext } from './agent';
 import { SecurityMonitorService } from './securityMonitorService';
+import honeypotService from './honeypotService';
 
 // We use the modelRouter for OpenAI requests, which handles
 // initialization, error handling, and fallbacks for us
