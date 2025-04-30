@@ -7,6 +7,7 @@ import { z } from "zod";
 import { db } from "./db";
 import { sql } from "drizzle-orm";
 import { validateAccessCode, recordFailedLoginAttempt, accessCodeSchema, VALID_PIN, authenticate } from "./middleware/authValidation";
+import { FEATURES } from "./utils/environment";
 
 import { 
   User, 
@@ -688,11 +689,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/test-json', (req: Request, res: Response) => {
     return res.json({ message: 'This is a test JSON response', success: true });
   });
+  
+  // Reset rate limiting for development/testing
+  app.post('/api/auth/reset-rate-limits', async (req, res) => {
+    try {
+      // Only in development or if explicitly enabled in production with env var
+      if (!FEATURES.SKIP_AUTH_VALIDATION && process.env.NODE_ENV === 'production') {
+        return res.status(403).json({ 
+          message: "This endpoint is disabled in production unless SKIP_AUTH_VALIDATION is enabled" 
+        });
+      }
+      
+      // Reset all rate limits by clearing the table
+      const result = await db.execute(sql`
+        DELETE FROM rate_limits
+        WHERE endpoint = '/api/auth/login'
+      `);
+      
+      console.log("🧹 Rate limits have been cleared");
+      
+      return res.json({
+        success: true,
+        message: "Rate limits have been cleared successfully",
+        affectedRows: result.rowCount || 0
+      });
+    } catch (error) {
+      console.error("Error resetting rate limits:", error);
+      return res.status(500).json({ 
+        message: "Failed to reset rate limits" 
+      });
+    }
+  });
 
   app.get('/api/auth/check', async (req: Request, res: Response) => {
-    // Import environment features
-    const { FEATURES } = require('./utils/environment');
-    
     // Enhanced logging for authentication debugging
     if (FEATURES.AUTH_DEBUG) {
       console.log("[AUTH DEBUG] Check auth session details:", {
@@ -716,6 +745,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (FEATURES.SKIP_AUTH_VALIDATION) {
       console.log("⚠️ AUTH VALIDATION SKIPPED - returning successful auth");
       const user = await storage.getUser(13); // Use the main test user
+      
+      if (!user) {
+        console.error("Error: Could not find test user with ID 13");
+        return res.status(500).json({ 
+          authenticated: false,
+          message: "Test user not found"
+        });
+      }
       
       // Find team member for this user
       const teamMember = await storage.getTeamMemberByUserId(user.id);
