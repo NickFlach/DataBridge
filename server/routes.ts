@@ -690,8 +690,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.get('/api/auth/check', async (req: Request, res: Response) => {
-    // Log session info for debugging
-    console.log("Auth check session:", req.session);
+    // Import environment features
+    const { FEATURES } = require('./utils/environment');
+    
+    // Enhanced logging for authentication debugging
+    if (FEATURES.AUTH_DEBUG) {
+      console.log("[AUTH DEBUG] Check auth session details:", {
+        hasSession: !!req.session,
+        sessionId: req.sessionID,
+        userId: req.session?.userId,
+        cookie: req.session?.cookie,
+        headers: {
+          cookie: req.headers.cookie?.substring(0, 20) + '...',
+          host: req.headers.host,
+          referer: req.headers.referer,
+          origin: req.headers.origin
+        }
+      });
+    } else {
+      // Basic logging
+      console.log("Auth check session:", req.session);
+    }
+    
+    // For development debugging, allow skipping validation
+    if (FEATURES.SKIP_AUTH_VALIDATION) {
+      console.log("⚠️ AUTH VALIDATION SKIPPED - returning successful auth");
+      const user = await storage.getUser(13); // Use the main test user
+      
+      // Find team member for this user
+      const teamMember = await storage.getTeamMemberByUserId(user.id);
+      const codeName = teamMember ? teamMember.codeName : null;
+      
+      return res.json({
+        authenticated: true,
+        user: {
+          id: user.id,
+          role: user.role,
+          codeName: codeName
+        },
+        skippedValidation: true
+      });
+    }
     
     // Check if user is authenticated
     if (!req.session || !req.session.userId) {

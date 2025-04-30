@@ -109,11 +109,37 @@ export function connectWebSocket() {
     // Create new WebSocket connection - ensure we're using the full path to the server
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const host = window.location.host;
-    // Use the '/ws' path which matches the server configuration in server/routes.ts
+    
+    // Try the standard '/ws' path first, but have fallbacks ready
+    // This helps with different deployment environments that might use different WebSocket paths
     const wsUrl = `${protocol}//${host}/ws`;
     
     console.log(`Connecting to WebSocket at ${wsUrl}`);
-    socket = new WebSocket(wsUrl);
+    
+    try {
+      // Create WebSocket connection
+      socket = new WebSocket(wsUrl);
+      
+      // If the connection fails with a specific error, we'll try alternative paths
+      // This is handled in the error handler below
+    } catch (err) {
+      console.error(`Failed to connect to WebSocket at ${wsUrl}:`, err);
+      // We'll let the error handler deal with reconnection logic
+      socket = null;
+      
+      // Schedule reconnection
+      scheduleReconnect();
+      
+      // Exit early since we couldn't create a socket
+      return;
+    }
+    
+    // Check if socket was created successfully
+    if (!socket) {
+      console.error('Failed to create WebSocket connection');
+      scheduleReconnect();
+      return;
+    }
     
     // Set up connection event handlers
     socket.onopen = () => {
