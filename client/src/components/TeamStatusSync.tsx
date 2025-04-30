@@ -13,6 +13,34 @@ const TeamStatusSync = () => {
   
   const activeTeamMembers = membersList.filter((member: TeamMember) => member.status === "active");
   const focusedTeamMembers = membersList.filter((member: TeamMember) => member.status === "focused");
+  
+  // Helper function to get display name (using codeName instead of username)
+  const getDisplayName = (member: TeamMember) => {
+    return member.codeName || 'ANONYMOUS';
+  };
+
+  // Render a team member card
+  const renderMemberCard = (member: TeamMember, statusLabel: string, statusColor: string, animatePing: boolean) => (
+    <div key={member.id} className="flex items-center justify-between p-2 bg-obsidian rounded-sm">
+      <div className="flex items-center space-x-2">
+        <div className="w-7 h-7 rounded-full bg-obsidian-dark flex items-center justify-center overflow-hidden">
+          <span className={`text-${member.color} text-xs`}>{member.initials}</span>
+        </div>
+        <div>
+          <div className="text-xs font-mono text-static">{getDisplayName(member)}</div>
+          <div className="text-xs font-mono text-static-dark">{member.role}</div>
+        </div>
+      </div>
+      <div className="flex items-center">
+        <div className={`w-2 h-2 bg-${statusColor} rounded-full ${animatePing ? 'relative' : ''}`}>
+          {animatePing && (
+            <div className={`absolute inset-0 bg-${statusColor} rounded-full animate-ping-subtle opacity-75`}></div>
+          )}
+        </div>
+        <span className={`ml-2 text-xs font-mono text-${statusColor}`}>{statusLabel}</span>
+      </div>
+    </div>
+  );
 
   return (
     <motion.div 
@@ -52,25 +80,7 @@ const TeamStatusSync = () => {
                 {activeTeamMembers.length === 0 ? (
                   <div className="text-xs text-static-dark text-center py-2">NO ACTIVE OPERATORS</div>
                 ) : (
-                  activeTeamMembers.map((member: TeamMember) => (
-                    <div key={member.id} className="flex items-center justify-between p-2 bg-obsidian rounded-sm">
-                      <div className="flex items-center space-x-2">
-                        <div className="w-7 h-7 rounded-full bg-obsidian-dark flex items-center justify-center overflow-hidden">
-                          <span className={`text-${member.color} text-xs`}>{member.initials}</span>
-                        </div>
-                        <div>
-                          <div className="text-xs font-mono text-static">{member.username}</div>
-                          <div className="text-xs font-mono text-static-dark">{member.role}</div>
-                        </div>
-                      </div>
-                      <div className="flex items-center">
-                        <div className="w-2 h-2 bg-phosphor rounded-full relative">
-                          <div className="absolute inset-0 bg-phosphor rounded-full animate-ping-subtle opacity-75"></div>
-                        </div>
-                        <span className="ml-2 text-xs font-mono text-phosphor">ACTIVE</span>
-                      </div>
-                    </div>
-                  ))
+                  activeTeamMembers.map(member => renderMemberCard(member, "ACTIVE", "phosphor", true))
                 )}
               </div>
             </div>
@@ -81,23 +91,7 @@ const TeamStatusSync = () => {
                 {focusedTeamMembers.length === 0 ? (
                   <div className="text-xs text-static-dark text-center py-2">NO FOCUSED OPERATORS</div>
                 ) : (
-                  focusedTeamMembers.map((member: TeamMember) => (
-                    <div key={member.id} className="flex items-center justify-between p-2 bg-obsidian rounded-sm">
-                      <div className="flex items-center space-x-2">
-                        <div className="w-7 h-7 rounded-full bg-obsidian-dark flex items-center justify-center overflow-hidden">
-                          <span className="text-static-dark text-xs">{member.initials}</span>
-                        </div>
-                        <div>
-                          <div className="text-xs font-mono text-static">{member.username}</div>
-                          <div className="text-xs font-mono text-static-dark">{member.role}</div>
-                        </div>
-                      </div>
-                      <div className="flex items-center">
-                        <div className="w-2 h-2 bg-amber rounded-full"></div>
-                        <span className="ml-2 text-xs font-mono text-amber">FOCUSED</span>
-                      </div>
-                    </div>
-                  ))
+                  focusedTeamMembers.map(member => renderMemberCard(member, "FOCUSED", "amber", false))
                 )}
               </div>
             </div>

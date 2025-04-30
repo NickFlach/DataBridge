@@ -1,8 +1,10 @@
 // User types
 export interface User {
   id: number;
-  username: string;
+  username?: string; // Making username optional as we're moving to access codes
+  accessCode?: string; // For internal use only, should never be displayed in UI
   role?: string;
+  codeName?: string; // Reference to team member codeName
 }
 
 // System metrics types
@@ -23,7 +25,9 @@ export interface SystemMetrics {
 // Team member types
 export interface TeamMember {
   id: number;
-  username: string;
+  userId: number;
+  codeName: string;
+  username?: string; // Making username optional as we're moving to codeName
   role: string;
   status: "active" | "focused" | "offline";
   initials: string;
