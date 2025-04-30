@@ -189,12 +189,14 @@ export async function getUserBaseline(userId: number): Promise<UserBaseline | nu
   if (userBaselines.has(userId)) {
     const baseline = userBaselines.get(userId);
     
-    // If baseline is fresh enough, return it
-    const fourHoursAgo = new Date();
-    fourHoursAgo.setHours(fourHoursAgo.getHours() - 4);
-    
-    if (baseline.lastCalculated > fourHoursAgo) {
-      return baseline;
+    // If baseline exists and is fresh enough, return it
+    if (baseline) {
+      const fourHoursAgo = new Date();
+      fourHoursAgo.setHours(fourHoursAgo.getHours() - 4);
+      
+      if (baseline.lastCalculated > fourHoursAgo) {
+        return baseline;
+      }
     }
   }
   
@@ -253,7 +255,10 @@ export async function getUserBaseline(userId: number): Promise<UserBaseline | nu
         sessions.set(event.sessionId, []);
       }
       
-      sessions.get(event.sessionId).push(event);
+      const sessionEvents = sessions.get(event.sessionId);
+      if (sessionEvents) {
+        sessionEvents.push(event);
+      }
     });
     
     // Calculate average session duration and actions per session
@@ -327,7 +332,7 @@ export async function checkUserBehaviorRisk(
 export async function generateUserBehaviorReport(userId: number): Promise<{
   riskScore: number;
   anomalies: string[];
-  baseline: UserBaseline;
+  baseline: UserBaseline | null;
   recentActivitySummary: Record<string, number>;
 }> {
   try {
